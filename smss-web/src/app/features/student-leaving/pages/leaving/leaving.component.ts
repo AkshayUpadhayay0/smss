@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, StudentPickerComponent, TextareaComponent } from '../../../../shared/components';
 import { Leaver, LeavingCheck, LeavingCorrectionCheck, LeavingType } from '../../models/student-leaving.model';
 import { StudentLeavingService } from '../../services/student-leaving.service';
 
@@ -22,7 +22,7 @@ export function todayText(): string {
 
 @Component({
   selector: 'app-leaving',
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, TextareaComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, StudentPickerComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Student leaving" subtitle="Record a student who left or was transferred out, correct a mistake, and see who has left" icon="log-out" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Student leaving' }]">
@@ -31,12 +31,12 @@ export function todayText(): string {
 
     <div class="page-stack">
     <app-card title="Record a leaving">
-      <p class="form-hint">The student's login stops working at once and they leave every live class list. Their history stays. Enter the student id and check.</p>
+      <p class="form-hint">The student's login stops working at once and they leave every live class list. Their history stays. Search for the student and check.</p>
       <div class="field-row top">
-        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); resetCheck()" />
+        <app-student-picker class="f picker" label="Student" scope="LIVE" [resetKey]="pickKey()" data-student (selected)="studentId.set($event ?? ''); resetCheck()" />
         <app-input class="f" label="Leaving date" type="date" data-date [ngModel]="date()" (ngModelChange)="date.set($event); resetCheck()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
       @if (checkFailed()) { <p class="issue" role="alert" data-check-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
@@ -65,9 +65,9 @@ export function todayText(): string {
     <app-card title="Correct a leaving">
       <p class="form-hint">Recorded by mistake? A leaving can be corrected only while the student has no later enrolment and no issued transfer certificate.</p>
       <div class="field-row top">
-        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-fix-student [ngModel]="fixId()" (ngModelChange)="fixId.set($event); fixResult.set(null)" />
+        <app-student-picker class="f picker" label="Student" scope="LEFT" [resetKey]="fixPickKey()" data-fix-student (selected)="fixId.set($event ?? ''); fixResult.set(null)" />
         <app-button data-fix-check-btn variant="secondary" [disabled]="!fixId().trim() || busy()" (click)="checkFix()">Check</app-button>
-        @if (!fixId().trim() && !busy()) { <span class="action-hint" data-fix-check-hint>Enter a student id to check.</span> }
+        @if (!fixId().trim() && !busy()) { <span class="action-hint" data-fix-check-hint>Choose a student to check.</span> }
       </div>
       @if (fixResult(); as f) {
         <div class="panel" data-fix-check>
@@ -119,6 +119,7 @@ export function todayText(): string {
   `,
   styles: `
     .f { flex: 1 1 200px; max-width: 260px; }
+    .picker { flex: 2 1 300px; max-width: 460px; }
     .wide { display: block; width: 100%; margin-top: var(--space-4); }
     .panel { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
     .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
@@ -149,6 +150,8 @@ export class LeavingComponent implements OnInit {
   protected readonly checkFailed = signal(false);
   protected readonly busy = signal(false);
 
+  protected readonly pickKey = signal(0);
+  protected readonly fixPickKey = signal(0);
   protected readonly fixId = signal('');
   protected readonly fixReason = signal('');
   protected readonly fixResult = signal<LeavingCorrectionCheck | null>(null);
@@ -197,7 +200,7 @@ export class LeavingComponent implements OnInit {
                 overrideReason: c.requiresOverride ? this.overrideReason().trim() : undefined })
       .pipe(finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (r) => { this.toast.success(`${r.studentName} is recorded as ${r.outcome === 'LEFT' ? 'left' : 'transferred out'}.`); this.resetCheck(); this.reason.set(''); this.studentId.set(''); this.load(); },
+        next: (r) => { this.toast.success(`${r.studentName} is recorded as ${r.outcome === 'LEFT' ? 'left' : 'transferred out'}.`); this.resetCheck(); this.reason.set(''); this.studentId.set(''); this.pickKey.update((k) => k + 1); this.load(); },
         error: () => undefined,   // the server's plain reason is toasted; nothing was recorded
       });
   }
@@ -215,7 +218,7 @@ export class LeavingComponent implements OnInit {
     if (!ok) return;
     this.busy.set(true);
     this.api.correct(f.studentId, this.fixReason().trim()).pipe(finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.toast.success('The leaving was corrected.'); this.fixResult.set(null); this.fixReason.set(''); this.fixId.set(''); this.load(); },
+      next: () => { this.toast.success('The leaving was corrected.'); this.fixResult.set(null); this.fixReason.set(''); this.fixId.set(''); this.fixPickKey.update((k) => k + 1); this.load(); },
       error: () => undefined,
     });
   }

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, StudentPickerComponent, TextareaComponent } from '../../../../shared/components';
 import { IssueTcExtras, TcCheck, TransferCertificate } from '../../models/transfer-certificate.model';
 import { TransferCertificateService } from '../../services/transfer-certificate.service';
 
@@ -15,18 +15,18 @@ import { TransferCertificateService } from '../../services/transfer-certificate.
  */
 @Component({
   selector: 'app-transfer-certificates',
-  imports: [CurrencyPipe, DatePipe, FormsModule, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, TextareaComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, StudentPickerComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Transfer certificates" subtitle="Issue, download, duplicate and void transfer certificates" icon="file-text" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Transfer certificates' }]" />
 
     <div class="page-stack">
     <app-card title="Issue a certificate">
-      <p class="form-hint">A certificate can be issued only for a student whose leaving has been recorded (left, transferred out or passed out). Enter the student id and check.</p>
+      <p class="form-hint">A certificate can be issued only for a student whose leaving has been recorded (left, transferred out or passed out). Search for the student and check.</p>
       <div class="field-row top">
-        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); reset()" />
+        <app-student-picker class="f picker" label="Student" scope="LEFT" [resetKey]="pickKey()" data-student (selected)="studentId.set($event ?? ''); reset()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
       @if (checkFailed()) { <p class="issue" role="alert" data-check-failed>That could not be checked. Please try again.</p> }
       @if (check_(); as c) {
@@ -113,6 +113,7 @@ import { TransferCertificateService } from '../../services/transfer-certificate.
   `,
   styles: `
     .f { flex: 1 1 200px; max-width: 260px; }
+    .picker { flex: 2 1 300px; max-width: 460px; }
     .wide { display: block; width: 100%; }
     .panel { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
     .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
@@ -139,6 +140,7 @@ export class TransferCertificatesComponent implements OnInit {
   protected readonly qualifiedOptions: SelectOption[] = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
   protected readonly statusOptions: SelectOption[] = [{ value: 'ISSUED', label: 'Issued' }, { value: 'VOID', label: 'Void' }];
   protected readonly studentId = signal('');
+  protected readonly pickKey = signal(0);
   protected readonly check_ = signal<TcCheck | null>(null);
   protected readonly checkFailed = signal(false);
   protected readonly overrideDues = signal(false);
@@ -203,7 +205,7 @@ export class TransferCertificatesComponent implements OnInit {
                overrideReason: c.requiresOverride ? this.overrideReason().trim() : undefined, ...this.extraBody() })
       .pipe(finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (t) => { this.toast.success(`Certificate ${t.certificateNumber} is issued.`); this.reset(); this.remarks.set(''); this.extras.set({}); this.studentId.set(''); this.load(); },
+        next: (t) => { this.toast.success(`Certificate ${t.certificateNumber} is issued.`); this.reset(); this.remarks.set(''); this.extras.set({}); this.studentId.set(''); this.pickKey.update((k) => k + 1); this.load(); },
         error: () => undefined,   // the server's plain reason is toasted; nothing was issued
       });
   }

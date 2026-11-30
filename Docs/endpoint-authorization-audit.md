@@ -2,10 +2,10 @@
 
 Two automated guards now stand behind this audit (`smss-api-tests`): `EndpointAuthorizationGuardTests` and `EndpointRoleMatrixTests` (golden file `golden/endpoint-role-matrix.txt`).
 
-## 1. Every controller action and its authorization (553 actions, 89 controllers)
+## 1. Every controller action and its authorization (554 actions, 90 controllers)
 | Kind | Actions | How it is guarded |
 |---|---|---|
-| `[Authorize]` (any signed-in user; roles are then checked in code or in the service) | 468 | the guard test fails when an action has none |
+| `[Authorize]` (any signed-in user; roles are then checked in code or in the service) | 469 | the guard test fails when an action has none |
 | `[SuperAdminOnly]` filter (role matched by NAME in one place) | 70 | same |
 | `[AllowAnonymous]` | 12 | on the allow-list below, each with a reason |
 | no attribute at all | 2 (`Home.Get`, `SystemSetup.BootstrapSuperAdmin`) | on the allow-list below |
@@ -27,9 +27,9 @@ There is no `[Authorize(Roles = ...)]` attribute on any action any more (the old
 | `SystemSetupController.BootstrapSuperAdmin` | 404 unless `Bootstrap:Enabled`, needs `X-Setup-Key`, refuses once a Super Admin exists (set `Bootstrap__Enabled=false` in production) |
 
 ## 2. Who can reach what (the behavioural guard)
-For each of the 468 signed-in, non-Super-Admin actions the test calls the action with fake services behind it, as a user holding ONLY one role (Student, Guardian, Teacher, Accountant, Admission Staff, Store Keeper, Driver, Principal, School Admin), and records whether the call got through to the service layer. The result is the golden file; a new endpoint that a role can reach, or a role that stops being gated, changes a line and fails the build until the file is rewritten on purpose (`SMSS_WRITE_GOLDEN=1`).
+For each of the 469 signed-in, non-Super-Admin actions the test calls the action with fake services behind it, as a user holding ONLY one role (Student, Guardian, Teacher, Accountant, Admission Staff, Store Keeper, Driver, Principal, School Admin), and records whether the call got through to the service layer. The result is the golden file; a new endpoint that a role can reach, or a role that stops being gated, changes a line and fails the build until the file is rewritten on purpose (`SMSS_WRITE_GOLDEN=1`).
 
-Reaches the service, per role (of 468): Student 99, Guardian 81, Teacher 118, Accountant 101, Admission Staff 99, Store Keeper 114, Driver 83, Principal 203, School Admin 385. Most of the Student / Guardian / Driver number is the shared read-only lookups (years, classes, sections, subjects, fee types and structures, masters, calendar, notices, the Family endpoints, which are guardian- or student-only inside the service).
+Reaches the service, per role (of 469): Student 99, Guardian 81, Teacher 118, Accountant 101, Admission Staff 99, Store Keeper 114, Driver 83, Principal 204, School Admin 386. Most of the Student / Guardian / Driver number is the shared read-only lookups (years, classes, sections, subjects, fee types and structures, masters, calendar, notices, the Family endpoints, which are guardian- or student-only inside the service).
 
 **Writes that a Student, Guardian or Driver login reaches the service for, and where each is refused** (all read in the code):
 | Action | The check |
@@ -46,6 +46,7 @@ No real hole was found, so there is no fix commit.
 ## 3. Does every id belong to the token's school?
 - **The school is never taken from the client.** 36 actions carry a `schoolId` in the URL (Student, Admission, Document Type, Onboarding, School Registration, Subscription, WhatsApp sender). Every school-level one compares it with the token's school and answers 403 (`RejectForeignSchool` / `Gate`); the ones that really take another school (School Registration, Subscription, Invoices, Super Admin schools) are `[SuperAdminOnly]`, and `WhatsAppSender.Save` is Super-Admin-only in code.
 - **Repositories.** 226 repository methods take an id with no school parameter. Almost all are records inside a result, global lookups (masters, genders, blood groups) or platform tables (company finance, enquiries, subscription invoices: Super Admin only). The ones that look up by id alone were read at their call sites and each runs after a school-scoped load: assessment marks (`LoadForChangeAsync(schoolId, ...)`), payment allocations (`LockPaymentAsync(schoolId, ...)`), fee-structure lines (structure loaded by school), back-dating (`GetByIdAsync(schoolId, ...)` first), report cards and bulk cards (`AuthorisePublicationAsync`), notices (`GetRowAsync(schoolId, ...)`), the report-entry screens (exam subject, scheme, term and section are all resolved with the school id before the id-only reads).
+- **Student search (30 Nov 2026):** `GET api/Student/search` (`StudentSearchController`, read-only) takes the school from the token only; every statement filters by `school_id` and the PROMOTION_OUTCOME year must belong to the school (another school's year is the same 404). Only School Admin and Principal reach the service (the golden file has one new line: `StudentSearchController.Search(...) => Principal|School Admin`); Teacher, Accountant, Admission Staff, Student, Guardian, Driver, Store Keeper and Super Admin get 403 before the service. Covered by `StudentSearchTests` (cross-school isolation in every scope, the year ownership check, role allow/deny, no extra fields). Details: `Docs/student-search.md`.
 - **Receipts / certificates / leavers / section changes:** school-scoped in the SQL and covered by cross-school 404 tests (6c, 8a, 8b, 8c).
 - **Not proven by reading alone:** nothing found missing. Two small notes: `NoticeController.Get` answers 403 (not 404) for a notice of the same school that is not addressed to the caller (no cross-school leak); and the per-action cross-school tests exist for each feature stage, not for all 468 actions one by one.
 

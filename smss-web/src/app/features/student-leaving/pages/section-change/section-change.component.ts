@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, StudentPickerComponent, TextareaComponent } from '../../../../shared/components';
 import { SectionHistoryComponent } from '../../components/section-history/section-history.component';
 import { SectionChangeCheck, SectionTarget } from '../../models/student-leaving.model';
 import { StudentLeavingService } from '../../services/student-leaving.service';
@@ -15,17 +15,17 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
  */
 @Component({
   selector: 'app-section-change',
-  imports: [FormsModule, ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SectionHistoryComponent, SelectComponent, TextareaComponent],
+  imports: [FormsModule, ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SectionHistoryComponent, SelectComponent, StudentPickerComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Change section" subtitle="Move a student to another section of the same class, this year" icon="arrow-right-left" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Change section' }]" />
     <div class="page-stack">
     <app-card title="Move a student">
-      <p class="form-hint">The class, the fees and the past attendance and marks do not change. Enter the student id and check.</p>
+      <p class="form-hint">The class, the fees and the past attendance and marks do not change. Search for the student and check.</p>
       <div class="field-row top">
-        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); reset()" />
+        <app-student-picker class="f picker" label="Student" scope="LIVE" data-student (selected)="studentId.set($event ?? ''); reset()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
       @if (failed()) { <p class="issue" role="alert" data-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
@@ -60,6 +60,7 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
   `,
   styles: `
     .f { flex: 1 1 200px; max-width: 260px; }
+    .picker { flex: 2 1 300px; max-width: 460px; }
     .wide-field { display: block; width: 100%; }
     .panel { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
     .issue { color: #991b1b; margin: var(--space-2) 0 0; }

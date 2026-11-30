@@ -87,6 +87,8 @@ builder.Services.AddScoped<IPromotionRepository, PromotionRepository>();
 builder.Services.AddScoped<IPromotionService, PromotionService>();
 builder.Services.AddScoped<ILeavingRepository, LeavingRepository>();
 builder.Services.AddScoped<ILeavingService, LeavingService>();
+builder.Services.AddScoped<IStudentSearchRepository, StudentSearchRepository>();
+builder.Services.AddScoped<IStudentSearchService, StudentSearchService>();
 builder.Services.AddScoped<ITransferCertificateRepository, TransferCertificateRepository>();
 builder.Services.AddScoped<ITransferCertificateService, TransferCertificateService>();
 builder.Services.AddScoped<ISectionChangeRepository, SectionChangeRepository>();

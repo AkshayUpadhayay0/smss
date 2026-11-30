@@ -1,3 +1,4 @@
+import { StudentPickerComponent } from '../../../../shared/components';
 import { By } from '@angular/platform-browser';
 import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
@@ -22,13 +23,14 @@ describe('SectionChangeComponent', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
   const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const pick = (sel: string, id: string | null) => { fixture.debugElement.query(By.css(sel)).triggerEventHandler('selected', id); fixture.detectChanges(); };
 
   function openAndCheck(check: unknown = CHECK()) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SectionChangeComponent);
     fixture.detectChanges();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/SectionChanges/check` && r.params.get('studentId') === 'S1').flush(env(check));
     fixture.detectChanges();
@@ -80,8 +82,8 @@ describe('SectionChangeComponent', () => {
       fixture = TestBed.createComponent(SectionChangeComponent);
       fixture.detectChanges();
       expect(headerIcon()).toBe('arrow-right-left');
-      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
-      expect(q('app-input[data-student]')).not.toBeNull();
+      expect(q('[data-check-hint]')?.textContent).toContain('Choose a student');
+      expect(q('app-student-picker[data-student]')).not.toBeNull();
       expect(q('.page-stack')).not.toBeNull();
     });
 
@@ -102,5 +104,18 @@ describe('SectionChangeComponent', () => {
       type('[data-reason]', 'Subject choice changed');
       expect(q('[data-change-hint]')).toBeNull();
     });
+  });
+
+  it('uses the picker with the LIVE scope and sends the picked id to the check', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SectionChangeComponent);
+    fixture.detectChanges();
+    expect((fixture.debugElement.query(By.css('[data-student]')).componentInstance as StudentPickerComponent).scope()).toBe('LIVE');
+    pick('[data-student]', 'GHS001ST042');
+    q<HTMLButtonElement>('[data-check-btn] button')!.click();
+    http.expectOne((r) => r.url === `${API}/api/SectionChanges/check` && r.params.get('studentId') === 'GHS001ST042').flush(env(CHECK({ canChange: false, targets: [] })));
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${API}/api/SectionChanges/history`).flush(env([]));
   });
 });

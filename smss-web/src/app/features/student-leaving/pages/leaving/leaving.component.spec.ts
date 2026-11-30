@@ -1,3 +1,4 @@
+import { StudentPickerComponent } from '../../../../shared/components';
 import { By } from '@angular/platform-browser';
 import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
@@ -20,6 +21,7 @@ describe('LeavingComponent', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
   const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const pick = (sel: string, id: string | null) => { fixture.debugElement.query(By.css(sel)).triggerEventHandler('selected', id); fixture.detectChanges(); };
 
   function open(list: unknown[] = []) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
@@ -49,7 +51,7 @@ describe('LeavingComponent', () => {
 
   it('checks a student, then records the leaving with the type, date and reason', async () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     type('[data-date]', '2026-11-20');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check` && r.params.get('studentId') === 'S1' && r.params.get('leavingDate') === '2026-11-20').flush(env(CHECK()));
@@ -68,7 +70,7 @@ describe('LeavingComponent', () => {
 
   it('unpaid dues need the override ticked and a reason of ten characters, which is sent', async () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK({ requiresOverride: true, outstanding: 4000, dues: [{ feeDueId: 1, feeType: 'Tuition', dueDate: '2026-10-01', amountDue: 4000, amountPaid: 0, outstanding: 4000 }] })));
     fixture.detectChanges();
@@ -91,7 +93,7 @@ describe('LeavingComponent', () => {
 
   it('a student who cannot be recorded shows the server reason and no record button', () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK({ canRecord: false, blockers: ['Stu 1 has already been recorded as left.'] })));
     fixture.detectChanges();
@@ -101,7 +103,7 @@ describe('LeavingComponent', () => {
 
   it('a correction asks for ten characters, posts them, and shows why a refused one is refused', async () => {
     open();
-    type('[data-fix-student]', 'S1');
+    pick('[data-fix-student]', 'S1');
     q<HTMLButtonElement>('[data-fix-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/StudentLeaving/correction/check`).flush(env({ studentId: 'S1', studentName: 'Stu 1', yearName: '2026-27', outcome: 'LEFT', leavingDate: '2026-11-20', canCorrect: true, blockers: [] }));
     fixture.detectChanges();
@@ -115,7 +117,7 @@ describe('LeavingComponent', () => {
     fix.flush(env({ studentId: 'S1', studentName: 'Stu 1', yearName: '2026-27', outcome: 'LEFT', leavingDate: null, canCorrect: true, blockers: [] }));
     http.expectOne(`${API}/api/StudentLeaving/leavers`).flush(env([]));
     // a refused one
-    type('[data-fix-student]', 'S2');
+    pick('[data-fix-student]', 'S2');
     q<HTMLButtonElement>('[data-fix-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/StudentLeaving/correction/check`).flush(env({ studentId: 'S2', studentName: 'Stu 2', yearName: '2026-27', outcome: 'LEFT', leavingDate: null, canCorrect: false, blockers: ['A transfer certificate has been issued for this student: void it first.'] }));
     fixture.detectChanges();
@@ -139,7 +141,9 @@ describe('LeavingComponent', () => {
       expect(headerIcon()).toBe('log-out');
       expect(root().querySelector('.page-stack')).not.toBeNull();
       expect(root().querySelectorAll('.page-stack > app-card').length).toBe(3);
-      for (const sel of ['[data-student]', '[data-date]', '[data-fix-student]', '[data-year]']) expect(root().querySelector(`app-input${sel}, app-select${sel}`), sel).not.toBeNull();
+      for (const sel of ['[data-date]', '[data-year]']) expect(root().querySelector(`app-input${sel}, app-select${sel}`), sel).not.toBeNull();
+      expect(root().querySelector('app-student-picker[data-student]')).not.toBeNull();
+      expect(root().querySelector('app-student-picker[data-fix-student]')).not.toBeNull();
     });
 
     it('prefills the leaving date with today, still editable, and sends it', async () => {
@@ -149,7 +153,7 @@ describe('LeavingComponent', () => {
       const d = new Date();
       const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       expect((q('[data-date] input') as HTMLInputElement).value).toBe(today);
-      type('[data-student]', 'S1');
+      pick('[data-student]', 'S1');
       q<HTMLButtonElement>('[data-check-btn] button')!.click();
       http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check` && r.params.get('leavingDate') === today).flush(env(CHECK()));
       type('[data-date]', '2026-11-01');
@@ -158,9 +162,9 @@ describe('LeavingComponent', () => {
 
     it('says what is missing next to each disabled button', () => {
       open();
-      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
-      expect(q('[data-fix-check-hint]')?.textContent).toContain('Enter a student id');
-      type('[data-student]', 'S1');
+      expect(q('[data-check-hint]')?.textContent).toContain('Choose a student');
+      expect(q('[data-fix-check-hint]')?.textContent).toContain('Choose a student');
+      pick('[data-student]', 'S1');
       expect(q('[data-check-hint]')).toBeNull();                              // the hint goes away when it no longer applies
       q<HTMLButtonElement>('[data-check-btn] button')!.click();
       http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK()));
@@ -181,6 +185,36 @@ describe('LeavingComponent', () => {
         const c = q<HTMLElement>(`${sel} input, ${sel} select`)!;
         expect(q(`${sel} label[for="${c.id}"]`), sel).not.toBeNull();
       }
+    });
+  });
+
+  describe('student picker', () => {
+    const picker = (sel: string) => fixture.debugElement.query(By.css(sel)).componentInstance as StudentPickerComponent;
+
+    it('uses the picker with the right scope: LIVE to record a leaving, LEFT to correct one', () => {
+      open();
+      expect(picker('[data-student]').scope()).toBe('LIVE');
+      expect(picker('[data-fix-student]').scope()).toBe('LEFT');
+      expect(q('input[data-student]')).toBeNull();                              // no typed id box any more
+    });
+
+    it('the picked id is exactly what is sent to the check, and clearing the pick disables Check again', () => {
+      open();
+      pick('[data-student]', 'GHS001ST007');
+      expect(q<HTMLButtonElement>('[data-check-btn] button')!.disabled).toBe(false);
+      q<HTMLButtonElement>('[data-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check` && r.params.get('studentId') === 'GHS001ST007').flush(env(CHECK()));
+      fixture.detectChanges();
+      pick('[data-student]', null);
+      expect(q<HTMLButtonElement>('[data-check-btn] button')!.disabled).toBe(true);
+      expect(q('[data-check]')).toBeNull();                                      // the old check result goes with the student
+    });
+
+    it('the correction check sends the picked id', () => {
+      open();
+      pick('[data-fix-student]', 'GHS001ST009');
+      q<HTMLButtonElement>('[data-fix-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/correction/check` && r.params.get('studentId') === 'GHS001ST009').flush(env({ studentId: 'GHS001ST009', studentName: 'X', canCorrect: false, blockers: ['later enrolment'] }));
     });
   });
 });

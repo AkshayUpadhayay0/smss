@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, IconComponent, InputComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, IconComponent, SelectComponent, SelectOption, StudentPickerComponent, TextareaComponent } from '../../../../shared/components';
 import { AcademicYear } from '../../../school-setup/models/academic-year.model';
 import { PromotionCorrectionCheck, PromotionCorrectionResult } from '../../models/promotion.model';
 import { PromotionService } from '../../services/promotion.service';
@@ -17,16 +17,16 @@ import { PromotionService } from '../../services/promotion.service';
  */
 @Component({
   selector: 'app-promotion-correction',
-  imports: [CurrencyPipe, FormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, SelectComponent, TextareaComponent],
+  imports: [CurrencyPipe, FormsModule, ButtonComponent, CardComponent, IconComponent, SelectComponent, StudentPickerComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card title="Correct a promotion">
-      <p class="form-hint">A student was promoted (or passed out, or left) by mistake? Enter their student id and the year they were promoted from. This is only possible while nothing has been recorded for them in the new year.</p>
+      <p class="form-hint">A student was promoted (or passed out, or left) by mistake? Search for the student and choose the year they were promoted from. This is only possible while nothing has been recorded for them in the new year.</p>
       <div class="field-row filters">
-        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); clear()" />
+        <app-student-picker class="f picker" label="Student" scope="PROMOTION_OUTCOME" [yearId]="yearId()" [resetKey]="pickKey()" data-student (selected)="studentId.set($event ?? ''); clear()" />
         <app-select class="f" label="Promoted from" placeholder="Choose…" data-year [options]="yearOptions()" [ngModel]="'' + yearId()" (ngModelChange)="yearId.set(+$event); clear()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
       @if (failed()) { <p role="alert" class="issue" data-failed>That could not be checked. Please try again.</p> }
       @if (done(); as d) {
@@ -57,6 +57,7 @@ import { PromotionService } from '../../services/promotion.service';
   styles: `
     :host { display: block; }
     .filters .f { flex: 1 1 180px; max-width: 260px; }
+    .filters .picker { flex: 2 1 280px; max-width: 420px; }
     .wide { display: block; width: 100%; margin-top: var(--space-4); }
     .issue { color: #991b1b; margin: var(--space-3) 0 0; }
     .verdict { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
@@ -75,6 +76,7 @@ export class PromotionCorrectionComponent {
   readonly defaultYearId = input<number | null>(null);
 
   protected readonly studentId = signal('');
+  protected readonly pickKey = signal(0);
   private readonly pickedYear = signal<number | null>(null);
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
@@ -123,6 +125,8 @@ export class PromotionCorrectionComponent {
           this.result.set(null);
           this.reason.set('');
           this.done.set(r);
+          this.studentId.set('');
+          this.pickKey.update((k) => k + 1);
           this.toast.success('The promotion was corrected.');
         },
         error: () => undefined,   // the server's plain reason (what blocks it) is toasted; nothing was changed

@@ -1,3 +1,5 @@
+import { StudentPickerComponent } from '../../../../shared/components';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -21,6 +23,7 @@ describe('PromotionCorrectionComponent', () => {
   let http: HttpTestingController;
   const root = () => fixture.nativeElement as HTMLElement;
   const type = (sel: string, v: string) => { const e = (root().querySelector(`${sel} input, ${sel} textarea`) ?? root().querySelector(sel)) as HTMLInputElement; e.value = v; e.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const pick = (sel: string, id: string | null) => { fixture.debugElement.query(By.css(sel)).triggerEventHandler('selected', id); fixture.detectChanges(); };
   const answer = (b: boolean) => { (TestBed.inject(ConfirmDialogService) as unknown as { confirm: () => Promise<boolean> }).confirm = () => Promise.resolve(b); };
 
   function open() {
@@ -32,7 +35,7 @@ describe('PromotionCorrectionComponent', () => {
     fixture.detectChanges();
   }
   function check(c: PromotionCorrectionCheck) {
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     (root().querySelector('[data-check-btn] button') as HTMLButtonElement).click();
     const req = http.expectOne((r) => r.url === `${API}/api/Promotion/corrections/check`);
     expect(req.request.params.get('studentId')).toBe('S1');
@@ -82,7 +85,7 @@ describe('PromotionCorrectionComponent', () => {
 
   it('a failed check shows a calm message', () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     (root().querySelector('[data-check-btn] button') as HTMLButtonElement).click();
     http.expectOne((r) => r.url === `${API}/api/Promotion/corrections/check`).flush({ status: false, statusCode: 500, message: 'x', data: null }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
@@ -91,12 +94,29 @@ describe('PromotionCorrectionComponent', () => {
 
   it('uses the shared controls and says what is missing next to the disabled buttons', () => {
     open();
-    expect(root().querySelector('app-input[data-student]')).not.toBeNull();
+    expect(root().querySelector('app-student-picker[data-student]')).not.toBeNull();
     expect(root().querySelector('app-select[data-year]')).not.toBeNull();
-    expect(root().querySelector('[data-check-hint]')?.textContent).toContain('Enter a student id');
+    expect(root().querySelector('[data-check-hint]')?.textContent).toContain('Choose a student');
     check(CHECK());
     expect(root().querySelector('[data-correct-hint]')?.textContent).toContain('reason of at least 10 characters');
     type('[data-reason]', 'Wrong class by mistake');
     expect(root().querySelector('[data-correct-hint]')).toBeNull();
+  });
+
+  it('searches the chosen "Promoted from" year, and changing that year forgets the picked student', () => {
+    open();
+    const pickerOf = () => fixture.debugElement.query(By.css('[data-student]')).componentInstance as StudentPickerComponent;
+    expect(pickerOf().scope()).toBe('PROMOTION_OUTCOME');
+    expect(pickerOf().yearId()).toBe(2);
+    (pickerOf() as unknown as { choose(r: unknown): void }).choose({ studentId: 'S1', name: 'Asha Rao', admissionNumber: 'A1', className: 'Class 2', sectionName: 'A', label: 'Promoted', yearName: '2026-27' });   // really picked through the component
+    fixture.detectChanges();
+    expect((root().querySelector('[data-check-btn] button') as HTMLButtonElement).disabled).toBe(false);
+    const sel = root().querySelector('[data-year] select') as HTMLSelectElement;
+    sel.value = '3';
+    sel.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(pickerOf().yearId()).toBe(3);
+    expect((root().querySelector('[data-check-btn] button') as HTMLButtonElement).disabled).toBe(true);   // the picked student was reset with the year
+    expect(root().querySelector('[data-check-hint]')?.textContent).toContain('Choose a student');
   });
 });

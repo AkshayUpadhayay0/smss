@@ -13,7 +13,7 @@ namespace smss_api_tests
         public const string Active = "(select sid from lut_status where sname='Active' and stype='general status')";
         public record World(string School, long Y1, long Y2, long C1, long C3, long Sec1, long Sec3, long Tuition, string T)
         {
-            public string P => "ZP" + T; public string R => "ZR" + T; public string L => "ZL" + T; public string N => "ZN" + T;
+            public string P => "ZP" + T; public string Q => "ZQ" + T; public string R => "ZR" + T; public string L => "ZL" + T; public string N => "ZN" + T;
         }
 
         public static World Build(TaxDb db, string s, string tag = "")

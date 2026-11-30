@@ -410,6 +410,7 @@ StudentOnboardingController.CreateExistingStudent(String,DirectStudentEntryReque
 StudentReportCardController.Get(Int64,CancellationToken) => Student
 StudentReportCardController.List(CancellationToken) => Student
 StudentReportCardController.Pdf(Int64,CancellationToken) => Student
+StudentSearchController.Search(String,String,Nullable`1,CancellationToken) => Principal|School Admin
 StudentTransportController.Assign(String,StudentTransportRequest,CancellationToken) => School Admin
 StudentTransportController.Get(String,Nullable`1,CancellationToken) => Principal|School Admin
 StudentTransportController.Remove(String,Nullable`1,CancellationToken) => School Admin

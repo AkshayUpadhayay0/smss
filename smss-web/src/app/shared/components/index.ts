@@ -16,3 +16,4 @@ export * from './secure-image/secure-image.component';
 export * from './whatsapp-field/whatsapp-field.component';
 export * from './viewing-year-banner/viewing-year-banner.component';
 export * from './empty-state/empty-state.component';
+export * from './student-picker/student-picker.component';

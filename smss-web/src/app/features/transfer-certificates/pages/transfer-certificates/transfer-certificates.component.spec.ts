@@ -1,3 +1,4 @@
+import { StudentPickerComponent } from '../../../../shared/components';
 import { By } from '@angular/platform-browser';
 import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
@@ -26,6 +27,7 @@ describe('TransferCertificatesComponent', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
   const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const pick = (sel: string, id: string | null) => { fixture.debugElement.query(By.css(sel)).triggerEventHandler('selected', id); fixture.detectChanges(); };
 
   function open(list: unknown[] = []) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
@@ -53,7 +55,7 @@ describe('TransferCertificatesComponent', () => {
 
   it('checks a student, shows what blocks it, and issues with the entered conduct and remarks', async () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/TransferCertificates/check` && r.params.get('studentId') === 'S1').flush(env(CHECK()));
     fixture.detectChanges();
@@ -70,7 +72,7 @@ describe('TransferCertificatesComponent', () => {
 
   it('a student with no leaving recorded shows the server reason and offers no issue button', () => {
     open();
-    type('[data-student]', 'S9');
+    pick('[data-student]', 'S9');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/TransferCertificates/check`).flush(env(CHECK({ outcome: null, canIssue: false, blockers: ['Stu 1 has no leaving recorded: record the leaving first.'] })));
     fixture.detectChanges();
@@ -80,7 +82,7 @@ describe('TransferCertificatesComponent', () => {
 
   it('unpaid dues need the override ticked and a reason of ten characters before the issue button works, and the reason is sent', async () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/TransferCertificates/check`).flush(env(CHECK({ requiresOverride: true, outstanding: 2500, dues: [{ feeDueId: 1, feeType: 'Tuition', dueDate: '2026-10-01', amountDue: 2500, amountPaid: 0, outstanding: 2500 }] })));
     fixture.detectChanges();
@@ -129,7 +131,7 @@ describe('TransferCertificatesComponent', () => {
 
   it('the optional boxes are sent only when filled in, and "qualified: yes" carries the class', async () => {
     open();
-    type('[data-student]', 'S1');
+    pick('[data-student]', 'S1');
     q<HTMLButtonElement>('[data-check-btn] button')!.click();
     http.expectOne((r) => r.url === `${API}/api/TransferCertificates/check`).flush(env(CHECK()));
     fixture.detectChanges();
@@ -159,15 +161,15 @@ describe('TransferCertificatesComponent', () => {
       open([]);
       expect(headerIcon()).toBe('file-text');
       expect(q('.page-stack')).not.toBeNull();
-      expect(q('app-input[data-student]')).not.toBeNull();
+      expect(q('app-student-picker[data-student]')).not.toBeNull();
       expect(q('app-select[data-filter]')).not.toBeNull();
       expect(q('app-empty-state[data-empty]')?.textContent).toContain('No certificates yet');
     });
 
     it('says what is missing next to the disabled Check button', () => {
       open([]);
-      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
-      type('[data-student]', 'S1');
+      expect(q('[data-check-hint]')?.textContent).toContain('Choose a student');
+      pick('[data-student]', 'S1');
       expect(q('[data-check-hint]')).toBeNull();
     });
 
@@ -176,5 +178,13 @@ describe('TransferCertificatesComponent', () => {
       const b = q<HTMLElement>('[data-download]')!;
       expect(b.getAttribute('aria-label')).toContain('Download certificate GHS/TC/2026-27/0001');
     });
+  });
+
+  it('uses the picker with the LEFT scope and sends the picked id to the check', () => {
+    open([]);
+    expect((fixture.debugElement.query(By.css('[data-student]')).componentInstance as StudentPickerComponent).scope()).toBe('LEFT');
+    pick('[data-student]', 'GHS001ST005');
+    q<HTMLButtonElement>('[data-check-btn] button')!.click();
+    http.expectOne((r) => r.url === `${API}/api/TransferCertificates/check` && r.params.get('studentId') === 'GHS001ST005').flush(env(CHECK({ canIssue: false, blockers: ['x'] })));
   });
 });
