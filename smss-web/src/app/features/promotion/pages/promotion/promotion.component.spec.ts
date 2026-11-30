@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -138,6 +140,57 @@ describe('PromotionComponent', () => {
     expect(canAccess('/promotion', ['Principal'])).toBe(true);
     for (const r of ['Super Admin', 'Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian']) expect(canAccess('/promotion', [r])).toBe(false);
   });
+
+  describe('polish', () => {
+    const headerIcon = () => (fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance as PageHeaderComponent).icon();
+
+    it('has the filter row on one line of shared controls, with the Preview button in it', () => {
+      open();
+      expect(headerIcon()).toBe('graduation-cap');
+      const row = root().querySelector('.field-row.filters')!;
+      expect([...row.children].map((c) => c.tagName.toLowerCase())).toEqual(['app-select', 'app-select', 'app-select', 'app-select', 'app-input', 'app-button']);
+      expect(root().querySelector('app-input[data-date] input')?.getAttribute('type')).toBe('date');
+      expect(root().querySelector('.page-stack')).not.toBeNull();
+    });
+
+    it('says what is missing while Preview is disabled, and nothing when it is ready', () => {
+      open();
+      cmp()['classId'].set(null);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-preview-hint]')?.textContent).toContain('Choose a class to preview');
+      cmp()['targetId'].set(null);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-preview-hint]')?.textContent).toContain('Choose the year to promote into');
+      cmp()['targetId'].set(2);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-preview-hint]')?.textContent).toContain('two different years');
+      cmp()['targetId'].set(3);
+      cmp()['classId'].set(10);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-preview-hint]')).toBeNull();
+    });
+
+    it('explains the promotion date in a short hint under the row, and shows Today as the placeholder', () => {
+      open();
+      expect(root().querySelector('[data-date-hint]')?.textContent).toContain('leave it empty to use today');
+      expect(root().querySelector('[data-date-hint]')?.textContent).toContain('dues cutoff');
+      expect(root().querySelector('app-input[data-date] input')?.getAttribute('placeholder')).toBe('Today');
+    });
+
+    it('uses the shared empty state when a class has no students', () => {
+      open();
+      preview(PREVIEW([]));
+      expect(root().querySelector('app-empty-state[data-empty]')?.textContent).toContain('No students to promote');
+    });
+
+    it('every filter field has a visible label tied to its control', () => {
+      open();
+      for (const sel of ['[data-source]', '[data-target]', '[data-class]', '[data-section]', '[data-date]']) {
+        const c = root().querySelector<HTMLElement>(`${sel} input, ${sel} select`)!;
+        expect(root().querySelector(`${sel} label[for="${c.id}"]`), sel).not.toBeNull();
+      }
+    });
+  });
 });
 
 describe('PromotionComponent: the run', () => {
@@ -174,7 +227,7 @@ describe('PromotionComponent: the run', () => {
     expect(cmp()['canRun']()).toBe(true);
     click('[data-row="S2"] [data-override]');                    // a blocked row is ticked one by one
     expect(cmp()['canRun']()).toBe(false);                       // an override needs a reason of 10+ characters
-    const reason = root().querySelector('[data-reason]') as HTMLTextAreaElement;
+    const reason = root().querySelector('[data-reason] textarea') as HTMLTextAreaElement;
     reason.value = 'short'; reason.dispatchEvent(new Event('input')); fixture.detectChanges();
     expect(cmp()['canRun']()).toBe(false);
     reason.value = 'Parents will pay on Monday'; reason.dispatchEvent(new Event('input')); fixture.detectChanges();
@@ -207,7 +260,7 @@ describe('PromotionComponent: the run', () => {
     expect(cmp()['canRun']()).toBe(false);
     click('[data-backdate]');
     expect(cmp()['canRun']()).toBe(false);
-    const reason = root().querySelector('[data-reason]') as HTMLTextAreaElement;
+    const reason = root().querySelector('[data-reason] textarea') as HTMLTextAreaElement;
     reason.value = 'Class moved up after the term began'; reason.dispatchEvent(new Event('input')); fixture.detectChanges();
     expect(cmp()['canRun']()).toBe(true);
   });
@@ -218,4 +271,5 @@ describe('PromotionComponent: the run', () => {
     expect(root().querySelectorAll('[data-override]:checked').length).toBe(0);
     expect(cmp()['willDo']().length).toBe(1);
   });
+
 });

@@ -1,10 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, IconComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, IconComponent, InputComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { AcademicYear } from '../../../school-setup/models/academic-year.model';
 import { PromotionCorrectionCheck, PromotionCorrectionResult } from '../../models/promotion.model';
 import { PromotionService } from '../../services/promotion.service';
@@ -16,18 +17,16 @@ import { PromotionService } from '../../services/promotion.service';
  */
 @Component({
   selector: 'app-promotion-correction',
-  imports: [CurrencyPipe, ButtonComponent, CardComponent, IconComponent],
+  imports: [CurrencyPipe, FormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, SelectComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card title="Correct a promotion">
-      <p class="hint">A student was promoted (or passed out, or left) by mistake? Enter their student id and the year they were promoted from. This is only possible while nothing has been recorded for them in the new year.</p>
-      <div class="filters">
-        <label class="field"><span>Student id</span><input data-student [value]="studentId()" (input)="studentId.set($any($event.target).value); clear()" autocomplete="off" /></label>
-        <label class="field"><span>Promoted from</span>
-          <select data-year (change)="yearId.set(+$any($event.target).value); clear()">
-            @for (y of years(); track y.academicYearId) { <option [value]="y.academicYearId" [selected]="y.academicYearId === yearId()">{{ y.yearName }}</option> }
-          </select></label>
+      <p class="form-hint">A student was promoted (or passed out, or left) by mistake? Enter their student id and the year they were promoted from. This is only possible while nothing has been recorded for them in the new year.</p>
+      <div class="field-row filters">
+        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); clear()" />
+        <app-select class="f" label="Promoted from" placeholder="Choose…" data-year [options]="yearOptions()" [ngModel]="'' + yearId()" (ngModelChange)="yearId.set(+$event); clear()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
       </div>
       @if (failed()) { <p role="alert" class="issue" data-failed>That could not be checked. Please try again.</p> }
       @if (done(); as d) {
@@ -42,8 +41,11 @@ import { PromotionService } from '../../services/promotion.service';
                 {{ c.willRemove.feeItems }} fee item{{ c.willRemove.feeItems === 1 ? '' : 's' }} and {{ c.willRemove.dues }} due{{ c.willRemove.dues === 1 ? '' : 's' }} ({{ c.willRemove.duesAmount | currency: 'INR' : 'symbol' : '1.0-0' }}).
               } @else { There is no new-year enrolment to remove. }
             </p>
-            <label class="field wide"><span>Reason (at least 10 characters)</span><textarea data-reason rows="2" maxlength="500" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea></label>
-            <app-button data-correct-btn [disabled]="reason().trim().length < 10 || busy()" (click)="correct(c)">{{ busy() ? 'Correcting…' : 'Correct this promotion' }}</app-button>
+            <app-textarea class="wide" label="Reason (at least 10 characters)" data-reason [rows]="2" [maxLength]="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [errorText]="reason().trim().length > 0 && reason().trim().length < 10 ? 'Write at least 10 characters.' : undefined" />
+            <div class="field-row">
+              <app-button data-correct-btn [disabled]="reason().trim().length < 10 || busy()" (click)="correct(c)">{{ busy() ? 'Correcting…' : 'Correct this promotion' }}</app-button>
+              @if (reason().trim().length < 10 && !busy()) { <span class="action-hint" data-correct-hint>Give a reason of at least 10 characters.</span> }
+            </div>
           } @else {
             <p class="issue" role="alert" data-blocked>This promotion cannot be corrected:</p>
             <ul data-blockers>@for (b of c.blockers; track b) { <li>{{ b }}</li> }</ul>
@@ -53,13 +55,14 @@ import { PromotionService } from '../../services/promotion.service';
     </app-card>
   `,
   styles: `
-    .filters { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
-    .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); min-width: 180px; }
-    .wide { min-width: 100%; textarea { width: 100%; } }
-    .hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
+    :host { display: block; }
+    .filters .f { flex: 1 1 180px; max-width: 260px; }
+    .wide { display: block; width: 100%; margin-top: var(--space-4); }
     .issue { color: #991b1b; margin: var(--space-3) 0 0; }
-    .verdict { display: flex; gap: var(--space-2); align-items: center; }
+    .verdict { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
     .ok { color: #166534; }
+    [data-check] { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+    @media (max-width: 640px) { .filters .f, .filters app-button { flex: 1 1 100%; max-width: none; } }
   `,
 })
 export class PromotionCorrectionComponent {
@@ -78,6 +81,8 @@ export class PromotionCorrectionComponent {
   protected readonly failed = signal(false);
   protected readonly result = signal<PromotionCorrectionCheck | null>(null);
   protected readonly done = signal<PromotionCorrectionResult | null>(null);
+
+  protected readonly yearOptions = computed<SelectOption[]>(() => this.years().map((y) => ({ label: y.yearName, value: String(y.academicYearId) })));
 
   protected readonly yearId = Object.assign(
     () => this.pickedYear() ?? this.defaultYearId() ?? this.years()[0]?.academicYearId ?? 0,

@@ -25,6 +25,7 @@ let nextId = 0;
           [type]="type()"
           [value]="value()"
           [placeholder]="placeholder()"
+          [attr.maxlength]="maxLength()"
           [readOnly]="readonly()"
           [disabled]="isDisabled()"
           [attr.aria-invalid]="!!errorText()"
@@ -47,6 +48,7 @@ export class InputComponent implements ControlValueAccessor {
   readonly type = input<'text' | 'email' | 'password' | 'number' | 'tel' | 'date' | 'time' | 'url'>('text');
   readonly required = input(false);
   readonly placeholder = input('');
+  readonly maxLength = input<number>();
   readonly prefixIcon = input<IconName>();
   readonly helpText = input<string>();
   readonly errorText = input<string>();

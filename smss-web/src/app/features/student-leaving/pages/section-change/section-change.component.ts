@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, PageHeaderComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { SectionHistoryComponent } from '../../components/section-history/section-history.component';
 import { SectionChangeCheck, SectionTarget } from '../../models/student-leaving.model';
 import { StudentLeavingService } from '../../services/student-leaving.service';
@@ -14,47 +15,62 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
  */
 @Component({
   selector: 'app-section-change',
-  imports: [ButtonComponent, CardComponent, PageHeaderComponent, SectionHistoryComponent],
+  imports: [FormsModule, ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SectionHistoryComponent, SelectComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Change section" subtitle="Move a student to another section of the same class, this year" icon="graduation-cap" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Change section' }]" />
+    <app-page-header title="Change section" subtitle="Move a student to another section of the same class, this year" icon="arrow-right-left" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Change section' }]" />
+    <div class="page-stack">
     <app-card title="Move a student">
-      <p class="hint">The class, the fees and the past attendance and marks do not change. Enter the student id and check.</p>
-      <div class="row">
-        <label class="field"><span>Student id</span><input data-student [value]="studentId()" (input)="studentId.set($any($event.target).value); reset()" autocomplete="off" /></label>
+      <p class="form-hint">The class, the fees and the past attendance and marks do not change. Enter the student id and check.</p>
+      <div class="field-row top">
+        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); reset()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
       </div>
       @if (failed()) { <p class="issue" role="alert" data-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
-        <div data-check>
-          <p><strong>{{ c.studentName }}</strong> ({{ c.studentId }}) · {{ c.className }} · Section {{ c.currentSectionName }} · roll {{ c.currentRoll ?? '-' }} · {{ c.yearName }}</p>
+        <div class="panel" data-check>
+          <dl class="summary" data-summary aria-label="The student">
+            <div><dt>Student</dt><dd><strong>{{ c.studentName }}</strong> ({{ c.studentId }})</dd></div>
+            <div><dt>Class</dt><dd data-class>{{ c.className }}</dd></div>
+            <div><dt>Current section</dt><dd data-current>Section {{ c.currentSectionName }} · roll {{ c.currentRoll ?? '-' }}</dd></div>
+            <div><dt>Year</dt><dd>{{ c.yearName }}</dd></div>
+            <div class="wide"><dt>Sections available</dt>
+              <dd data-targets>@for (t of c.targets; track t.sectionId) { <span class="chip" [class.full]="t.isFull">Section {{ t.sectionName }} · {{ t.enrolled }}{{ t.maxStrength ? ' of ' + t.maxStrength : '' }}{{ t.isFull ? ' (full)' : '' }}</span> } @empty { <span class="muted">No other section is available.</span> }</dd></div>
+          </dl>
           @if (c.blockers.length) { <ul class="issue" data-blockers>@for (b of c.blockers; track b) { <li>{{ b }}</li> }</ul> }
           @if (c.canChange) {
-            <div class="row">
-              <label class="field"><span>New section</span>
-                <select data-target (change)="pick($any($event.target).value)">
-                  <option value="">Choose…</option>
-                  @for (t of c.targets; track t.sectionId) {
-                    <option [value]="t.sectionId" [disabled]="t.isFull">Section {{ t.sectionName }} ({{ t.enrolled }}{{ t.maxStrength ? ' of ' + t.maxStrength : '' }}{{ t.isFull ? ', full' : '' }})</option>
-                  }
-                </select></label>
-              <label class="field"><span>Roll number (optional)</span><input data-roll maxlength="30" [value]="roll()" (input)="roll.set($any($event.target).value)" [attr.placeholder]="picked() ? 'Next free: ' + picked()!.nextRoll : ''" /></label>
-              <label class="field"><span>Effective date</span><input data-date type="date" [value]="date()" (input)="date.set($any($event.target).value)" /></label>
+            <div class="field-row">
+              <app-select class="f" label="New section" placeholder="Choose…" data-target [options]="targetOptions()" [ngModel]="pickedId()" (ngModelChange)="pick($event)" />
+              <app-input class="f" label="Roll number (optional)" data-roll [maxLength]="30" [placeholder]="picked() ? 'Next free: ' + picked()!.nextRoll : ''" [ngModel]="roll()" (ngModelChange)="roll.set($event)" />
+              <app-input class="f" label="Effective date" type="date" data-date placeholder="Today" [ngModel]="date()" (ngModelChange)="date.set($event)" />
             </div>
-            <label class="field wide"><span>Reason (at least 10 characters)</span><textarea data-reason rows="2" maxlength="500" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea></label>
-            <app-button data-change-btn [disabled]="busy() || !picked() || reason().trim().length < 10" (click)="change(c)">{{ busy() ? 'Moving…' : 'Change section' }}</app-button>
+            <p class="form-hint">Leave the effective date empty to use today.</p>
+            <app-textarea class="wide-field" label="Reason (at least 10 characters)" data-reason [rows]="2" [maxLength]="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [errorText]="reason().trim().length > 0 && reason().trim().length < 10 ? 'Write at least 10 characters.' : undefined" />
+            <div class="field-row">
+              <app-button data-change-btn [disabled]="busy() || !picked() || reason().trim().length < 10" (click)="change(c)">{{ busy() ? 'Moving…' : 'Change section' }}</app-button>
+              @if ((!picked() || reason().trim().length < 10) && !busy()) { <span class="action-hint" data-change-hint>{{ !picked() ? 'Choose the new section.' : 'Give a reason of at least 10 characters.' }}</span> }
+            </div>
           }
           <app-section-history [studentId]="c.studentId" [refreshKey]="historyKey()" />
         </div>
       }
     </app-card>
+    </div>
   `,
   styles: `
-    .hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
-    .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-3); }
-    .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); min-width: 200px; }
-    .wide { min-width: 100%; textarea { width: 100%; } }
-    .issue { color: #991b1b; margin: var(--space-2) 0; }
+    .f { flex: 1 1 200px; max-width: 260px; }
+    .wide-field { display: block; width: 100%; }
+    .panel { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+    .issue { color: #991b1b; margin: var(--space-2) 0 0; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3) var(--space-5); margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-muted); }
+    .summary dt { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
+    .summary dd { margin: 2px 0 0; font-size: var(--text-sm); }
+    .summary .wide { grid-column: 1 / -1; }
+    .chip { display: inline-block; margin: 0 var(--space-2) var(--space-1) 0; padding: 2px var(--space-3); border-radius: 999px; background: #ede9fe; color: #5b21b6; font-size: var(--text-sm); }
+    .chip.full { background: #f3f4f6; color: #6b7280; }
+    .muted { color: var(--color-text-muted); }
+    @media (max-width: 640px) { .f, .field-row app-button { flex: 1 1 100%; max-width: none; } }
   `,
 })
 export class SectionChangeComponent {
@@ -72,6 +88,11 @@ export class SectionChangeComponent {
   protected readonly date = signal('');
   protected readonly reason = signal('');
   protected readonly historyKey = signal(0);
+
+  protected readonly pickedId = computed(() => (this.picked() ? String(this.picked()!.sectionId) : ''));
+  protected readonly targetOptions = computed<SelectOption[]>(() =>
+    (this.result()?.targets ?? []).map((t) => ({ label: `Section ${t.sectionName} (${t.enrolled}${t.maxStrength ? ' of ' + t.maxStrength : ''}${t.isFull ? ', full' : ''})`, value: String(t.sectionId), disabled: t.isFull })),
+  );
 
   protected reset(): void { this.result.set(null); this.failed.set(false); this.picked.set(null); this.roll.set(''); }
 

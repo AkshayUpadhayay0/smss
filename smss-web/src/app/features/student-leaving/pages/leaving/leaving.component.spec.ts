@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -17,7 +19,7 @@ describe('LeavingComponent', () => {
   let http: HttpTestingController;
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
-  const type = (sel: string, value: string) => { const el = q<HTMLInputElement>(sel)!; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
 
   function open(list: unknown[] = []) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
@@ -35,7 +37,7 @@ describe('LeavingComponent', () => {
     expect(q('[data-row="S2"]')?.textContent).toContain('Transferred out');
     expect(q('[data-row="S2"]')?.textContent).toContain('Dues overridden');
     expect(q('[data-row="S3"]')?.textContent).toContain('Promotion run');
-    const sel = q<HTMLSelectElement>('[data-year]')!; sel.value = '2025-26'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
+    const sel = q<HTMLSelectElement>('[data-year] select')!; sel.value = '2025-26'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
     expect(q('[data-row="S1"]')).toBeNull();
     expect(q('[data-row="S2"]')).not.toBeNull();
   });
@@ -54,7 +56,7 @@ describe('LeavingComponent', () => {
     fixture.detectChanges();
     const btn = () => q<HTMLButtonElement>('[data-record-btn] button')!;
     expect(btn().disabled).toBe(true);                                           // a reason is needed
-    const sel = q<HTMLSelectElement>('[data-type]')!; sel.value = 'TRANSFERRED_OUT'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
+    const sel = q<HTMLSelectElement>('[data-type] select')!; sel.value = 'TRANSFERRED_OUT'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
     type('[data-reason]', 'Family moved to another city');
     btn().click();
     await fixture.whenStable();
@@ -127,5 +129,58 @@ describe('LeavingComponent', () => {
       expect(canAccess(path, ['Principal'])).toBe(true);
       for (const r of ['Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian', 'Super Admin', 'Store Keeper']) expect(canAccess(path, [r])).toBe(false);
     }
+  });
+
+  describe('polish', () => {
+    const headerIcon = () => (fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance as PageHeaderComponent).icon();
+
+    it('has its own header icon, shared controls and the standard spacing between the cards', () => {
+      open();
+      expect(headerIcon()).toBe('log-out');
+      expect(root().querySelector('.page-stack')).not.toBeNull();
+      expect(root().querySelectorAll('.page-stack > app-card').length).toBe(3);
+      for (const sel of ['[data-student]', '[data-date]', '[data-fix-student]', '[data-year]']) expect(root().querySelector(`app-input${sel}, app-select${sel}`), sel).not.toBeNull();
+    });
+
+    it('prefills the leaving date with today, still editable, and sends it', async () => {
+      open();
+      await fixture.whenStable();   // ngModel writes its value after the first pass
+      fixture.detectChanges();
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      expect((q('[data-date] input') as HTMLInputElement).value).toBe(today);
+      type('[data-student]', 'S1');
+      q<HTMLButtonElement>('[data-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check` && r.params.get('leavingDate') === today).flush(env(CHECK()));
+      type('[data-date]', '2026-11-01');
+      expect((q('[data-date] input') as HTMLInputElement).value).toBe('2026-11-01');
+    });
+
+    it('says what is missing next to each disabled button', () => {
+      open();
+      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
+      expect(q('[data-fix-check-hint]')?.textContent).toContain('Enter a student id');
+      type('[data-student]', 'S1');
+      expect(q('[data-check-hint]')).toBeNull();                              // the hint goes away when it no longer applies
+      q<HTMLButtonElement>('[data-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK()));
+      fixture.detectChanges();
+      expect(q('[data-record-hint]')?.textContent).toContain('reason for leaving');
+      type('[data-reason]', 'Moved');
+      expect(q('[data-record-hint]')).toBeNull();
+    });
+
+    it('uses the shared empty state', () => {
+      open([]);
+      expect(q('app-empty-state[data-empty]')?.textContent).toContain('Nobody has been recorded as left');
+    });
+
+    it('every field has a visible label tied to its control', () => {
+      open();
+      for (const sel of ['[data-student]', '[data-date]', '[data-fix-student]', '[data-year]']) {
+        const c = q<HTMLElement>(`${sel} input, ${sel} select`)!;
+        expect(q(`${sel} label[for="${c.id}"]`), sel).not.toBeNull();
+      }
+    });
   });
 });

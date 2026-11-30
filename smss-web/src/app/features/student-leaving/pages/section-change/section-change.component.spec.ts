@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -19,7 +21,7 @@ describe('SectionChangeComponent', () => {
   let http: HttpTestingController;
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
-  const type = (sel: string, value: string) => { const el = q<HTMLInputElement>(sel)!; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
 
   function openAndCheck(check: unknown = CHECK()) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
@@ -45,7 +47,7 @@ describe('SectionChangeComponent', () => {
 
   it('moves the student with the chosen section, a typed roll, the date and the reason (ten characters)', async () => {
     openAndCheck();
-    const sel = q<HTMLSelectElement>('[data-target]')!; sel.value = '62'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
+    const sel = q<HTMLSelectElement>('[data-target] select')!; sel.value = '62'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
     const btn = () => q<HTMLButtonElement>('[data-change-btn] button')!;
     expect(btn().disabled).toBe(true);
     type('[data-roll]', '21');
@@ -67,5 +69,38 @@ describe('SectionChangeComponent', () => {
     openAndCheck(CHECK({ canChange: false, blockers: ['Stu 1 already has a published report card in 2026-27.'] }));
     expect(q('[data-blockers]')?.textContent).toContain('published report card');
     expect(q('[data-change-btn]')).toBeNull();
+  });
+
+  describe('polish', () => {
+    const headerIcon = () => (fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance as PageHeaderComponent).icon();
+
+    it('has its own header icon and tells what is missing next to the disabled Check', () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(SectionChangeComponent);
+      fixture.detectChanges();
+      expect(headerIcon()).toBe('arrow-right-left');
+      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
+      expect(q('app-input[data-student]')).not.toBeNull();
+      expect(q('.page-stack')).not.toBeNull();
+    });
+
+    it('after the student is checked shows their class, current section and the sections available', () => {
+      openAndCheck();
+      expect(q('[data-class]')?.textContent).toContain('Class 5');
+      expect(q('[data-current]')?.textContent).toContain('Section A');
+      const targets = (q('[data-targets]')?.textContent ?? '').replace(/\s+/g, ' ');
+      expect(targets).toContain('Section B · 10 of 10 (full)');
+      expect(targets).toContain('Section C · 4');
+    });
+
+    it('says what is missing next to the disabled Change section button', () => {
+      openAndCheck();
+      expect(q('[data-change-hint]')?.textContent).toContain('Choose the new section');
+      const sel = q<HTMLSelectElement>('[data-target] select')!; sel.value = '62'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
+      expect(q('[data-change-hint]')?.textContent).toContain('reason of at least 10 characters');
+      type('[data-reason]', 'Subject choice changed');
+      expect(q('[data-change-hint]')).toBeNull();
+    });
   });
 });

@@ -1,11 +1,12 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, PageHeaderComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { Leaver, LeavingCheck, LeavingCorrectionCheck, LeavingType } from '../../models/student-leaving.model';
 import { StudentLeavingService } from '../../services/student-leaving.service';
 
@@ -13,56 +14,70 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
  * Student leaving (School Admin and Principal): record that a student LEFT or was TRANSFERRED OUT, correct a leaving recorded by mistake, and see who has left. The server decides everything
  * (who may, the dues check, what blocks a correction): this page only asks and shows the answer. A student's status is not changed: "left" is the outcome of their enrolment.
  */
+/** Today as yyyy-mm-dd (the browser's local day), for a date field. */
+export function todayText(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 @Component({
   selector: 'app-leaving',
-  imports: [CurrencyPipe, DatePipe, RouterLink, ButtonComponent, CardComponent, PageHeaderComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Student leaving" subtitle="Record a student who left or was transferred out, correct a mistake, and see who has left" icon="graduation-cap" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Student leaving' }]">
+    <app-page-header title="Student leaving" subtitle="Record a student who left or was transferred out, correct a mistake, and see who has left" icon="log-out" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Student leaving' }]">
       <a routerLink="/transfer-certificates"><app-button variant="secondary">Transfer certificates</app-button></a>
     </app-page-header>
 
+    <div class="page-stack">
     <app-card title="Record a leaving">
-      <p class="hint">The student's login stops working at once and they leave every live class list. Their history stays. Enter the student id and check.</p>
-      <div class="row">
-        <label class="field"><span>Student id</span><input data-student [value]="studentId()" (input)="studentId.set($any($event.target).value); resetCheck()" autocomplete="off" /></label>
-        <label class="field"><span>Leaving date</span><input data-date type="date" [value]="date()" (input)="date.set($any($event.target).value); resetCheck()" /></label>
+      <p class="form-hint">The student's login stops working at once and they leave every live class list. Their history stays. Enter the student id and check.</p>
+      <div class="field-row top">
+        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); resetCheck()" />
+        <app-input class="f" label="Leaving date" type="date" data-date [ngModel]="date()" (ngModelChange)="date.set($event); resetCheck()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
       </div>
       @if (checkFailed()) { <p class="issue" role="alert" data-check-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
-        <div data-check>
+        <div class="panel" data-check>
           <p><strong>{{ c.studentName }}</strong> ({{ c.studentId }}) · {{ c.className }} {{ c.sectionName }} · {{ c.yearName }}</p>
           @if (c.blockers.length) { <ul class="issue" data-blockers>@for (b of c.blockers; track b) { <li>{{ b }}</li> }</ul> }
           @if (c.canRecord) {
             @if (c.requiresOverride) {
               <p class="issue" data-dues>Unpaid dues up to the leaving date: {{ c.outstanding | currency: 'INR' : 'symbol' : '1.0-0' }}. They stay owed. To record the leaving anyway, tick the box and give a reason.</p>
               <label class="check"><input type="checkbox" data-override [checked]="overrideDues()" (change)="overrideDues.set($any($event.target).checked)" /> Record anyway</label>
-              <label class="field wide"><span>Reason for overriding (at least 10 characters)</span><textarea data-override-reason rows="2" maxlength="500" [value]="overrideReason()" (input)="overrideReason.set($any($event.target).value)"></textarea></label>
+              <app-textarea class="wide" label="Reason for overriding (at least 10 characters)" data-override-reason [rows]="2" [maxLength]="500" [ngModel]="overrideReason()" (ngModelChange)="overrideReason.set($event)" />
             }
-            <div class="row">
-              <label class="field"><span>Type</span>
-                <select data-type (change)="type.set($any($event.target).value)"><option value="LEFT" [selected]="type() === 'LEFT'">Left the school</option><option value="TRANSFERRED_OUT" [selected]="type() === 'TRANSFERRED_OUT'">Transferred out</option></select></label>
+            <div class="field-row">
+              <app-select class="f" label="Type" data-type [options]="typeOptions" [ngModel]="type()" (ngModelChange)="type.set($event)" />
             </div>
-            <label class="field wide"><span>Reason for leaving</span><textarea data-reason rows="2" maxlength="500" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea></label>
-            <app-button data-record-btn [disabled]="busy() || !reason().trim() || (c.requiresOverride && (!overrideDues() || overrideReason().trim().length < 10))" (click)="record(c)">{{ busy() ? 'Recording…' : 'Record leaving' }}</app-button>
+            <app-textarea class="wide" label="Reason for leaving" data-reason [rows]="2" [maxLength]="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+            <div class="field-row">
+              <app-button data-record-btn [disabled]="recordBlocked(c)" (click)="record(c)">{{ busy() ? 'Recording…' : 'Record leaving' }}</app-button>
+              @if (recordBlocked(c) && !busy()) { <span class="action-hint" data-record-hint>{{ recordHint(c) }}</span> }
+            </div>
           }
         </div>
       }
     </app-card>
 
     <app-card title="Correct a leaving">
-      <p class="hint">Recorded by mistake? A leaving can be corrected only while the student has no later enrolment and no issued transfer certificate.</p>
-      <div class="row">
-        <label class="field"><span>Student id</span><input data-fix-student [value]="fixId()" (input)="fixId.set($any($event.target).value); fixResult.set(null)" autocomplete="off" /></label>
+      <p class="form-hint">Recorded by mistake? A leaving can be corrected only while the student has no later enrolment and no issued transfer certificate.</p>
+      <div class="field-row top">
+        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-fix-student [ngModel]="fixId()" (ngModelChange)="fixId.set($event); fixResult.set(null)" />
         <app-button data-fix-check-btn variant="secondary" [disabled]="!fixId().trim() || busy()" (click)="checkFix()">Check</app-button>
+        @if (!fixId().trim() && !busy()) { <span class="action-hint" data-fix-check-hint>Enter a student id to check.</span> }
       </div>
       @if (fixResult(); as f) {
-        <div data-fix-check>
+        <div class="panel" data-fix-check>
           @if (f.canCorrect) {
             <p>{{ f.studentName }} ({{ f.studentId }}): {{ f.outcome === 'LEFT' ? 'left' : 'transferred out' }} on {{ f.leavingDate | date: 'd MMM yyyy' }}. Correcting it lets them sign in again.</p>
-            <label class="field wide"><span>Reason (at least 10 characters)</span><textarea data-fix-reason rows="2" maxlength="500" [value]="fixReason()" (input)="fixReason.set($any($event.target).value)"></textarea></label>
-            <app-button data-correct-btn [disabled]="busy() || fixReason().trim().length < 10" (click)="correct(f)">Correct this leaving</app-button>
+            <app-textarea class="wide" label="Reason (at least 10 characters)" data-fix-reason [rows]="2" [maxLength]="500" [ngModel]="fixReason()" (ngModelChange)="fixReason.set($event)" [errorText]="fixReason().trim().length > 0 && fixReason().trim().length < 10 ? 'Write at least 10 characters.' : undefined" />
+            <div class="field-row">
+              <app-button data-correct-btn [disabled]="busy() || fixReason().trim().length < 10" (click)="correct(f)">Correct this leaving</app-button>
+              @if (fixReason().trim().length < 10 && !busy()) { <span class="action-hint" data-correct-hint>Give a reason of at least 10 characters.</span> }
+            </div>
           } @else {
             <p class="issue" role="alert">This leaving cannot be corrected:</p>
             <ul class="issue" data-fix-blockers>@for (b of f.blockers; track b) { <li>{{ b }}</li> }</ul>
@@ -75,14 +90,10 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
       @if (loading()) { <p role="status">Loading…</p> }
       @else if (failed()) { <p class="issue" role="alert" data-failed>The list could not be loaded. Please try again.</p> }
       @else {
-        <div class="row">
-          <label class="field"><span>Year</span>
-            <select data-year (change)="year.set($any($event.target).value)">
-              <option value="">All years</option>
-              @for (y of years(); track y) { <option [value]="y" [selected]="y === year()">{{ y }}</option> }
-            </select></label>
+        <div class="field-row">
+          <app-select class="f" label="Year" placeholder="All years" data-year [options]="yearOptions()" [ngModel]="year()" (ngModelChange)="year.set($event)" />
         </div>
-        @if (shown().length === 0) { <p data-empty>Nobody has been recorded as left.</p> }
+        @if (shown().length === 0) { <app-empty-state data-empty icon="log-out" title="Nobody has been recorded as left" message="Students who leave or are transferred out appear here." /> }
         @else {
           <div class="scroll">
             <table class="rows" data-rows>
@@ -104,18 +115,20 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
         }
       }
     </app-card>
+    </div>
   `,
   styles: `
-    .hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
-    .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-3); }
-    .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); min-width: 200px; }
-    .wide { min-width: 100%; textarea { width: 100%; } }
-    .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); margin: var(--space-2) 0; }
-    .issue { color: #991b1b; margin: var(--space-2) 0; }
-    .scroll { overflow-x: auto; }
+    .f { flex: 1 1 200px; max-width: 260px; }
+    .wide { display: block; width: 100%; margin-top: var(--space-4); }
+    .panel { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+    .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
+    .issue { color: #991b1b; margin: var(--space-2) 0 0; }
+    .scroll { overflow-x: auto; margin-top: var(--space-4); }
     .rows { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
     .rows th, .rows td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: top; }
     small { display: block; color: var(--color-text-muted); }
+    app-empty-state { margin-top: var(--space-4); }
+    @media (max-width: 640px) { .f, .field-row app-button { flex: 1 1 100%; max-width: none; } }
   `,
 })
 export class LeavingComponent implements OnInit {
@@ -125,7 +138,9 @@ export class LeavingComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly studentId = signal('');
-  protected readonly date = signal('');
+  /** Prefilled with today (still editable). */
+  protected readonly date = signal(todayText());
+  protected readonly typeOptions: SelectOption[] = [{ value: 'LEFT', label: 'Left the school' }, { value: 'TRANSFERRED_OUT', label: 'Transferred out' }];
   protected readonly type = signal<LeavingType>('LEFT');
   protected readonly reason = signal('');
   protected readonly overrideDues = signal(false);
@@ -143,6 +158,7 @@ export class LeavingComponent implements OnInit {
   protected readonly failed = signal(false);
   protected readonly year = signal('');
   protected readonly years = computed(() => [...new Set(this.leavers().map((l) => l.yearName))]);
+  protected readonly yearOptions = computed<SelectOption[]>(() => this.years().map((y) => ({ label: y, value: y })));
   protected readonly shown = computed(() => (this.year() ? this.leavers().filter((l) => l.yearName === this.year()) : this.leavers()));
 
   ngOnInit(): void { this.load(); }
@@ -151,6 +167,15 @@ export class LeavingComponent implements OnInit {
     this.loading.set(true);
     this.failed.set(false);
     this.api.leavers().pipe(finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.leavers.set(l), error: () => this.failed.set(true) });
+  }
+
+  /** Why "Record leaving" is disabled, in words. */
+  protected recordBlocked(c: LeavingCheck): boolean { return this.busy() || !!this.recordHint(c); }
+  protected recordHint(c: LeavingCheck): string {
+    if (c.requiresOverride && !this.overrideDues()) return 'Tick "Record anyway" to go on with the dues unpaid.';
+    if (c.requiresOverride && this.overrideReason().trim().length < 10) return 'Give a reason for overriding of at least 10 characters.';
+    if (!this.reason().trim()) return 'Give a reason for leaving.';
+    return '';
   }
 
   protected resetCheck(): void { this.result.set(null); this.checkFailed.set(false); this.overrideDues.set(false); this.overrideReason.set(''); }

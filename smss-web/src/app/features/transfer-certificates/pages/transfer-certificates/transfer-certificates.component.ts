@@ -1,10 +1,11 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, PageHeaderComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { IssueTcExtras, TcCheck, TransferCertificate } from '../../models/transfer-certificate.model';
 import { TransferCertificateService } from '../../services/transfer-certificate.service';
 
@@ -14,62 +15,65 @@ import { TransferCertificateService } from '../../services/transfer-certificate.
  */
 @Component({
   selector: 'app-transfer-certificates',
-  imports: [CurrencyPipe, DatePipe, ButtonComponent, CardComponent, PageHeaderComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, ButtonComponent, CardComponent, EmptyStateComponent, InputComponent, PageHeaderComponent, SelectComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Transfer certificates" subtitle="Issue, download, duplicate and void transfer certificates" icon="file-text" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Transfer certificates' }]" />
 
+    <div class="page-stack">
     <app-card title="Issue a certificate">
-      <p class="hint">A certificate can be issued only for a student whose leaving has been recorded (left, transferred out or passed out). Enter the student id and check.</p>
-      <div class="row">
-        <label class="field"><span>Student id</span><input data-student [value]="studentId()" (input)="studentId.set($any($event.target).value); reset()" autocomplete="off" /></label>
+      <p class="form-hint">A certificate can be issued only for a student whose leaving has been recorded (left, transferred out or passed out). Enter the student id and check.</p>
+      <div class="field-row top">
+        <app-input class="f" label="Student id" placeholder="e.g. DPS001ST001" data-student [ngModel]="studentId()" (ngModelChange)="studentId.set($event); reset()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
+        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Enter a student id to check.</span> }
       </div>
       @if (checkFailed()) { <p class="issue" role="alert" data-check-failed>That could not be checked. Please try again.</p> }
       @if (check_(); as c) {
-        <div data-check>
+        <div class="panel" data-check>
           <p><strong>{{ c.studentName }}</strong> ({{ c.studentId }}) · {{ c.className }} {{ c.sectionName }} · {{ c.yearName }} · {{ c.outcome ?? 'no leaving recorded' }}@if (c.outcome) { · left on {{ c.leavingDate | date: 'd MMM yyyy' }} }</p>
           @if (c.blockers.length) { <ul class="issue" data-blockers>@for (b of c.blockers; track b) { <li>{{ b }}</li> }</ul> }
           @if (c.canIssue) {
             @if (c.requiresOverride) {
               <p class="issue" data-dues>Unpaid dues up to the leaving date: {{ c.outstanding | currency: 'INR' : 'symbol' : '1.0-0' }}. The certificate can still be issued with a reason; the certificate itself only says "Fee dues: Not cleared".</p>
               <label class="check"><input type="checkbox" data-override [checked]="overrideDues()" (change)="overrideDues.set($any($event.target).checked)" /> Issue anyway</label>
-              <label class="field wide"><span>Reason (at least 10 characters, kept on record, not printed)</span><textarea data-override-reason rows="2" maxlength="500" [value]="overrideReason()" (input)="overrideReason.set($any($event.target).value)"></textarea></label>
+              <app-textarea class="wide" label="Reason (at least 10 characters, kept on record, not printed)" data-override-reason [rows]="2" [maxLength]="500" [ngModel]="overrideReason()" (ngModelChange)="overrideReason.set($event)" />
             }
-            <label class="field"><span>Conduct</span><input data-conduct maxlength="100" [value]="conduct()" (input)="conduct.set($any($event.target).value)" /></label>
-            <label class="field wide"><span>Remarks (optional)</span><textarea data-remarks rows="2" maxlength="500" [value]="remarks()" (input)="remarks.set($any($event.target).value)"></textarea></label>
+            <div class="field-row">
+              <app-input class="f" label="Conduct" data-conduct [maxLength]="100" [ngModel]="conduct()" (ngModelChange)="conduct.set($event)" />
+            </div>
+            <app-textarea class="wide" label="Remarks (optional)" data-remarks [rows]="2" [maxLength]="500" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)" />
             <details class="more" data-more>
               <summary>More details for a board certificate (optional, printed only when filled in)</summary>
-              <div class="row">
-                <label class="field"><span>Nationality</span><input data-nationality maxlength="60" [value]="x('nationality')" (input)="setX('nationality', $any($event.target).value)" /></label>
-                <label class="field"><span>Religion</span><input data-religion maxlength="60" [value]="x('religion')" (input)="setX('religion', $any($event.target).value)" /></label>
-                <label class="field"><span>Category</span><input data-category maxlength="60" [value]="x('category')" (input)="setX('category', $any($event.target).value)" /></label>
-                <label class="field"><span>Qualified for promotion?</span>
-                  <select data-qualified (change)="setX('qualified', $any($event.target).value)"><option value="">Not stated</option><option value="yes">Yes</option><option value="no">No</option></select></label>
-                <label class="field"><span>Promoted to class</span><input data-promoted-to maxlength="60" [value]="x('promotedToClass')" (input)="setX('promotedToClass', $any($event.target).value)" /></label>
-                <label class="field"><span>Total working days</span><input data-working-days type="number" min="0" max="366" [value]="x('workingDays')" (input)="setX('workingDays', $any($event.target).value)" /></label>
-                <label class="field"><span>Days present</span><input data-days-present type="number" min="0" max="366" [value]="x('daysPresent')" (input)="setX('daysPresent', $any($event.target).value)" /></label>
-                <label class="field"><span>Fee concession availed</span><input data-concession maxlength="200" [value]="x('feeConcession')" (input)="setX('feeConcession', $any($event.target).value)" /></label>
-                <label class="field"><span>Date of application</span><input data-application-date type="date" [value]="x('applicationDate')" (input)="setX('applicationDate', $any($event.target).value)" /></label>
-                <label class="field"><span>General conduct (board wording)</span><input data-board-conduct maxlength="200" [value]="x('boardConduct')" (input)="setX('boardConduct', $any($event.target).value)" /></label>
+              <div class="grid">
+                <app-input label="Nationality" data-nationality [maxLength]="60" [ngModel]="x('nationality')" (ngModelChange)="setX('nationality', $event)" />
+                <app-input label="Religion" data-religion [maxLength]="60" [ngModel]="x('religion')" (ngModelChange)="setX('religion', $event)" />
+                <app-input label="Category" data-category [maxLength]="60" [ngModel]="x('category')" (ngModelChange)="setX('category', $event)" />
+                <app-select label="Qualified for promotion?" placeholder="Not stated" data-qualified [options]="qualifiedOptions" [ngModel]="x('qualified')" (ngModelChange)="setX('qualified', $event)" />
+                <app-input label="Promoted to class" data-promoted-to [maxLength]="60" [ngModel]="x('promotedToClass')" (ngModelChange)="setX('promotedToClass', $event)" />
+                <app-input label="Total working days" type="number" data-working-days [ngModel]="x('workingDays')" (ngModelChange)="setX('workingDays', $event)" />
+                <app-input label="Days present" type="number" data-days-present [ngModel]="x('daysPresent')" (ngModelChange)="setX('daysPresent', $event)" />
+                <app-input label="Fee concession availed" data-concession [maxLength]="200" [ngModel]="x('feeConcession')" (ngModelChange)="setX('feeConcession', $event)" />
+                <app-input label="Date of application" type="date" data-application-date [ngModel]="x('applicationDate')" (ngModelChange)="setX('applicationDate', $event)" />
+                <app-input label="General conduct (board wording)" data-board-conduct [maxLength]="200" [ngModel]="x('boardConduct')" (ngModelChange)="setX('boardConduct', $event)" />
               </div>
             </details>
-            <app-button data-issue-btn [disabled]="busy() || (c.requiresOverride && (!overrideDues() || overrideReason().trim().length < 10))" (click)="issue(c)">{{ busy() ? 'Issuing…' : 'Issue certificate' }}</app-button>
+            <div class="field-row">
+              <app-button data-issue-btn [disabled]="busy() || (c.requiresOverride && (!overrideDues() || overrideReason().trim().length < 10))" (click)="issue(c)">{{ busy() ? 'Issuing…' : 'Issue certificate' }}</app-button>
+              @if (c.requiresOverride && (!overrideDues() || overrideReason().trim().length < 10) && !busy()) { <span class="action-hint" data-issue-hint>{{ !overrideDues() ? 'Tick "Issue anyway" to go on with the dues unpaid.' : 'Give a reason of at least 10 characters.' }}</span> }
+            </div>
           }
         </div>
       }
     </app-card>
 
     <app-card title="Issued certificates">
-      <div class="row">
-        <label class="field"><span>Show</span>
-          <select data-filter (change)="status.set($any($event.target).value); load()">
-            <option value="">All</option><option value="ISSUED">Issued</option><option value="VOID">Void</option>
-          </select></label>
+      <div class="field-row">
+        <app-select class="f" label="Show" placeholder="All" data-filter [options]="statusOptions" [ngModel]="status()" (ngModelChange)="status.set($event); load()" />
       </div>
       @if (loading()) { <p role="status">Loading…</p> }
       @else if (failed()) { <p class="issue" role="alert" data-failed>The list could not be loaded. Please try again.</p> }
-      @else if (list().length === 0) { <p data-empty>No certificates yet.</p> }
+      @else if (list().length === 0) { <app-empty-state data-empty icon="file-text" title="No certificates yet" message="Issued transfer certificates appear here." /> }
       @else {
         <div class="scroll">
           <table class="rows" data-rows>
@@ -84,14 +88,17 @@ import { TransferCertificateService } from '../../services/transfer-certificate.
                   <td>{{ t.status === 'VOID' ? 'Void' : 'Issued' }}@if (t.duplicates) { <small>{{ t.duplicates }} duplicate{{ t.duplicates === 1 ? '' : 's' }}</small> }@if (t.status === 'VOID') { <small>{{ t.voidReason }}</small> }</td>
                   <td class="actions">
                     @if (t.status === 'ISSUED') {
-                      <app-button size="sm" variant="secondary" data-download (click)="download(t, false)">Download</app-button>
-                      <app-button size="sm" variant="secondary" data-duplicate (click)="download(t, true)">Duplicate</app-button>
-                      <app-button size="sm" variant="secondary" data-void-open (click)="voiding.set(voiding() === t.certificateId ? null : t.certificateId); voidReason.set('')">Void</app-button>
+                      <app-button size="sm" variant="secondary" data-download [attr.aria-label]="'Download certificate ' + t.certificateNumber" (click)="download(t, false)">Download</app-button>
+                      <app-button size="sm" variant="secondary" data-duplicate [attr.aria-label]="'Print a duplicate of certificate ' + t.certificateNumber" (click)="download(t, true)">Duplicate</app-button>
+                      <app-button size="sm" variant="secondary" data-void-open [attr.aria-label]="'Void certificate ' + t.certificateNumber" (click)="voiding.set(voiding() === t.certificateId ? null : t.certificateId); voidReason.set('')">Void</app-button>
                     }
                     @if (voiding() === t.certificateId) {
                       <div class="void">
-                        <textarea data-void-reason rows="2" maxlength="500" placeholder="Reason (at least 10 characters)" [value]="voidReason()" (input)="voidReason.set($any($event.target).value)"></textarea>
-                        <app-button data-void-confirm [disabled]="voidReason().trim().length < 10 || busy()" (click)="doVoid(t)">Void this certificate</app-button>
+                        <app-textarea data-void-reason [label]="'Reason for voiding ' + t.certificateNumber + ' (at least 10 characters)'" [rows]="2" [maxLength]="500" [ngModel]="voidReason()" (ngModelChange)="voidReason.set($event)" />
+                        <div class="field-row">
+                          <app-button data-void-confirm [disabled]="voidReason().trim().length < 10 || busy()" (click)="doVoid(t)">Void this certificate</app-button>
+                          @if (voidReason().trim().length < 10 && !busy()) { <span class="action-hint" data-void-hint>Give a reason of at least 10 characters.</span> }
+                        </div>
                       </div>
                     }
                   </td>
@@ -102,21 +109,25 @@ import { TransferCertificateService } from '../../services/transfer-certificate.
         </div>
       }
     </app-card>
+    </div>
   `,
   styles: `
-    .hint { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
-    .row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-3); }
-    .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); min-width: 200px; }
-    .wide { min-width: 100%; textarea { width: 100%; } }
-    .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); margin: var(--space-2) 0; }
-    .issue { color: #991b1b; margin: var(--space-2) 0; }
-    .more { margin: var(--space-3) 0; summary { cursor: pointer; font-size: var(--text-sm); } }
-    .scroll { overflow-x: auto; }
+    .f { flex: 1 1 200px; max-width: 260px; }
+    .wide { display: block; width: 100%; }
+    .panel { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+    .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
+    .issue { color: #991b1b; margin: var(--space-2) 0 0; }
+    .more summary { cursor: pointer; font-size: var(--text-sm); margin-bottom: var(--space-3); }
+    .more summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 2px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); }
+    .scroll { overflow-x: auto; margin-top: var(--space-4); }
     .rows { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
     .rows th, .rows td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: top; }
     small { display: block; color: var(--color-text-muted); }
     .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .void { width: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
+    app-empty-state { margin-top: var(--space-4); }
+    @media (max-width: 640px) { .f, .field-row app-button { flex: 1 1 100%; max-width: none; } }
   `,
 })
 export class TransferCertificatesComponent implements OnInit {
@@ -125,6 +136,8 @@ export class TransferCertificatesComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly qualifiedOptions: SelectOption[] = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
+  protected readonly statusOptions: SelectOption[] = [{ value: 'ISSUED', label: 'Issued' }, { value: 'VOID', label: 'Void' }];
   protected readonly studentId = signal('');
   protected readonly check_ = signal<TcCheck | null>(null);
   protected readonly checkFailed = signal(false);

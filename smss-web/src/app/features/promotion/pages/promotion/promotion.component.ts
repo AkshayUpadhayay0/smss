@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
@@ -11,7 +12,7 @@ import { Section } from '../../../school-setup/models/section.model';
 import { AcademicYearService } from '../../../school-setup/services/academic-year.service';
 import { ClassService } from '../../../school-setup/services/class.service';
 import { SectionService } from '../../../school-setup/services/section.service';
-import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, EmptyStateComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { DECISION_LABELS, PromotionDecision, PromotionDecisionInput, PromotionPending, PromotionPreview, PromotionResult, PromotionRow, PromotionRowStatus, STATUS_LABELS } from '../../models/promotion.model';
 import { PromotionService } from '../../services/promotion.service';
 import { PromotionCorrectionComponent } from '../../components/promotion-correction/promotion-correction.component';
@@ -37,7 +38,7 @@ export function defaultYears(years: AcademicYear[]): { source: number | null; ta
  */
 @Component({
   selector: 'app-promotion',
-  imports: [CurrencyPipe, RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, PromotionCorrectionComponent],
+  imports: [CurrencyPipe, FormsModule, RouterLink, ButtonComponent, CardComponent, EmptyStateComponent, IconComponent, InputComponent, PageHeaderComponent, PromotionCorrectionComponent, SelectComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './promotion.component.scss',
   templateUrl: './promotion.component.html',
@@ -95,6 +96,33 @@ export class PromotionComponent implements OnInit {
     return !!r && !this.running() && this.willDo().length > 0 && (!r.needsFeeAcknowledgement || this.ack()) && (!this.needsReason() || this.reasonOk()) && (!this.startedAndPlacing() || this.backdateOk());
   });
 
+  // ---- the shared selects work in text values
+  protected idText(v: number | null): string { return v == null ? '' : String(v); }
+  protected readonly fromYearOptions = computed<SelectOption[]>(() => this.years().map((y) => ({ label: `${y.yearName}${y.isCurrent ? ' (current)' : ''}${y.isClosed ? ' (closed)' : ''}`, value: String(y.academicYearId) })));
+  protected readonly intoYearOptions = computed<SelectOption[]>(() => this.years().map((y) => ({ label: `${y.yearName}${y.isClosed ? ' (closed)' : ''}`, value: String(y.academicYearId) })));
+  protected readonly classOptions = computed<SelectOption[]>(() => this.classes().map((c) => ({ label: c.className, value: String(c.classId) })));
+  protected readonly sectionOptions = computed<SelectOption[]>(() => this.classSections().map((s) => ({ label: s.sectionName, value: String(s.sectionId) })));
+
+  /** What is missing, in words, while Preview is disabled. */
+  protected readonly previewHint = computed(() => {
+    if (this.sourceId() == null) return 'Choose the year to promote from.';
+    if (this.targetId() == null) return 'Choose the year to promote into.';
+    if (this.sourceId() === this.targetId()) return 'Choose two different years.';
+    if (this.classId() == null) return 'Choose a class to preview.';
+    return '';
+  });
+  protected readonly reasonShort = computed(() => this.needsReason() && this.reason().trim().length > 0 && !this.reasonOk());
+  /** What is missing, in words, while "Promote now" is disabled. */
+  protected readonly runHint = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    if (this.willDo().length === 0) return 'Nobody is ready to promote yet: set a decision or tick an override.';
+    if (r.needsFeeAcknowledgement && !this.ack()) return 'Tick the box about the missing fee structure.';
+    if (this.startedAndPlacing() && !this.backdateOk()) return 'Confirm that fees are charged from the start of the new year.';
+    if (this.needsReason() && !this.reasonOk()) return 'Give a reason of at least 10 characters.';
+    return '';
+  });
+
   protected readonly classSections = computed(() => this.sections().filter((s) => s.classId === this.classId()));
   protected readonly canPreview = computed(() => !this.busy() && this.sourceId() != null && this.targetId() != null && this.classId() != null && this.sourceId() !== this.targetId());
 
@@ -115,11 +143,11 @@ export class PromotionComponent implements OnInit {
       });
   }
 
-  protected num(v: string): number | null {
-    return v === '' ? null : Number(v);
+  protected num(v: string | null): number | null {
+    return v == null || v === '' ? null : Number(v);
   }
 
-  protected pickClass(v: string): void {
+  protected pickClass(v: string | null): void {
     this.classId.set(this.num(v));
     this.sectionId.set(null);
     this.reset();

@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PageHeaderComponent } from '../../../../shared/components';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -23,7 +25,7 @@ describe('TransferCertificatesComponent', () => {
   let http: HttpTestingController;
   const root = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => root().querySelector(sel) as T | null;
-  const type = (sel: string, value: string) => { const el = q<HTMLInputElement>(sel)!; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
 
   function open(list: unknown[] = []) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
@@ -134,7 +136,7 @@ describe('TransferCertificatesComponent', () => {
     type('[data-nationality]', 'Indian');
     type('[data-working-days]', '220');
     type('[data-days-present]', '198');
-    const sel = q<HTMLSelectElement>('[data-qualified]')!; sel.value = 'yes'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
+    const sel = q<HTMLSelectElement>('[data-qualified] select')!; sel.value = 'yes'; sel.dispatchEvent(new Event('change')); fixture.detectChanges();
     type('[data-promoted-to]', 'Class 6');
     q<HTMLButtonElement>('[data-issue-btn] button')!.click();
     await fixture.whenStable();
@@ -148,5 +150,31 @@ describe('TransferCertificatesComponent', () => {
     expect(canAccess('/transfer-certificates', ['School Admin'])).toBe(true);
     expect(canAccess('/transfer-certificates', ['Principal'])).toBe(true);
     for (const r of ['Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/transfer-certificates', [r])).toBe(false);
+  });
+
+  describe('polish', () => {
+    const headerIcon = () => (fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance as PageHeaderComponent).icon();
+
+    it('uses the shared controls, the standard card spacing and the shared empty state', () => {
+      open([]);
+      expect(headerIcon()).toBe('file-text');
+      expect(q('.page-stack')).not.toBeNull();
+      expect(q('app-input[data-student]')).not.toBeNull();
+      expect(q('app-select[data-filter]')).not.toBeNull();
+      expect(q('app-empty-state[data-empty]')?.textContent).toContain('No certificates yet');
+    });
+
+    it('says what is missing next to the disabled Check button', () => {
+      open([]);
+      expect(q('[data-check-hint]')?.textContent).toContain('Enter a student id');
+      type('[data-student]', 'S1');
+      expect(q('[data-check-hint]')).toBeNull();
+    });
+
+    it('labels the row buttons with the certificate number for a screen reader', () => {
+      open([CERT(1)]);
+      const b = q<HTMLElement>('[data-download]')!;
+      expect(b.getAttribute('aria-label')).toContain('Download certificate GHS/TC/2026-27/0001');
+    });
   });
 });

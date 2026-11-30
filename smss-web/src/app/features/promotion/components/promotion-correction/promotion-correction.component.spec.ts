@@ -20,7 +20,7 @@ describe('PromotionCorrectionComponent', () => {
   let fixture: ComponentFixture<PromotionCorrectionComponent>;
   let http: HttpTestingController;
   const root = () => fixture.nativeElement as HTMLElement;
-  const type = (sel: string, v: string) => { const e = root().querySelector(sel) as HTMLInputElement; e.value = v; e.dispatchEvent(new Event('input')); fixture.detectChanges(); };
+  const type = (sel: string, v: string) => { const e = (root().querySelector(`${sel} input, ${sel} textarea`) ?? root().querySelector(sel)) as HTMLInputElement; e.value = v; e.dispatchEvent(new Event('input')); fixture.detectChanges(); };
   const answer = (b: boolean) => { (TestBed.inject(ConfirmDialogService) as unknown as { confirm: () => Promise<boolean> }).confirm = () => Promise.resolve(b); };
 
   function open() {
@@ -87,5 +87,16 @@ describe('PromotionCorrectionComponent', () => {
     http.expectOne((r) => r.url === `${API}/api/Promotion/corrections/check`).flush({ status: false, statusCode: 500, message: 'x', data: null }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(root().querySelector('[data-failed]')).not.toBeNull();
+  });
+
+  it('uses the shared controls and says what is missing next to the disabled buttons', () => {
+    open();
+    expect(root().querySelector('app-input[data-student]')).not.toBeNull();
+    expect(root().querySelector('app-select[data-year]')).not.toBeNull();
+    expect(root().querySelector('[data-check-hint]')?.textContent).toContain('Enter a student id');
+    check(CHECK());
+    expect(root().querySelector('[data-correct-hint]')?.textContent).toContain('reason of at least 10 characters');
+    type('[data-reason]', 'Wrong class by mistake');
+    expect(root().querySelector('[data-correct-hint]')).toBeNull();
   });
 });
