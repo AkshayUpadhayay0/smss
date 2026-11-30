@@ -25,8 +25,8 @@ import { StudentLeavingService } from '../../services/student-leaving.service';
       <div class="field-row top">
         <app-student-picker class="f picker" label="Student" scope="LIVE" data-student (selected)="studentId.set($event ?? ''); reset()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
+      @if (!studentId().trim() && !busy()) { <p class="action-hint under" data-check-hint>Choose a student to check.</p> }
       @if (failed()) { <p class="issue" role="alert" data-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
         <div class="panel" data-check>

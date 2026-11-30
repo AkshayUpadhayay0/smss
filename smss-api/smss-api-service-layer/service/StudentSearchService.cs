@@ -23,7 +23,8 @@ namespace smss_api_service_layer.service
             new() { Status = code is >= 200 and < 300, StatusCode = code, Message = message, Data = data };
 
         /// <summary>The contains-pattern for ILIKE with backslash as the escape character: the term's own % _ and \ are literal.</summary>
-        public static string EscapePattern(string term) => "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        public static string EscapePattern(string term) => "%" + EscapeLiteral(term) + "%";
+        private static string EscapeLiteral(string term) => term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
         public static string OutcomeLabel(string? outcome) => outcome switch
         {
@@ -45,16 +46,16 @@ namespace smss_api_service_layer.service
             if (scope == null || !Scopes.Contains(scope, StringComparer.Ordinal)) return Result(400, "The scope must be LIVE, LEFT or PROMOTION_OUTCOME.", null);
             try
             {
-                var pattern = EscapePattern(term);
+                var query = new StudentSearchQuery(term, EscapePattern(term), EscapeLiteral(term) + "%");
                 List<StudentSearchRow> rows;
                 switch (scope)
                 {
-                    case "LIVE": rows = await _repo.SearchLiveAsync(schoolId, pattern, MaxResults, ct); break;
-                    case "LEFT": rows = await _repo.SearchLeftAsync(schoolId, pattern, MaxResults, ct); break;
+                    case "LIVE": rows = await _repo.SearchLiveAsync(schoolId, query, MaxResults, ct); break;
+                    case "LEFT": rows = await _repo.SearchLeftAsync(schoolId, query, MaxResults, ct); break;
                     default:
                         if (yearId is null or <= 0) return Result(400, "Choose the academic year to search in.", null);
                         if (!await _repo.YearBelongsToSchoolAsync(schoolId, yearId.Value, ct)) return Result(404, "The academic year was not found.", null);   // another school's year is the same 404
-                        rows = await _repo.SearchPromotionOutcomeAsync(schoolId, yearId.Value, pattern, MaxResults, ct);
+                        rows = await _repo.SearchPromotionOutcomeAsync(schoolId, yearId.Value, query, MaxResults, ct);
                         break;
                 }
                 return Result(200, "Successfully fetched", rows.Take(MaxResults).Select(r => new StudentSearchResultDto

@@ -27,7 +27,14 @@ describe('StudentPickerComponent', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const input = () => root().querySelector('input') as HTMLInputElement;
   const status = () => (root().querySelector('[data-status]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const options = () => [...root().querySelectorAll<HTMLElement>('[data-option]')];
+  /** The list lives at the end of <body> while open, not inside the component. */
+  const overlay = () => document.body.querySelector<HTMLElement>('[data-overlay]');
+  const options = () => [...document.body.querySelectorAll<HTMLElement>('[data-option]')];
+  const mockBox = (top: number, innerHeight = 900) => {
+    const control = root().querySelector('.control') as HTMLElement;
+    control.getBoundingClientRect = () => ({ left: 20, top, bottom: top + 40, width: 320, right: 340, height: 40, x: 20, y: top, toJSON: () => ({}) });
+    Object.defineProperty(window, 'innerHeight', { value: innerHeight, configurable: true });
+  };
   const search = () => http.match((r) => r.url === `${API}/api/Student/search`);
   const type = (v: string) => { input().value = v; input().dispatchEvent(new Event('input')); fixture.detectChanges(); };
   const key = (k: string) => { input().dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true })); fixture.detectChanges(); };
@@ -51,7 +58,7 @@ describe('StudentPickerComponent', () => {
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
   });
-  afterEach(() => { http.verify(); vi.useRealTimers(); });
+  afterEach(() => { http.verify(); fixture.destroy(); vi.useRealTimers(); Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true }); });
 
   it('is a labelled combobox: the label is tied to the input, the list is closed, and the status is a polite live region', () => {
     const label = root().querySelector('label') as HTMLLabelElement;
@@ -61,7 +68,7 @@ describe('StudentPickerComponent', () => {
     expect(input().getAttribute('aria-expanded')).toBe('false');
     expect(input().getAttribute('aria-autocomplete')).toBe('list');
     expect(root().querySelector('[data-status]')?.getAttribute('aria-live')).toBe('polite');
-    expect(root().querySelector('[role="listbox"]')).toBeNull();
+    expect(document.body.querySelector('[role="listbox"]')).toBeNull();
   });
 
   it('asks for at least two characters and sends nothing before that', () => {
@@ -70,6 +77,7 @@ describe('StudentPickerComponent', () => {
     wait();
     expect(search()).toHaveLength(0);
     expect(status()).toContain('at least 2 characters');
+    expect(overlay()?.textContent).toContain('at least 2 characters');          // sighted users see the same sentence in the overlay
   });
 
   it('waits for a pause in typing (debounce), then sends one request with the term and the scope', () => {
@@ -121,14 +129,14 @@ describe('StudentPickerComponent', () => {
     key('Enter');
     expect(fixture.componentInstance.picked).toEqual(['S2']);
     expect(input().value).toBe('Stu Two (ADMS2)');
-    expect(root().querySelector('[role="listbox"]')).toBeNull();
+    expect(document.body.querySelector('[role="listbox"]')).toBeNull();
     expect(status()).toContain('Selected: Stu Two');
   });
 
   it('Escape closes the list and keeps the text; Escape again clears it', () => {
     find('stu', [ROW('S1', 'Stu One')]);
     key('Escape');
-    expect(root().querySelector('[role="listbox"]')).toBeNull();
+    expect(document.body.querySelector('[role="listbox"]')).toBeNull();
     expect(input().value).toBe('stu');
     key('Escape');
     expect(input().value).toBe('');
@@ -184,5 +192,86 @@ describe('StudentPickerComponent', () => {
     fixture.detectChanges();
     expect(input().value).toBe('');
     expect(fixture.componentInstance.picked).toEqual(['S1']);            // nothing new was emitted
+  });
+
+  describe('overlay', () => {
+    it('is a real overlay: the list is moved to <body>, fixed, as wide as the input, directly under it, and scrolls inside itself', () => {
+      mockBox(100);
+      find('stu', Array.from({ length: 12 }, (_, i) => ROW('S' + i, 'Stu ' + i)));
+      const o = overlay()!;
+      expect(o.parentElement).toBe(document.body);                          // not inside a card: nothing can clip it
+      expect(root().contains(o)).toBe(false);
+      expect(o.style.position).toBe('fixed');
+      expect(o.style.width).toBe('320px');
+      expect(o.style.left).toBe('20px');
+      expect(o.style.top).toBe('144px');                                     // input bottom (140) + 4
+      expect(o.dataset['placement']).toBe('below');
+      expect(parseInt(o.style.maxHeight, 10)).toBeLessThanOrEqual(336);     // about six rows, the rest scrolls in the overlay
+      expect(o.classList.contains('overlay')).toBe(true);
+    });
+
+    it('flips upward when there is not enough room below', () => {
+      mockBox(300, 420);                                                     // 80px under the input, 288px above
+      find('stu', Array.from({ length: 12 }, (_, i) => ROW('S' + i, 'Stu ' + i)));
+      const o = overlay()!;
+      expect(o.dataset['placement']).toBe('above');
+      expect(o.style.top).toBe('auto');
+      expect(o.style.bottom).toBe('124px');                                  // 420 - 300 + 4
+      expect(parseInt(o.style.maxHeight, 10)).toBeLessThanOrEqual(288);
+    });
+
+    it('closes on a click outside, on Escape and on selection, and leaves nothing behind in <body>', () => {
+      mockBox(100);
+      find('stu', [ROW('S1', 'Stu One')]);
+      expect(overlay()).not.toBeNull();
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(overlay()).toBeNull();                                          // outside click
+      key('ArrowDown');
+      type('stu');                                                           // typing opens it again
+      wait();
+      search().forEach((r) => r.flush(env([ROW('S1', 'Stu One')])));
+      fixture.detectChanges();
+      expect(overlay()).not.toBeNull();
+      key('Escape');
+      expect(overlay()).toBeNull();                                          // Escape
+      key('ArrowDown');
+      expect(overlay()).not.toBeNull();                                      // the keys bring it back
+      options()[0].click();
+      fixture.detectChanges();
+      expect(overlay()).toBeNull();                                          // selection
+      expect(document.body.querySelectorAll('[data-overlay]').length).toBe(0);
+    });
+
+    it('a click inside the overlay is not an outside click', () => {
+      mockBox(100);
+      find('stu', [ROW('S1', 'Stu One')]);
+      overlay()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(overlay()).not.toBeNull();
+    });
+
+    it('shows loading, "no match" and the minimum-length message inside the overlay, and the live status says the same', () => {
+      mockBox(100);
+      input().dispatchEvent(new Event('focus'));
+      type('s');
+      expect(overlay()?.textContent).toContain('at least 2 characters');
+      type('stu');
+      expect(overlay()?.textContent).toContain('Searching');
+      wait();
+      search()[0].flush(env([]));
+      fixture.detectChanges();
+      expect(overlay()?.textContent).toContain('No student matches');
+      expect(status()).toContain('No student matches');
+    });
+
+    it('is removed from <body> when the component is destroyed while open', () => {
+      mockBox(100);
+      find('stu', [ROW('S1', 'Stu One')]);
+      fixture.destroy();
+      expect(document.body.querySelectorAll('[data-overlay]').length).toBe(0);
+      fixture = TestBed.createComponent(HostComponent);                      // for the shared afterEach
+      fixture.detectChanges();
+    });
   });
 });

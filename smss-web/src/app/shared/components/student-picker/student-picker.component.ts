@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap, tap } from 'rxjs';
 import { StudentSearchResult, StudentSearchScope, StudentSearchService } from '../../../core/services/student-search.service';
@@ -7,11 +7,18 @@ import { IconComponent } from '../icon/icon.component';
 let nextId = 0;
 export const MIN_SEARCH_LENGTH = 2;
 export const SEARCH_DEBOUNCE_MS = 300;
+/** The most height the list takes: about six two-line rows; more results scroll inside it. */
+export const LIST_MAX_HEIGHT = 336;
+const GAP = 4;
+const EDGE = 8;
 
 /**
  * The student picker (ARIA combobox): type a name or admission number, pick one of the results, and the component emits that student's id. It searches only the school of the signed-in user (the server decides
  * that from the token) and only inside the given `scope` (and `yearId` for PROMOTION_OUTCOME). Changing the scope or the year clears the picked student. The picker only finds students: whether the page's action
  * is allowed for the student is still decided by the page's own check, exactly as when the id was typed.
+ *
+ * The result list is a real overlay: while it is open its element is moved to the end of <body> and positioned with `position: fixed` under (or, when there is no room, above) the input, as wide as the input,
+ * so no card, dialog or scroll container can clip it. It closes on Escape, selection and a click outside.
  *
  * Keys: Down / Up move through the results, Enter picks the highlighted one, Escape closes the list (and clears the text when the list is already closed).
  */
@@ -23,7 +30,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
   template: `
     <div class="field">
       <label [for]="id">{{ label() }}@if (required()) {<span class="required">*</span>}</label>
-      <div class="control" [class.open]="open()" [class.disabled]="disabled()">
+      <div #control class="control" [class.open]="open()" [class.disabled]="disabled()">
         <app-icon name="search" [size]="16" />
         <input
           #box
@@ -33,10 +40,10 @@ export const SEARCH_DEBOUNCE_MS = 300;
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          [attr.aria-expanded]="open()"
+          [attr.aria-expanded]="open() && state() === 'results'"
           aria-autocomplete="list"
-          [attr.aria-controls]="listId"
-          [attr.aria-activedescendant]="activeIndex() >= 0 ? optionId(activeIndex()) : null"
+          [attr.aria-controls]="state() === 'results' ? listId : null"
+          [attr.aria-activedescendant]="state() === 'results' && activeIndex() >= 0 ? optionId(activeIndex()) : null"
           [attr.aria-describedby]="statusId"
           [placeholder]="placeholder()"
           [disabled]="disabled()"
@@ -54,31 +61,33 @@ export const SEARCH_DEBOUNCE_MS = 300;
       </div>
 
       @if (open()) {
-        <ul class="results" role="listbox" [id]="listId" [attr.aria-label]="label() + ' results'">
-          @for (r of results(); track r.studentId; let i = $index) {
-            <li role="option" [id]="optionId(i)" [attr.aria-selected]="i === activeIndex()" [class.active]="i === activeIndex()" data-option (mousedown)="$event.preventDefault()" (click)="choose(r)" (mouseenter)="activeIndex.set(i)">
-              <span class="name">{{ r.name }}</span>
-              <span class="meta">{{ r.admissionNumber }}<span aria-hidden="true"> · </span>{{ classText(r) }}@if (r.yearName) {<span aria-hidden="true"> · </span>{{ r.yearName }}}</span>
-              <span class="tag">{{ r.label }}</span>
-            </li>
+        <div #list class="overlay" data-overlay (mousedown)="$event.preventDefault()">
+          @if (state() === 'results') {
+            <ul class="results" role="listbox" [id]="listId" [attr.aria-label]="label() + ' results'">
+              @for (r of results(); track r.studentId; let i = $index) {
+                <li role="option" [id]="optionId(i)" [attr.aria-selected]="i === activeIndex()" [class.active]="i === activeIndex()" data-option (click)="choose(r)" (mouseenter)="activeIndex.set(i)">
+                  <span class="name">{{ r.name }}</span>
+                  <span class="meta">{{ r.admissionNumber }}<span aria-hidden="true"> · </span>{{ classText(r) }}@if (r.yearName) {<span aria-hidden="true"> · </span>{{ r.yearName }}}</span>
+                  <span class="tag">{{ r.label }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="note" data-overlay-note>{{ message() }}</p>
           }
-        </ul>
+        </div>
       }
 
-      <p class="status" [id]="statusId" role="status" aria-live="polite" data-status>
-        @if (state() === 'short') { Type at least {{ minLength }} characters of the name or admission number. }
-        @else if (state() === 'loading') { Searching… }
-        @else if (state() === 'none') { No student matches “{{ text().trim() }}”. }
-        @else if (state() === 'error') { The search could not be done. Try again. }
-        @else if (state() === 'results') { {{ results().length }} {{ results().length === 1 ? 'student' : 'students' }} found. Use the arrow keys and Enter. }
-        @else if (picked(); as p) { Selected: {{ p.name }} ({{ p.admissionNumber }}), {{ classText(p) }}. }
-      </p>
+      <p class="sr-only" [id]="statusId" role="status" aria-live="polite" data-status>{{ message() }}</p>
     </div>
   `,
 })
 export class StudentPickerComponent {
   private readonly search = inject(StudentSearchService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly controlRef = viewChild<ElementRef<HTMLElement>>('control');
+  private readonly listRef = viewChild<ElementRef<HTMLElement>>('list');
 
   readonly scope = input.required<StudentSearchScope>();
   /** The academic year to search in (PROMOTION_OUTCOME only). */
@@ -103,11 +112,25 @@ export class StudentPickerComponent {
   protected readonly activeIndex = signal(-1);
   protected readonly state = signal<'idle' | 'short' | 'loading' | 'results' | 'none' | 'error'>('idle');
   protected readonly focused = signal(false);
+  /** Closed by Escape or a click outside until the user types or focuses again. */
+  protected readonly dismissed = signal(false);
   private readonly typed$ = new Subject<string>();
 
-  /** The list is shown while the user is working in the box and there is something to show. */
+  /** The overlay is shown while the user is working in the box and there is something to say or show. */
   protected open(): boolean {
-    return this.focused() && this.state() === 'results';
+    return this.focused() && !this.dismissed() && this.state() !== 'idle';
+  }
+
+  /** The one line that says what is going on: shown in the overlay and, for screen readers, in the live status. */
+  protected message(): string {
+    const s = this.state();
+    if (s === 'short') return `Type at least ${MIN_SEARCH_LENGTH} characters of the name or admission number.`;
+    if (s === 'loading') return 'Searching…';
+    if (s === 'none') return `No student matches “${this.text().trim()}”.`;
+    if (s === 'error') return 'The search could not be done. Try again.';
+    if (s === 'results') return `${this.results().length} ${this.results().length === 1 ? 'student' : 'students'} found. Use the arrow keys and Enter.`;
+    const p = this.picked();
+    return p ? `Selected: ${p.name} (${p.admissionNumber}), ${this.classText(p)}.` : '';
   }
 
   protected optionId(i: number): string {
@@ -166,10 +189,69 @@ export class StudentPickerComponent {
         this.reset(false);
       });
     });
+
+    // The overlay: while it is open its element lives at the end of <body>, placed with position: fixed (see place()).
+    effect((onCleanup) => {
+      const list = this.listRef()?.nativeElement;
+      this.results();
+      this.state();
+      if (!list || typeof document === 'undefined') return;
+      if (list.parentElement !== document.body) document.body.appendChild(list);
+      const place = () => this.place(list);
+      place();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);   // once the rows are laid out
+      const outside = (e: Event) => {
+        const t = e.target as Node | null;
+        if (t && !list.contains(t) && !this.host.nativeElement.contains(t)) this.dismissed.set(true);
+      };
+      window.addEventListener('resize', place);
+      window.addEventListener('scroll', place, true);                  // any scroll container moving the input
+      document.addEventListener('pointerdown', outside, true);
+      onCleanup(() => {
+        window.removeEventListener('resize', place);
+        window.removeEventListener('scroll', place, true);
+        document.removeEventListener('pointerdown', outside, true);
+      });
+    });
+    // Keep the highlighted row visible while moving with the keys.
+    effect(() => {
+      const i = this.activeIndex();
+      const list = this.listRef()?.nativeElement;
+      if (i < 0 || !list) return;
+      const el = list.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    });
+    this.destroyRef.onDestroy(() => this.listRef()?.nativeElement.remove());
+  }
+
+  /** Under the input, as wide as the input; above it when there is not enough room below. */
+  private place(list: HTMLElement): void {
+    const control = this.controlRef()?.nativeElement;
+    if (!control) return;
+    const r = control.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const below = vh - r.bottom - GAP - EDGE;
+    const above = r.top - GAP - EDGE;
+    const want = Math.min(list.scrollHeight || LIST_MAX_HEIGHT, LIST_MAX_HEIGHT);
+    list.style.position = 'fixed';
+    list.style.left = `${r.left}px`;
+    list.style.width = `${r.width}px`;
+    if (want > below && above > below) {
+      list.style.top = 'auto';
+      list.style.bottom = `${vh - r.top + GAP}px`;
+      list.style.maxHeight = `${Math.min(LIST_MAX_HEIGHT, above)}px`;
+      list.dataset['placement'] = 'above';
+    } else {
+      list.style.bottom = 'auto';
+      list.style.top = `${r.bottom + GAP}px`;
+      list.style.maxHeight = `${Math.min(LIST_MAX_HEIGHT, Math.max(below, 80))}px`;
+      list.dataset['placement'] = 'below';
+    }
   }
 
   protected onInput(value: string): void {
     this.text.set(value);
+    this.dismissed.set(false);
     if (this.picked()) {
       this.picked.set(null);          // typing again drops the earlier choice
       this.selected.emit(null);
@@ -179,6 +261,7 @@ export class StudentPickerComponent {
 
   protected onFocus(): void {
     this.focused.set(true);
+    this.dismissed.set(false);
     if (!this.picked()) this.typed$.next(this.text());
   }
 
@@ -191,20 +274,22 @@ export class StudentPickerComponent {
     if (e.key === 'ArrowDown') {
       if (this.state() !== 'results' || n === 0) return;
       e.preventDefault();
+      this.dismissed.set(false);
       this.activeIndex.set((this.activeIndex() + 1) % n);
     } else if (e.key === 'ArrowUp') {
       if (this.state() !== 'results' || n === 0) return;
       e.preventDefault();
+      this.dismissed.set(false);
       this.activeIndex.set((this.activeIndex() - 1 + n) % n);
     } else if (e.key === 'Enter') {
-      if (this.open() && this.activeIndex() >= 0) {
+      if (this.open() && this.state() === 'results' && this.activeIndex() >= 0) {
         e.preventDefault();
         this.choose(this.results()[this.activeIndex()]);
       }
     } else if (e.key === 'Escape') {
       if (this.open()) {
         e.preventDefault();
-        this.state.set('idle');       // closes the list, keeps the text
+        this.dismissed.set(true);      // closes the list, keeps the text
       } else if (this.text()) {
         e.preventDefault();
         this.reset(true);
@@ -234,6 +319,7 @@ export class StudentPickerComponent {
     this.picked.set(null);
     this.activeIndex.set(-1);
     this.state.set('idle');
+    this.dismissed.set(false);
     this.typed$.next('');
     if (emit && hadPick) this.selected.emit(null);
   }

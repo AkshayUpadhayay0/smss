@@ -167,3 +167,26 @@ input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--color-primary);
 }
+
+// The hint paragraph at the top of a card keeps the same gap above the first field row.
+.form-hint + .field-row,
+.form-hint + .form-hint + .field-row {
+  margin-top: var(--space-4);
+}
+
+// A hint under a row of fields: what is missing for the button in that row.
+.action-hint.under {
+  margin: var(--space-2) 0 0;
+  align-self: auto;
+}
+
+// The "pick a student, then act" row: picker, optional date and the button stay on ONE line at desktop width (they wrap on a phone).
+@media (min-width: 641px) {
+  .field-row.top {
+    flex-wrap: nowrap;
+
+    > app-button {
+      flex: none;
+    }
+  }
+}

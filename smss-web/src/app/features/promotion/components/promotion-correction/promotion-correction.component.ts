@@ -22,12 +22,12 @@ import { PromotionService } from '../../services/promotion.service';
   template: `
     <app-card title="Correct a promotion">
       <p class="form-hint">A student was promoted (or passed out, or left) by mistake? Search for the student and choose the year they were promoted from. This is only possible while nothing has been recorded for them in the new year.</p>
-      <div class="field-row filters">
+      <div class="field-row top filters">
         <app-student-picker class="f picker" label="Student" scope="PROMOTION_OUTCOME" [yearId]="yearId()" [resetKey]="pickKey()" data-student (selected)="studentId.set($event ?? ''); clear()" />
         <app-select class="f" label="Promoted from" placeholder="Choose…" data-year [options]="yearOptions()" [ngModel]="'' + yearId()" (ngModelChange)="yearId.set(+$event); clear()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
+      @if (!studentId().trim() && !busy()) { <p class="action-hint under" data-check-hint>Choose a student to check.</p> }
       @if (failed()) { <p role="alert" class="issue" data-failed>That could not be checked. Please try again.</p> }
       @if (done(); as d) {
         <p class="verdict ok" data-done><app-icon name="circle-check" [size]="16" />Corrected. {{ d.studentId }} can be promoted again from the run above.</p>

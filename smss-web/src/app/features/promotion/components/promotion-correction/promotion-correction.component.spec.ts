@@ -119,4 +119,17 @@ describe('PromotionCorrectionComponent', () => {
     expect((root().querySelector('[data-check-btn] button') as HTMLButtonElement).disabled).toBe(true);   // the picked student was reset with the year
     expect(root().querySelector('[data-check-hint]')?.textContent).toContain('Choose a student');
   });
+
+  it('lays the picker and the Check button out on one row, with the hint under the row and a gap below the card hint', () => {
+    open();
+    const row = root().querySelector('.field-row.top')!;
+    expect(row.classList.contains('top')).toBe(true);                              // one line at desktop width (it wraps only on a phone)
+    expect(row.querySelector('app-student-picker')).not.toBeNull();
+    expect(row.querySelector('app-button')).not.toBeNull();
+    const hint = root().querySelector('[data-check-hint]')!;
+    expect(row.contains(hint)).toBe(false);                                        // not beside a button that could wrap
+    expect(hint.previousElementSibling).toBe(row);                                 // directly under the row
+    expect(hint.classList.contains('under')).toBe(true);
+    expect(row.previousElementSibling?.classList.contains('form-hint') || row.previousElementSibling?.tagName === 'P').toBe(true);   // the card hint sits above the row (the shared gap rule spaces them)
+  });
 });

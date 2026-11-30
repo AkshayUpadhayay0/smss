@@ -36,8 +36,8 @@ export function todayText(): string {
         <app-student-picker class="f picker" label="Student" scope="LIVE" [resetKey]="pickKey()" data-student (selected)="studentId.set($event ?? ''); resetCheck()" />
         <app-input class="f" label="Leaving date" type="date" data-date [ngModel]="date()" (ngModelChange)="date.set($event); resetCheck()" />
         <app-button data-check-btn variant="secondary" [disabled]="!studentId().trim() || busy()" (click)="check()">Check</app-button>
-        @if (!studentId().trim() && !busy()) { <span class="action-hint" data-check-hint>Choose a student to check.</span> }
       </div>
+      @if (!studentId().trim() && !busy()) { <p class="action-hint under" data-check-hint>Choose a student to check.</p> }
       @if (checkFailed()) { <p class="issue" role="alert" data-check-failed>That could not be checked. Please try again.</p> }
       @if (result(); as c) {
         <div class="panel" data-check>
@@ -67,8 +67,8 @@ export function todayText(): string {
       <div class="field-row top">
         <app-student-picker class="f picker" label="Student" scope="LEFT" [resetKey]="fixPickKey()" data-fix-student (selected)="fixId.set($event ?? ''); fixResult.set(null)" />
         <app-button data-fix-check-btn variant="secondary" [disabled]="!fixId().trim() || busy()" (click)="checkFix()">Check</app-button>
-        @if (!fixId().trim() && !busy()) { <span class="action-hint" data-fix-check-hint>Choose a student to check.</span> }
       </div>
+      @if (!fixId().trim() && !busy()) { <p class="action-hint under" data-fix-check-hint>Choose a student to check.</p> }
       @if (fixResult(); as f) {
         <div class="panel" data-fix-check>
           @if (f.canCorrect) {
