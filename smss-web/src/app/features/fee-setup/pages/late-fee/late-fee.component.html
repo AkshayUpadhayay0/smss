@@ -6,42 +6,111 @@
   <app-card><p role="alert" data-failed>The late fee settings could not be loaded. Please try again.</p></app-card>
 } @else {
   <app-card title="Rule">
-    <form [formGroup]="form" class="form" (ngSubmit)="save()" novalidate>
-      <label class="check"><input type="checkbox" data-enabled formControlName="enabled" /><span><strong>Charge a late fee</strong><small>Off by default. When off, nothing is ever charged, whatever is set below.</small></span></label>
+    <form [formGroup]="form" class="form" (ngSubmit)="save()" novalidate aria-label="Late fee rule">
+      <label class="check master">
+        <input type="checkbox" data-enabled formControlName="enabled" />
+        <span><strong>Charge a late fee</strong><small>Off by default. While it is off, nothing is charged, whatever is set below.</small></span>
+      </label>
 
-      <label class="field"><span>How it is worked out</span>
-        <select data-type formControlName="ruleType">
-          <option value="">Choose…</option>
-          @for (t of ruleTypes; track t.value) { <option [value]="t.value">{{ t.label }}</option> }
-        </select></label>
-      @if (isAmount()) {
-        <label class="field"><span>{{ form.controls.ruleType.value === 'FLAT' ? 'Amount for each late installment (₹)' : 'Amount for each day beyond the grace days (₹)' }}</span>
-          <input type="number" min="0.01" step="0.01" data-amount formControlName="amount" /></label>
+      @if (!enabled()) {
+        <p class="off-note" role="status" data-off-note>The late fee is off, so nothing is charged. The settings below are kept; switch it on to change them.</p>
       }
-      @if (isPercent()) {
-        <label class="field"><span>Percentage of the amount paid against the installment (%)</span>
-          <input type="number" min="0.01" max="100" step="0.01" data-percent formControlName="percent" /></label>
-      }
-      <label class="field"><span>Grace days (calendar days after the due date, no late fee)</span>
-        <input type="number" min="0" max="365" step="1" data-grace formControlName="graceDays" /></label>
-      <label class="field"><span>Most one installment can ever be charged (₹, optional)</span>
-        <input type="number" min="0.01" step="0.01" data-cap formControlName="capPerDue" /></label>
-      <label class="check"><input type="checkbox" data-tax formControlName="taxApplies" /><span><strong>The tax chosen at payment also applies to the late fee</strong><small>Off by default. A concession never reduces a late fee.</small></span></label>
 
-      <fieldset class="types" data-types>
-        <legend>Fee types that charge a late fee</legend>
-        @for (f of saved()!.feeTypes; track f.feeTypeId) {
-          <label class="check"><input type="checkbox" [attr.data-type-id]="f.feeTypeId" [checked]="flagged().has(f.feeTypeId)" (change)="toggleType(f.feeTypeId, $any($event.target).checked)" />
-            <span>{{ f.name }}{{ f.isActive ? '' : ' (inactive)' }}</span></label>
-        } @empty { <p class="hint">No fee types yet. Add them under Fee Types first.</p> }
-      </fieldset>
+      <div class="rule" [class.dim]="!enabled()" data-rule>
+        <div class="grid">
+          <app-select
+            class="wide"
+            label="How it is worked out"
+            [required]="true"
+            placeholder="Choose…"
+            [options]="ruleTypeOptions"
+            formControlName="ruleType"
+            data-type
+            [errorText]="fieldErrors().ruleType"
+          />
+          <p class="hint wide" data-rule-hint>{{ ruleHint() }}</p>
 
-      @if (errors().length > 0) {
-        <ul class="errors" role="alert" data-errors>@for (e of errors(); track e) { <li>{{ e }}</li> }</ul>
-      }
+          @if (isAmount()) {
+            <app-input
+              label="{{ amountLabel() }}"
+              type="number"
+              [required]="true"
+              placeholder="0.00"
+              formControlName="amount"
+              data-amount
+              [helpText]="amountHint()"
+              [errorText]="fieldErrors().amount"
+            />
+          }
+          @if (isPercent()) {
+            <app-input
+              label="Percent of the overdue amount (%)"
+              type="number"
+              [required]="true"
+              placeholder="e.g. 2"
+              formControlName="percent"
+              data-percent
+              helpText="Taken from the amount paid against that late installment in the payment."
+              [errorText]="fieldErrors().percent"
+            />
+          }
+          <app-input
+            label="Grace days"
+            type="number"
+            formControlName="graceDays"
+            data-grace
+            helpText="No late fee is charged until this many days after the due date. Only the days after the grace period are counted."
+            [errorText]="fieldErrors().graceDays"
+          />
+          <app-input
+            label="Maximum late fee per installment (₹, optional)"
+            type="number"
+            placeholder="No maximum"
+            formControlName="capPerDue"
+            data-cap
+            helpText="One installment is never charged more than this in late fees. Leave empty for no maximum."
+            [errorText]="fieldErrors().capPerDue"
+          />
+        </div>
+
+        <label class="check">
+          <input type="checkbox" data-tax formControlName="taxApplies" />
+          <span><strong>The tax chosen at payment also applies to the late fee</strong><small>Off by default. A concession never reduces a late fee.</small></span>
+        </label>
+
+        <fieldset class="types" data-types [disabled]="!enabled()" [attr.aria-describedby]="'late-types-hint'">
+          <legend>Fee types that charge a late fee</legend>
+          <div class="types-bar">
+            <p class="hint" id="late-types-hint">A late fee is charged only on installments of the fee types you tick here.</p>
+            <span class="bulk">
+              <button type="button" class="link" data-select-all [disabled]="!enabled() || allTypesOn()" (click)="selectAllTypes()">Select all</button>
+              <button type="button" class="link" data-clear [disabled]="!enabled() || flagged().size === 0" (click)="clearTypes()">Clear</button>
+            </span>
+          </div>
+          <div class="type-grid">
+            @for (f of saved()!.feeTypes; track f.feeTypeId) {
+              <label class="check">
+                <input type="checkbox" [attr.data-type-id]="f.feeTypeId" [checked]="flagged().has(f.feeTypeId)" [disabled]="!enabled()" (change)="toggleType(f.feeTypeId, $any($event.target).checked)" />
+                <span>{{ f.name }}{{ f.isActive ? '' : ' (inactive)' }}</span>
+              </label>
+            } @empty {
+              <p class="hint">No fee types yet. Add them under Fee Types first.</p>
+            }
+          </div>
+          @if (fieldErrors().types; as msg) {
+            <p class="field-error" role="alert" data-types-error>{{ msg }}</p>
+          }
+        </fieldset>
+      </div>
+
+      <p class="example" role="status" aria-live="polite" data-example><strong>Example</strong> {{ example() }}</p>
+
       <p class="hint" data-note>A new rule applies from the next payment. Receipts already issued keep the rule they were taken under. A late fee is not a due: installments and their statuses are not changed.</p>
       @if (saved()!.updatedAt) { <p class="hint" data-audit>Last saved {{ saved()!.updatedAt }}{{ saved()!.updatedBy ? ' by ' + saved()!.updatedBy : '' }}.</p> }
-      <div class="footer"><app-button data-save [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : 'Save' }}</app-button></div>
+      <div class="footer">
+        @if (changed()) { <span class="unsaved" role="status" data-unsaved>You have unsaved changes</span> }
+        <app-button data-save [disabled]="saving() || !changed()" (click)="save()">{{ saving() ? 'Saving…' : 'Save' }}</app-button>
+      </div>
     </form>
   </app-card>
 }

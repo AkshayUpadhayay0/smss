@@ -1,7 +1,198 @@
-.form { display: flex; flex-direction: column; gap: var(--space-4); max-width: 640px; }
-.field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
-.check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-sm); small { display: block; color: var(--color-text-muted); } }
-.types { border: 1px solid var(--color-border); border-radius: var(--radius-md, 8px); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
-.hint { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
-.errors { margin: 0; padding-left: var(--space-5); color: #991b1b; font-size: var(--text-sm); }
-.footer { display: flex; justify-content: flex-end; }
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 760px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  transition: opacity var(--transition-fast, 0.15s);
+
+  // While the late fee is off every field is disabled: dimmed so that is obvious, values kept.
+  &.dim {
+    opacity: 0.55;
+  }
+}
+
+.check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    accent-color: var(--color-primary);
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    flex: none;
+    cursor: pointer;
+  }
+
+  input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox']:disabled {
+    cursor: not-allowed;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+  }
+
+  &.master {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+}
+
+.off-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: #fef0c7;
+  color: #93370d;
+  font-size: var(--text-sm);
+}
+
+.types {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  legend {
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+}
+
+.types-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.bulk {
+  display: inline-flex;
+  gap: var(--space-4);
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.field-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
+
+.example {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-50, #f5f3ff);
+  border: 1px dashed var(--color-primary-300, #c4b5fd);
+  font-size: var(--text-sm);
+
+  strong {
+    margin-right: var(--space-2);
+    text-transform: uppercase;
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    color: var(--color-primary-700, #5b21b6);
+  }
+}
+
+.footer {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.unsaved {
+  font-size: var(--text-sm);
+  color: #93370d;
+}
+
+// Phone width: one column everywhere, the buttons use the full width.
+@media (max-width: 640px) {
+  .grid,
+  .type-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .types-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+
+    app-button {
+      display: block;
+    }
+  }
+}

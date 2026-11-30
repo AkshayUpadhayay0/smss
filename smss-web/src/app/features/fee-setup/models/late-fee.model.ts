@@ -3,9 +3,9 @@
 export type LateFeeRuleType = 'FLAT' | 'PER_DAY' | 'PERCENT';
 
 export const LATE_FEE_RULE_LABELS: Record<LateFeeRuleType, string> = {
-  FLAT: 'A flat amount for each late installment',
-  PER_DAY: 'An amount for each day late (after the grace days)',
-  PERCENT: 'A percentage of the amount paid against the installment',
+  FLAT: 'Flat amount per late installment',
+  PER_DAY: 'Amount per day late',
+  PERCENT: 'Percent of the overdue amount',
 };
 
 export interface LateFeeType {

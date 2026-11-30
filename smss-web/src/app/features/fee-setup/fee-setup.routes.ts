@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
 // Mounted at the root: /fee-setup/... (Fee Types lives with the other simple masters in school-setup.routes).
 export const FEE_SETUP_ROUTES: Routes = [
@@ -13,6 +14,7 @@ export const FEE_SETUP_ROUTES: Routes = [
   {
     path: 'fee-setup/late-fee',
     loadComponent: () => import('./pages/late-fee/late-fee.component').then((m) => m.LateFeeComponent),
+    canDeactivate: [unsavedChangesGuard],   // asks before leaving with unsaved changes
   },
   {
     path: 'fee-setup/fee-structures',
