@@ -1,6 +1,71 @@
 # Push plan (prepared, NOT run)
 
-Do nothing in this file until the GitHub repository is **private** and every secret is **rotated**. Nothing here has been run against the real repository. The rewrite and the verification were proven only on a scratch clone (331 commits in, 316 out, all checks passed). Background: `Docs/security-runbook.md` (sections 0 to 3), `Docs/deploy-order.md` (database scripts in order).
+**Updated 1 Dec 2026 for the new branch reality.** `30_nov` (tip `3a42704`) is the newest work and contains every other branch. `main` (`4441138`, equal to `origin/main`) already holds everything up to 28 Nov, including every commit of the old 10-PR split (all 24 hashes quoted in section 11 are ancestors of `main`). History: `24_nov` is an ancestor of `main` (`main` is `24_nov` plus 13 linear commits, no merges); `main` is an ancestor of `30_nov` (6 more commits); `24Nov` and `origin/oct_21` are ancestors of everything. **No branch holds a commit that `30_nov` lacks.** So: the rewrite must cover all refs in one run (section 1), and the PR plan collapses to one PR (section 11).
+
+Do nothing in this file until the GitHub repository is **private** and every secret is **rotated**. Nothing here has been run against the real repository. The rewrite and the verification were proven only on scratch clones (27 Nov: 331 commits in, 316 out; **1 Dec, with `30_nov`: 353 in, 338 out, `RESULT: ALL CHECKS PASSED`**). Background: `Docs/security-runbook.md` (sections 0 to 3), `Docs/deploy-order.md` (database scripts in order).
+
+## RUNBOOK: the exact order for the real repository (decided 1 Dec 2026)
+**Decisions:** only `main` and `30_nov` survive on GitHub; `oct_21`, `24Nov`, `24_nov`, `28_Nov` are never pushed and are deleted on the remote; one PR `30_nov` into `main`, no split.
+**GATE: do not start until section 0 is done and you have checked it (repository Private, every old secret rotated, new values in use, refresh tokens revoked).** As of this writing the rotation is NOT confirmed. Run each block in PowerShell; every step says what to check before the next one. `<date>` = today, for example `2026-12-02`. Folders under `E:\SecurityBackup` are outside the project and outside any synced folder.
+
+**A. Offline backup of the UNREWRITTEN repository (read only)**
+```
+mkdir E:\SecurityBackup
+cd E:\05_Smss\smss
+git status --short                                   # must print nothing; commit or stash first
+git fetch origin                                     # makes origin/main and origin/oct_21 current
+git ls-remote origin > E:\SecurityBackup\remote-refs-before.txt
+git bundle create E:\SecurityBackup\smss-unrewritten-<date>.bundle --all
+git bundle verify E:\SecurityBackup\smss-unrewritten-<date>.bundle
+```
+Check: `verify` ends with `... is okay`, the file is non-empty, and `remote-refs-before.txt` lists the remote branches (you need those hashes for step F). **The bundle holds every old secret and the old database dumps. Keep it offline, never in a synced folder, never upload it, and delete it once you have verified that all rotated secrets work and nothing needs the old state (after step G).**
+
+**B. Rewrite ALL refs in one run, then verify (scratch mirror; the real repository is only read)**
+```
+python scripts\rewrite-history.py E:\05_Smss\smss E:\SecurityBackup\rewrite-<date>
+python scripts\verify-rewritten-history.py E:\SecurityBackup\rewrite-<date>\rewritten.git E:\SecurityBackup\rewrite-<date>\original.git
+```
+Needs `pip install git-filter-repo`. **Go only if** the last line is `RESULT: ALL CHECKS PASSED`, there is no `FAIL` line, `refs` lists exactly `24Nov 24_nov 28_Nov 30_nov main oct_21`, and the tips of `main`, `30_nov`, `24_nov`, `28_Nov` say `identical`. **STOP if:** any `FAIL`; no `RESULT` line; a missing branch; `main` or `30_nov` not `identical`; a tip lists a removed or changed file other than those named in section 1; `git fsck` fails; or the work folder was not empty. Do not edit the output to proceed; fix the cause and rerun in a new folder. (1 Dec scratch run: 353 commits before, 338 after.) Then: `git --git-dir=E:\SecurityBackup\rewrite-<date>\rewritten.git log --oneline main..30_nov` lists the same 6 subjects as `git log --oneline main..30_nov` in `E:\05_Smss\smss`. Optionally build from a clone (section 3).
+
+**C. Force-push `main`, push `30_nov` (irreversible; only with your word)**
+```
+cd E:\SecurityBackup\rewrite-<date>\rewritten.git
+git remote add origin https://github.com/AkshayUpadhayay0/smss.git
+git push --force origin main
+git push origin 30_nov
+git ls-remote origin refs/heads/main refs/heads/30_nov     # each hash must equal: git rev-parse main / 30_nov in rewritten.git
+```
+If GitHub rejects the `main` push (`protected branch hook declined`, or "force pushes are not allowed"): Settings, Branches (or Rules, Rulesets), open the rule for `main`, **temporarily** allow force pushes (or add yourself to the bypass list for this one push); run the push again; then **restore the rule exactly** and confirm it is back on. Do not use `--mirror`, do not push `refs/pull/*`, and do not push any old branch.
+
+**D. Delete the old remote branches (only those that exist there)**
+```
+git ls-remote --heads origin                         # lists what is on GitHub now
+git push origin --delete oct_21                      # run one line per branch that the list above shows:
+git push origin --delete 24Nov
+git push origin --delete 24_nov
+git push origin --delete 28_Nov
+git ls-remote --heads origin                         # must show ONLY main and 30_nov
+```
+A name that is not in the list is skipped (the command would only say "remote ref does not exist"). Open pull requests from those branches close by themselves.
+
+**E. The pull request (one PR, no split)**
+```
+gh pr create --repo AkshayUpadhayay0/smss --base main --head 30_nov --title "Student search and picker, form polish, late-fee settings page, manual purge-all-schools script" --body-file <file with the section 11 description>
+```
+Check: the PR shows exactly 6 commits and 54 files, CI runs, no secret-scan alert. Merge only after review. Re-enable secret scanning, push protection and CI as in section 8.
+
+**F. GitHub Support request (purge old objects and cached views)**
+Send the text of section 7. Put in it the old hashes from `E:\SecurityBackup\remote-refs-before.txt` (all of them, including the deleted branches), and add: "Branches oct_21, 24Nov, 24_nov, 28_Nov were deleted on <date>; please remove their cached views and `refs/pull/*` too." Check: you have a ticket number; repeat the search for a secret fragment and for `smss-db` on GitHub after they confirm. Tell them if a fork exists (a fork keeps the old objects and must be deleted).
+
+**G. Everyone re-clones; nobody pulls**
+Every other copy must be **re-cloned, never pulled, fetched-and-merged or rebased**, otherwise the old history (with the secrets) flows back and the next push re-publishes it:
+* other developer machines: commit or `git format-patch` local work, then `git clone https://github.com/AkshayUpadhayay0/smss.git smss-new`, re-apply the patches with `git am`, delete the old clone (section 9);
+* CI and any build or deploy service connected to the repository: delete its workspace and cache, remove any stored checkout, let it do a fresh clone (or disconnect and reconnect the repository); check that its first build runs `30_nov` or `main` from the NEW history;
+* your own folders (Visual Studio, Angular, mobile): section 10, which now checks out `30_nov`;
+* hosting or Dependabot style integrations that keep their own copy: reconnect or refresh them the same way.
+Check: `git log --oneline -1 main` in each new clone equals the hash in `git ls-remote origin refs/heads/main`. When all of that works, delete `E:\SecurityBackup\smss-unrewritten-<date>.bundle`, `original.git` and `remote-check` (sections 8 and 6).
+
+Sections 0 to 10 below give the detail behind each block.
 
 ## 0. Before anything (you, not scripts)
 1. Repository set to **Private** on GitHub (Settings, Danger zone). Pause branch protection only if it blocks the force push (step 5); switch it back on in step 8.
@@ -8,7 +73,8 @@ Do nothing in this file until the GitHub repository is **private** and every sec
 3. Make sure `smss-api` is **not running from the folder** you are about to replace, and close the Visual Studio solution.
 4. Save the remote state first: `git ls-remote origin > E:\SecurityBackup\remote-refs-before.txt`.
 
-## 1. Rewrite on a scratch mirror (does not touch the real repository)
+## 1. Rewrite on a scratch mirror (does not touch the real repository). ONE run, ALL refs
+The script rewrites every branch and tag in a single pass (`main`, `30_nov`, `24_nov`, `24Nov`, `28_Nov`, and `origin/oct_21` turned into a branch), so the new hashes of a shared ancestor are identical on every branch and the branches stay consistent with each other. Never rewrite one branch separately, and never push a branch from a different rewrite run than `main`. (`28_Nov` is a local branch at the same commit as `main`; delete it locally first if you do not want it published.)
 ```
 cd E:\05_Smss\smss
 git fetch origin
@@ -17,21 +83,21 @@ python scripts/verify-rewritten-history.py E:\SecurityBackup\rewrite-<date>\rewr
 ```
 Needs `pip install git-filter-repo`. The first script only clones FROM the working copy. It removes `Docs/demo-credentials.txt`, `Docs/smss-db*`, `Docs/~$*`, `smss-api/smss-api/uploads`, `uploads-private`, every `.vs` folder, and replaces every secret value that any tracked appsettings file ever held (read from the history itself; never printed) with `REDACTED-SECRET` (a connection-string password only after `Password=`). Remote-only branches (`oct_21`) become branches; remote refs and the origin link are dropped. If a secret was never committed in a tracked config file but must go, put it on one line in a text file and add `--extra-secrets-file <file>`.
 
-**Stop unless the verify script prints `RESULT: ALL CHECKS PASSED`** (banned paths, old secret values in files and commit messages, key/token patterns, same branches, tip-tree differences listed per branch, `git fsck`). Expected tip differences: `main` and `24Nov` differ only in `appsettings.json`; `oct_21` loses the 7 dump/upload files; `24_nov` is identical. Optional second opinion: `gitleaks git <rewritten.git> --no-banner`.
+**Stop unless the verify script prints `RESULT: ALL CHECKS PASSED`** (banned paths, old secret values in files and commit messages, key/token patterns, same branches, tip-tree differences listed per branch, `git fsck`). Expected tip differences (1 Dec run): `main`, `30_nov`, `24_nov`, `28_Nov` identical; `24Nov` differs only in `appsettings.json`; `oct_21` loses the 7 dump/upload files; commits 353 before, 338 after (15 commits that only added removed files disappear). Optional second opinion: `gitleaks git <rewritten.git> --no-banner`.
 
 `original.git` still holds every secret. Keep it offline (not in a synced folder), delete it only after step 9.
 
-## 2. Where `24_nov` and its commits go
-All branches are rewritten in the same pass, so `24_nov` already exists in `rewritten.git` with the same content and the same order; **only the hashes change** (every hash below is the OLD hash). Find a boundary in the new history by subject, never by old hash:
+## 2. Where `30_nov` and the older branches go
+All branches are rewritten in the same pass, so `30_nov` (and `24_nov`) already exist in `rewritten.git` with the same content and the same order; **only the hashes change** (every hash below is the OLD hash). Find a boundary in the new history by subject, never by old hash:
 ```
 git --git-dir=<rewritten.git> log --oneline --grep="<first words of the subject>" 24_nov
 ```
-Nothing needs to be re-created by hand. Re-run `git log --oneline main..24_nov` in the rewritten mirror and check it lists the same subjects as before.
+Nothing needs to be re-created by hand. Re-run `git log --oneline main..30_nov` in the rewritten mirror and check it lists the same 6 subjects as `git log --oneline main..30_nov` in the real repository.
 
 ## 3. Check the rewritten mirror really builds (scratch)
 ```
 git clone E:\SecurityBackup\rewrite-<date>\rewritten.git E:\SecurityBackup\verify-clone
-cd E:\SecurityBackup\verify-clone; git checkout 24_nov
+cd E:\SecurityBackup\verify-clone; git checkout 30_nov
 ```
 Run the usual scratch builds and tests from this clone (`dotnet build`, `npm ci && ng test`, `npm ci && npm test` in smss-mobile). `TrackedConfigHasNoSecrets` must pass. It will not have the ignored files (uploads, user-secrets), which is expected.
 
@@ -45,9 +111,8 @@ git remote add origin https://github.com/AkshayUpadhayay0/smss.git
 Order matters; `main` first, since the PRs are opened against it.
 ```
 git push --force origin main
-git push --force origin oct_21
-git push --force origin 24Nov          # only if this branch exists on GitHub; otherwise plain push
-git push origin 24_nov                # new push
+git push origin 30_nov                # new branch: the PR source of section 11
+# Old branches (oct_21, 24Nov, 24_nov, 28_Nov): decided 1 Dec, NOT pushed; deleted on the remote in runbook block D.
 ```
 Then the PR branches of step 7 (plain pushes, new names). Do **not** use `--mirror`; do not push `refs/pull/*`. Afterwards `git ls-remote origin` must list only the branches you meant to publish. Rollback is possible only while the repo is private and nobody has fetched: push the old refs again from `original.git` using the saved `remote-refs-before.txt`.
 
@@ -78,14 +143,44 @@ Re-apply the saved work in the new clone: `git am` the patches, or `git cherry-p
 ## 10. Your own folders (Visual Studio and Angular)
 1. Close Visual Studio, VS Code, `ng serve`, Metro, the API.
 2. Rename the old folder: `E:\05_Smss\smss` to `E:\05_Smss\smss-old`.
-3. `git clone https://github.com/AkshayUpadhayay0/smss.git E:\05_Smss\smss` and `git checkout 24_nov`.
+3. `git clone https://github.com/AkshayUpadhayay0/smss.git E:\05_Smss\smss` and `git checkout 30_nov`.
 4. Copy back what git never had (from `smss-old`): `smss-api\smss-api\uploads`, `smss-api\smss-api\uploads-private`, `scripts\demo-seed\state_*.json`, your untracked `Docs\*.md` files (admission-docs-latefee-registration-design, guardian-portal-design, stage-2/4/5-6/7-8 build logs, student-year-promotion-design), `smss-mobile\.env`, `smss-mobile\android` (or run prebuild again), any local `appsettings.Development.json` overrides.
 5. `git config core.hooksPath .githooks` (the secrets pre-commit hook).
 6. `npm ci` in `smss-web` and `smss-mobile`. Delete `.angular`, `dist`, `bin`, `obj` and any `.vs` folder, then reopen the solution (Visual Studio rebuilds `.vs`).
 7. User-secrets live in your Windows profile and are keyed by project, so they survive; set the NEW rotated values (`dotnet user-secrets set ...`). `appsettings.json` now holds no secrets.
 8. Run the API and the web app once, sign in, open a school logo; then delete `smss-old` (it holds the old history) after copying anything missing.
 
-## 11. Pull request split
+## 11. Pull request plan (recomputed 1 Dec 2026)
+
+### What is left to merge
+After the force push, `main` holds everything up to `4441138` (rewritten hashes). `30_nov` has 6 commits `main` does not (old hashes): `a611fff` late fee settings page, `74f818d` UI polish (promotion, leaving, section change, transfer certificates), `7bee09e` student search endpoint and shared picker, `fb7c099` picker overlay and ranked results, `18e82eb` purge-all-schools script, `3a42704` purge bypass allow-list and trigger tests. 54 files, no migration, no new configuration key (two `.sql` files: the destructive manual script and a test helper; `Docs/deploy-order.md` section 6 says the script is never part of a deploy).
+
+### ONE pull request, `30_nov` into `main` (decided 1 Dec, no split)
+**Title:** Student search and picker, form polish, late-fee settings page, manual purge-all-schools script
+**Description:** adds `GET api/Student/search` (three scopes, school-scoped, School Admin and Principal) and the shared student picker (real overlay, ranked results) replacing the typed student-id boxes; moves Promotion, Student leaving, Change section and Transfer certificates to the shared form controls; rebuilds the late-fee settings page; adds `scripts/purge-all-schools.py` and its SQL (DESTRUCTIVE, manual, never run by a deploy; dry run by default; see `Docs/purge-all-schools.md`). **Migration:** none. **Config:** none. **Tests:** backend purge tests (9, scratch DB), student search tests, web specs. **Rollback:** revert the PR; no data change.
+Optional split if you want a smaller review: PR A = the first four commits (product changes), PR B = the two purge commits (a standalone tool). I would not split: it is small and the two parts are independent.
+
+### Does the old 10-PR split still apply?
+**No, to nothing.** All commits it names are already on `main`, and `main` has no merge commits, so those changes arrived by direct push, not by PRs. The material below is kept only as the written record of what each stage deployed (migrations, config, rollback), which `Docs/deploy-order.md` already summarises. Do not cut `pr-1` .. `pr-10` branches.
+
+### Old branches `oct_21`, `24Nov`, `24_nov` (and the local `28_Nov`): DECIDED 1 Dec: not pushed, deleted on the remote (runbook D). The comparison below is kept as the reason
+All are fully contained in `30_nov` (0 commits unique to any of them), so deleting one loses no work.
+
+| Branch | Tip | Notes |
+|---|---|---|
+| `oct_21` | `a0df638` 24 Oct "DB Backup", 51 commits, **exists only as `origin/oct_21`** | its history holds DB dumps and uploaded photos; the rewrite strips 7 such files from it |
+| `24Nov` | `0dfe4f8` 23 Nov, 283 commits | its tip carries an old `appsettings.json` (the only other tip the rewrite changes) |
+| `24_nov` | `ce73c14` 27 Nov, 334 commits | never pushed (the plan called it a new push); an exact ancestor of `main` |
+| `28_Nov` | `4441138`, same commit as `main` | local only, a duplicate pointer |
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Rewrite and push them** (from the same `rewritten.git`) | every old line of history stays reachable by name; hashes consistent with `main`; nothing to explain later | more refs for GitHub Support to purge; `oct_21` and `24Nov` are the oldest, so likeliest to hold leftovers (the verify script covers them and passed); more refs that collaborators see; adds no information, each is an ancestor of `main` |
+| **Delete them** (on the remote if present; keep `original.git` offline as the archive) | smallest published surface; `oct_21` (dumps, photos) never reaches GitHub again; branch list is just `main` + the PR branch; fewer refs to purge | the names disappear (the commits do not: they stay inside `main` and `30_nov`); anyone using `oct_21` or `24Nov` as a restore point loses that handle (a tag on the matching rewritten commit can replace it: `git tag oct21-archive <hash>` in the rewritten mirror) |
+
+Neither option changes the rewrite itself: it runs on all refs either way. The choice only decides which refs are pushed (section 5) or deleted on the remote.
+
+### Archived: the old split (not used)
 Merge **in this order**; each PR is opened against `main` (stacked: PR n+1 is based on PR n and retargeted to `main` after PR n merges). Cut the branches in the rewritten mirror by subject (step 2): `git branch pr-1 <new hash of the PR's last commit>` and so on. Scripts live in `Docs/`; run each on the target database with the usual gate (pg_dump to `E:\SmssBackups` first, violators query, run twice, second run prints ALREADY MIGRATED) **before** deploying the code that needs it (code that maps a table fails at start without it).
 
 | # | Commits (old hashes) | Scripts it needs |
