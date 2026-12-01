@@ -60,7 +60,7 @@ Delete order is computed from the real foreign keys (children before parents). N
 Four tables refuse every `DELETE` through a trigger by design: `tb_inv_stock_movements`, `tb_report_audit`, `tb_report_publication_students`, `tb_report_publications`. If any of them holds rows of the schools being deleted (the demo schools have report-card audit rows), **no purge is possible without turning those triggers off.** So:
 
 * Default: the dry run marks them `GUARD TRIGGER`, and a real run **stops before the prompt and before the backup** with the list. Nothing changes.
-* `--allow-guard-bypass`: disables **only** those row-level BEFORE DELETE triggers, **only** on tables being emptied, **only** inside the single transaction, re-enables them to their exact earlier state before verification, and the verification fails (rolls back) if any trigger state differs. A rollback restores them too. It needs table ownership. Use it only if you accept that.
+* `--allow-guard-bypass`: disables **only** the four named triggers (an allow-list in the SQL; any other delete trigger on a table being emptied stops the run even with the flag; never a blanket switch-off, never a foreign-key trigger), **only** on tables being emptied, **only** inside the single transaction, re-enables them to their exact earlier state before verification, and the verification fails (rolls back) if any trigger state differs. A rollback restores them too. It needs table ownership. Use it only if you accept that.
 
 ## After the run: files outside the database are NOT touched
 

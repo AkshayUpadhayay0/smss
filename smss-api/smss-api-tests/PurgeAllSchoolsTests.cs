@@ -161,6 +161,8 @@ namespace smss_api_tests
             // identity sequences of emptied tables restarted (never called since), those of tables that kept a row did not
             Assert.Equal(0, db.Scalar<long>("select count(*) from pg_sequences where schemaname = 'public' and sequencename = 'tb_fee_types_fee_type_id_seq' and last_value is not null"));
 
+            AssertGuardsEnabled(db);   // after the COMMITTED run: the four guards are enabled again, nothing else is disabled
+
             // (c) second run: nothing to delete, nothing changes
             var (exit2, o2) = Real(db, "guard_bypass=on", "reset_seq=on");
             Assert.Equal(0, exit2);
@@ -172,15 +174,55 @@ namespace smss_api_tests
         public void A_forced_error_in_the_middle_of_the_run_rolls_everything_back()
         {
             using var db = Seeded2();
-            db.Exec(@"create function public.zz_boom() returns trigger language plpgsql as $$ begin raise exception 'forced test error'; end $$;
+            db.Exec(@"create function public.zz_boom() returns trigger language plpgsql as $$ declare g int; i int; begin
+                        select count(*) into g from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and not t.tgisinternal and t.tgenabled = 'D';
+                        select count(*) into i from pg_trigger where tgisinternal and tgenabled <> 'O';
+                        raise exception 'forced test error guards_disabled=% internal_disabled=%', g, i; end $$;
                       create trigger zz_boom after delete on public.tb_notices for each statement execute function public.zz_boom();");
             var before = Fingerprint(db);
             var (exit, o) = Real(db, "guard_bypass=on");
             Assert.NotEqual(0, exit);
-            Assert.Contains("forced test error", o);
+            Assert.Contains("forced test error guards_disabled=4 internal_disabled=0", o);   // mid-run: exactly the four named guards were off, no foreign-key trigger
             Assert.DoesNotContain("COMMITTED", o);
             Assert.Equal(before, Fingerprint(db));   // all rows back, and the guard triggers are enabled again
-            Assert.Equal("O", before["trigger:tb_report_audit.trg_tb_report_audit_append_only"]);
+            AssertGuardsEnabled(db);   // after the ROLLED-BACK run
+        }
+
+        private static readonly string[] GuardTriggers =
+        {
+            "tb_inv_stock_movements.trg_tb_inv_stock_movements_no_change", "tb_report_audit.trg_tb_report_audit_append_only",
+            "tb_report_publication_students.trg_tb_rps_immutable", "tb_report_publications.trg_tb_rp_guard",
+        };
+
+        private static void AssertGuardsEnabled(TaxDb db)
+        {
+            foreach (var g in GuardTriggers)
+            {
+                var (t, trg) = (g.Split('.')[0], g.Split('.')[1]);
+                Assert.Equal("O", db.Scalar<string>($"select tgenabled::text from pg_trigger where tgrelid = 'public.{t}'::regclass and tgname = '{trg}'"));
+            }
+            Assert.Equal(0, db.Scalar<long>("select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and t.tgenabled <> 'O'"));
+        }
+
+        [DbFact]
+        public void The_bypass_only_ever_touches_the_four_named_guards_and_a_delete_trigger_not_on_the_list_stops_the_run()
+        {
+            var sql = File.ReadAllText(Path.Combine(Root(), "Docs", "smss-purge-all-schools-DESTRUCTIVE-RUN-ME.sql"));
+            Assert.DoesNotContain("TRIGGER ALL", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("TRIGGER USER", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("session_replication_role", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(sql, @"DISABLE TRIGGER %I"));
+
+            using var db = Seeded2();
+            db.Exec(@"create function public.zz_nop() returns trigger language plpgsql as $$ begin return old; end $$;
+                      create trigger zz_unlisted before delete on public.tb_notices for each row execute function public.zz_nop();");
+            var before = Fingerprint(db);
+            var (exit, o) = Real(db, "guard_bypass=on");
+            Assert.NotEqual(0, exit);
+            Assert.Contains("NOT on the bypass allow-list", o);
+            Assert.Contains("zz_unlisted", o);
+            Assert.Equal(before, Fingerprint(db));
+            AssertGuardsEnabled(db);
         }
 
         [DbFact]

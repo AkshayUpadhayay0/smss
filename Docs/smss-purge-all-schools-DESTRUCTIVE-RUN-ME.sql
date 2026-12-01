@@ -31,7 +31,7 @@
 -- THE ONE EXCEPTION TO "NO TRIGGERS DISABLED":  four tables (tb_inv_stock_movements, tb_report_audit,
 --   tb_report_publication_students, tb_report_publications) carry append-only guard triggers that refuse every DELETE. While
 --   such a table holds rows to delete, the run STOPS and lists them. guard_bypass=on (wrapper flag --allow-guard-bypass)
---   disables ONLY those row-level BEFORE DELETE triggers, ONLY on tables being emptied, ONLY inside this transaction, and
+--   disables ONLY those four named triggers (allow-list purge_guard_allow; no blanket trigger switch-off, never a foreign-key trigger), ONLY on tables being emptied, ONLY inside this transaction, and
 --   re-enables them before the verification step; a rollback restores them too. Off unless you ask for it.
 -- ============================================================================================================
 \set ON_ERROR_STOP on
@@ -59,6 +59,13 @@ CREATE TEMP TABLE purge_protected_users (user_id bigint PRIMARY KEY);
 CREATE TEMP TABLE purge_meta (k text PRIMARY KEY, v bigint);
 CREATE TEMP TABLE purge_unknown (tbl text, why text);
 CREATE TEMP TABLE purge_schools (school_id varchar, school_code varchar, school_name varchar, status text);
+-- the ONLY triggers the bypass may ever disable (table, trigger). Anything else with a delete trigger stops the run, bypass or not.
+CREATE TEMP TABLE purge_guard_allow (tbl text, trg name);
+INSERT INTO purge_guard_allow VALUES
+    ('public.tb_inv_stock_movements',       'trg_tb_inv_stock_movements_no_change'),
+    ('public.tb_report_audit',              'trg_tb_report_audit_append_only'),
+    ('public.tb_report_publication_students','trg_tb_rps_immutable'),
+    ('public.tb_report_publications',       'trg_tb_rp_guard');
 CREATE TEMP TABLE purge_trigger_state (relid oid, tgname name, enabled "char");
 CREATE TEMP TABLE purge_tables (
     tbl text PRIMARY KEY, relid oid NOT NULL, kind text NOT NULL, pred text, reason text,
@@ -281,6 +288,16 @@ BEGIN
         ('protected_schools', (SELECT count(*) FROM pg_temp.purge_protected_schools)),
         ('rows_to_delete', (SELECT coalesce(sum(rows_del), 0) FROM pg_temp.purge_tables));
 
+    IF v_exec AND v_bypass THEN
+        SELECT string_agg(E'
+   ' || t.tbl || ' trigger ' || g.tgname, '' ORDER BY t.tbl, g.tgname) INTO list
+          FROM pg_temp.purge_tables t CROSS JOIN LATERAL unnest(t.guards) AS g(tgname)
+         WHERE t.rows_del > 0 AND NOT EXISTS (SELECT 1 FROM pg_temp.purge_guard_allow a WHERE a.tbl = t.tbl AND a.trg = g.tgname);
+        IF list IS NOT NULL THEN
+            RAISE EXCEPTION E'STOP: these delete triggers are NOT on the bypass allow-list, so the bypass will not touch them (nothing was changed):%', list;
+        END IF;
+    END IF;
+
     IF v_exec AND (SELECT v FROM pg_temp.purge_meta WHERE k = 'rows_to_delete') > 0 AND NOT v_bypass
        AND EXISTS (SELECT 1 FROM pg_temp.purge_tables WHERE rows_del > 0 AND guards IS NOT NULL) THEN
         SELECT string_agg(E'\n   ' || tbl || ' (' || rows_del || ' rows) trigger ' || array_to_string(guards, ', '), '' ORDER BY tbl) INTO list
@@ -311,7 +328,8 @@ DECLARE
 BEGIN
     IF v_bypass THEN
         FOR r IN SELECT t.tbl, g.tgname FROM pg_temp.purge_tables t CROSS JOIN LATERAL unnest(t.guards) AS g(tgname)
-                  WHERE t.rows_del > 0 ORDER BY t.tbl, g.tgname LOOP
+                  WHERE t.rows_del > 0 AND EXISTS (SELECT 1 FROM pg_temp.purge_guard_allow a WHERE a.tbl = t.tbl AND a.trg = g.tgname)
+                  ORDER BY t.tbl, g.tgname LOOP
             EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', r.tbl, r.tgname);
         END LOOP;
     END IF;
@@ -333,7 +351,8 @@ BEGIN
     IF v_bypass THEN
         FOR r IN SELECT t.tbl, g.tgname, s.enabled FROM pg_temp.purge_tables t CROSS JOIN LATERAL unnest(t.guards) AS g(tgname)
                   JOIN pg_temp.purge_trigger_state s ON s.relid = t.relid AND s.tgname = g.tgname
-                  WHERE t.rows_del > 0 ORDER BY t.tbl, g.tgname LOOP
+                  WHERE t.rows_del > 0 AND EXISTS (SELECT 1 FROM pg_temp.purge_guard_allow a WHERE a.tbl = t.tbl AND a.trg = g.tgname)
+                  ORDER BY t.tbl, g.tgname LOOP
             EXECUTE format('ALTER TABLE %s %s TRIGGER %I', r.tbl,
                            CASE r.enabled WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA' ELSE 'ENABLE' END, r.tgname);
         END LOOP;
