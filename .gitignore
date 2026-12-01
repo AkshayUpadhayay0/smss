@@ -53,3 +53,6 @@ appsettings.Staging.json
 *.key
 *service-account*.json
 **/secrets.json
+
+# Backups taken by scripts/purge-all-schools.py (hold every row, password hashes included)
+purge-backups/

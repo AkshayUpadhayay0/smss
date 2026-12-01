@@ -136,3 +136,11 @@ Branch state: `24_nov` is 38 commits ahead of `origin/main` (`0dfe4f8`); `origin
 A single PR is also possible; the split keeps each review small and puts the schema changes next to the code that needs them.
 
 **Order of work before pushing**: make the repository private; rotate the four secrets; revoke refresh tokens; rewrite history from the prepared mirror (`Docs/security-runbook.md` section 3); re-clone; check the untracked Docs files; push `24_nov`; open the PRs. Then deploy: backup, scripts 1 to 26, settings, API, web, Meta, mobile build.
+
+## 6. Manual, DESTRUCTIVE scripts: NOT part of the deploy sequence, never automatic
+
+| Script | What it does | When |
+|---|---|---|
+| `scripts/purge-all-schools.py` (+ `smss-purge-all-schools-DESTRUCTIVE-RUN-ME.sql`) | **Deletes every registered school and all its data** (keeps lookups, the Super Admin and the Super Admin's own school row, platform tables). Irreversible after the backup it takes. | Only when a person decides to wipe the schools of one database (for example to clear demo schools). Never in a pipeline, never as a step of sections 2 to 5, never on a server without a fresh backup of your own and the API stopped. |
+
+Dry run is the default; a real run needs `--execute` and typing the database name. Exact commands, what it keeps, the append-only-table caveat and the upload folders you must delete by hand: `Docs/purge-all-schools.md`. Proven only on a scratch database (1 Dec 2026); **not run on any real database.**
