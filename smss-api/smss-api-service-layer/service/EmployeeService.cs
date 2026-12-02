@@ -480,8 +480,9 @@ namespace smss_api_service_layer.service
             if (!(existing?.DepartmentId == req.DepartmentId || await _repo.DepartmentUsableAsync(schoolId, req.DepartmentId!.Value, activeStatusId, ct)))
                 return (400, "The selected department was not found for your school.");
             if (!await _repo.EmploymentStatusUsableAsync(employmentStatusId, ct)) return (400, "The selected employment status was not found.");
-            if (req.GenderId != null && !await _repo.GenderUsableAsync(req.GenderId.Value, ct)) return (400, "The selected gender was not found.");
-            if (req.BloodGroupId != null && !await _repo.BloodGroupUsableAsync(req.BloodGroupId.Value, ct)) return (400, "The selected blood group was not found.");
+            // A value the employee already has stays allowed even if the Super Admin deactivated it later; only a NEW choice must be Active
+            if (req.GenderId != null && existing?.GenderId != req.GenderId && !await _repo.GenderUsableAsync(req.GenderId.Value, ct)) return (400, "The selected gender was not found.");
+            if (req.BloodGroupId != null && existing?.BloodGroupId != req.BloodGroupId && !await _repo.BloodGroupUsableAsync(req.BloodGroupId.Value, ct)) return (400, "The selected blood group was not found.");
 
             var email = Clean(req.Email);
             if (email != null && await _repo.EmailTakenAsync(schoolId, email, existing?.EmployeeId, ct)) return (409, "Another employee in this school already uses this email.");

@@ -478,14 +478,11 @@ namespace smss_api_service_layer.service
                 if (entity == null)
                     return Result(false, 404, "Status not found.", null);
 
-                string name = request.Sname.Trim();
-                string type = request.Stype.Trim();
-
-                if (await _masterDataRepository.StatusExistsAsync(name, type, excludeId: id))
-                    return Result(false, 409, "This status already exists for the selected type.", null);
-
-                entity.Sname = name;
-                entity.Stype = type;
+                // Code finds these rows by name and type ("Active" + "general status", the ADMISSION_STATUS names ...), so a rename would break the app for everyone.
+                // Leaving a field out means "unchanged"; sending a different value is refused.
+                string? name = request.Sname?.Trim(), type = request.Stype?.Trim();
+                if ((name != null && !string.Equals(entity.Sname, name, StringComparison.Ordinal)) || (type != null && !string.Equals(entity.Stype, type, StringComparison.Ordinal)))
+                    return Result(false, 409, "A status's name and type can't be changed after it is created. Add a new status instead.", null);
 
                 if (!await _masterDataRepository.UpdateStatusAsync(entity))
                     return Result(false, 409, "This status already exists for the selected type.", null);
@@ -508,6 +505,9 @@ namespace smss_api_service_layer.service
                 if (entity == null)
                     return Result(false, 404, "Status not found.", null);
 
+                if (entity.IsActive && IsCoreStatus(entity))
+                    return Result(false, 403, $"'{entity.Sname}' ({entity.Stype}) is used by the system and cannot be deactivated.", null);
+
                 entity.IsActive = !entity.IsActive;
                 await _masterDataRepository.UpdateStatusAsync(entity);
 
@@ -524,6 +524,13 @@ namespace smss_api_service_layer.service
         // =========================================================
         // ROLES
         // =========================================================
+
+        // The ten roles the code is written around (RoleNames, matched by NAME in tokens and checks, by code in some SQL): a rename would lock
+        // those users out of every role-gated endpoint, so their names are fixed. Other role edits (description, custom roles) stay allowed.
+        public static readonly IReadOnlySet<string> FixedRoleCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "STUDENT", "GUARDIAN", "ADMISSION_STAFF", "DRIVER", "STORE_KEEPER"
+        };
 
         // Platform logic depends on these; they can never be deactivated.
         private static readonly HashSet<string> SystemRoleCodes =
@@ -607,6 +614,9 @@ namespace smss_api_service_layer.service
                     return Result(false, 404, "Role not found.", null);
 
                 string name = request.RoleName.Trim();
+
+                if (FixedRoleCodes.Contains(entity.RoleCode) && !string.Equals(entity.RoleName, name, StringComparison.Ordinal))
+                    return Result(false, 403, $"The name of the '{entity.RoleName}' role can't be changed: the system finds the role by its name. You can still edit its description.", null);
 
                 if (await _masterDataRepository.RoleExistsAsync(entity.RoleCode, name, excludeId: id))
                     return Result(false, 409, "Another role with the same name already exists.", null);

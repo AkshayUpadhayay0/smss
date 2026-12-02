@@ -21,6 +21,12 @@
   </app-card>
 } @else {
   <form class="sections" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    @if (mode() === 'edit') {
+      <p class="edit-warning" role="note" data-note="receipt-warning">
+        Changing the school's name, address or GSTIN also changes it on receipts that are printed again later. Receipts are not frozen yet, so a reprint of an old receipt shows the new details.
+      </p>
+    }
+
     <app-card title="School Logo">
       <app-logo-upload [currentUrl]="logoUrl()" [disabled]="isView()" (changed)="onLogoChanged($event)" />
     </app-card>

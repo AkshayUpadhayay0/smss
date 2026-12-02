@@ -31,6 +31,10 @@ describe('SchoolFormComponent', () => {
       fixture.detectChanges();
     });
 
+    it('does not show the receipt warning when registering a new school', () => {
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-note="receipt-warning"]')).toBeNull();
+    });
+
     it('starts with State/District/City disabled and School Status absent from the form', () => {
       const c = cmp.form.controls;
       expect(c.stateId.disabled).toBe(true);
@@ -298,6 +302,16 @@ describe('SchoolFormComponent', () => {
       expect(selected).toEqual(expect.arrayContaining(['India', 'Delhi', 'New Delhi', 'Connaught Place']));
     });
 
+    it('warns that changing the name, address or GSTIN also changes reprinted receipts (edit mode only)', () => {
+      loadEdit();
+      flushLookups(http);   // the saved country / state / district / city chain
+      fixture.detectChanges();
+      const note = (fixture.nativeElement as HTMLElement).querySelector('[data-note="receipt-warning"]');
+      expect(note).not.toBeNull();
+      expect(note!.textContent).toMatch(/name, address or GSTIN/);
+      expect(note!.textContent).toMatch(/receipts/);
+    });
+
     it('shows the school code read-only and sends an update without schoolCode, keeping contact ids', () => {
       loadEdit();
       flushLookups(http);
@@ -390,6 +404,7 @@ describe('SchoolFormComponent', () => {
       expect(el.querySelector('button[type="submit"]')).toBeNull();
       expect(el.textContent).toContain('Edit'); // header action
       expect(el.textContent).not.toContain('Add contact');
+      expect(el.querySelector('[data-note="receipt-warning"]')).toBeNull();   // nothing is being changed in view mode
     });
   });
 });

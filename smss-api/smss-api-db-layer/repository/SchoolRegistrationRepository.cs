@@ -135,6 +135,25 @@ namespace smss_api_db_layer.repository
                 .FirstOrDefaultAsync();
         }
 
+        // The platform's own school is the one the Super Admin's login belongs to (found by role code, like PartnerSchoolRepository.IsPlatformSchoolAsync)
+        public Task<bool> IsPlatformSchoolAsync(string schoolId, CancellationToken ct = default) =>
+            _dbContext.Users.AsNoTracking().AnyAsync(u => u.SchoolId == schoolId && u.UserRoles.Any(ur => _dbContext.LutRoles.Any(r => r.RoleId == ur.RoleId && r.RoleCode == "SUPER_ADMIN")), ct);
+
+        public async Task<List<string>> FindUnusableSelectionsAsync(SchoolSelections sel, CancellationToken ct = default)
+        {
+            var bad = new List<string>();
+            if (sel.SchoolTypeId != null && !await _dbContext.LutSchoolTypes.AsNoTracking().AnyAsync(x => x.SchoolTypeId == sel.SchoolTypeId && x.IsActive, ct)) bad.Add("School type");
+            if (sel.SchoolLevelId != null && !await _dbContext.LutSchoolLevels.AsNoTracking().AnyAsync(x => x.SchoolLevelId == sel.SchoolLevelId && x.IsActive, ct)) bad.Add("School level");
+            if (sel.BoardTypeId != null && !await _dbContext.LutBoardTypes.AsNoTracking().AnyAsync(x => x.BoardTypeId == sel.BoardTypeId && x.IsActive, ct)) bad.Add("Board");
+            var ids = sel.ContactStatusIds.Distinct().ToList();
+            if (ids.Count > 0)
+            {
+                var good = await _dbContext.LutStatus.AsNoTracking().Where(s => ids.Contains(s.Sid) && s.Stype == "general status").Select(s => s.Sid).ToListAsync(ct);
+                if (ids.Any(i => !good.Contains(i))) bad.Add("Contact status");
+            }
+            return bad;
+        }
+
         public Task<int> SaveChangesAsync() => _dbContext.SaveChangesAsync();
     }
 }

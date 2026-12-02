@@ -91,13 +91,14 @@ namespace smss_api_service_layer.dto
         public string Stype { get; set; } = string.Empty;
     }
 
+    /// <summary>A status's name and type are fixed once it exists (code finds the rows by name and type). Both are optional here: leaving them out changes nothing, and sending a different value is refused.</summary>
     public class UpdateStatusRequestDto
     {
-        [Required, StringLength(250, MinimumLength = 2)]
-        public string Sname { get; set; } = string.Empty;
+        [StringLength(250, MinimumLength = 2)]
+        public string? Sname { get; set; }
 
-        [Required, StringLength(250, MinimumLength = 2)]
-        public string Stype { get; set; } = string.Empty;
+        [StringLength(250, MinimumLength = 2)]
+        public string? Stype { get; set; }
     }
 
 

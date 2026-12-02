@@ -24,14 +24,15 @@ export const STATUS_CONFIG: MasterConfig = {
     { key: 'statusName', label: 'State', sortable: true, type: 'status', width: '120px' },
   ],
   fields: [
-    { key: 'sname', label: 'Status name', type: 'text', required: true, minLength: 2, maxLength: 250, placeholder: 'e.g. Suspended' },
-    { key: 'stype', label: 'Type', type: 'select', required: true, options: STATUS_TYPES },
+    // Name and type are fixed once a status exists: the server looks rows up by them (and refuses a change)
+    { key: 'sname', label: 'Status name', type: 'text', required: true, minLength: 2, maxLength: 250, placeholder: 'e.g. Suspended', createOnly: true, helpText: 'Cannot be changed after creation.' },
+    { key: 'stype', label: 'Type', type: 'select', required: true, options: STATUS_TYPES, createOnly: true },
   ],
   filter: { key: 'stype', label: 'Type', allLabel: 'All types', labelOf: (v) => STATUS_TYPES.find((t) => t.value === v)?.label ?? String(v) },
   derive: (item) => ({ stypeLabel: STATUS_TYPES.find((t) => t.value === item['stype'])?.label ?? String(item['stype'] ?? '') }),
   deactivateWarning: (item) =>
-    isCoreStatus(item['sname'])
-      ? `"${item['sname']}" is a core status. The platform looks it up by name for sign-in, school activation and roles, so deactivating it can break those features. Only continue if you are sure.`
+    isCoreStatus(item['sname']) && String(item['stype'] ?? '').trim().toLowerCase() === 'general status'
+      ? `"${item['sname']}" is a core status that the platform looks up by name for sign-in, school activation and roles. The server will refuse to deactivate it.`
       : null,
-  formNotice: 'Do not rename "Active" or "Inactive": the platform finds them by name, and renaming them can break sign-in and school activation.',
+  formNotice: 'A status keeps its name and type once it is created: the platform finds statuses by name ("Active", "Inactive", the admission statuses). Add a new status instead of renaming one.',
 };

@@ -184,12 +184,31 @@ describe('master configs', () => {
       expect(spy.mock.calls[1][0].message).not.toMatch(/core status/i);
     });
 
-    it('the add form warns not to rename Active/Inactive and requires a type', () => {
+    it('only the general Active / Inactive rows get the strong warning (the same names in another group do not)', async () => {
+      const spy = vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
+      open(STATUS_CONFIG, [{ sid: 9, sname: 'Active', stype: 'payment status', isActive: true }]);
+      [...bodyRows()[0].querySelectorAll('button')].find((b) => b.textContent?.includes('Deactivate'))!.click();
+      await fixture.whenStable();
+      expect(spy.mock.calls[0][0].message).not.toMatch(/core status/i);
+    });
+
+    it('name and type are locked when editing (the server refuses a rename) and are not sent', () => {
+      open(STATUS_CONFIG, rows);
+      (bodyRows()[2].querySelectorAll('button')[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const modal = el().querySelector('app-modal')!;
+      expect(modal.textContent).toContain('Edit Status');
+      expect(modal.querySelector<HTMLInputElement>('input')!.disabled).toBe(true);
+      expect(modal.querySelector<HTMLSelectElement>('select')!.disabled).toBe(true);
+      expect(STATUS_CONFIG.fields.every((f) => f.createOnly)).toBe(true);
+    });
+
+    it('the add form explains that a status keeps its name and type, and requires a type', () => {
       open(STATUS_CONFIG, rows);
       button(el(), 'Add Status').click();
       fixture.detectChanges();
       const modal = el().querySelector('app-modal')!;
-      expect(modal.textContent).toMatch(/do not rename/i);
+      expect(modal.textContent).toMatch(/keeps its name and type/i);
       type(modal.querySelector('input')!, 'Suspended');
       button(modal, 'Create').click(); // no type chosen
       fixture.detectChanges();

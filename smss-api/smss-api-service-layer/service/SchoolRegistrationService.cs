@@ -15,6 +15,9 @@ namespace smss_api_service_layer.service
         private const string InvalidSelectionMessage =
             "Invalid selection for location, type, level, board or subscription status. Please re-check and try again.";
 
+        private const string PlatformSchoolMessage =
+            "This is the platform's own school (the Super Admin's account belongs to it). It can't be edited, deactivated or given a logo here.";
+
         private readonly ISchoolRegistrationRepository _repo;
         private readonly ILogger<SchoolRegistrationService> _logger;
         private readonly IFileStorageService _storage;
@@ -72,6 +75,9 @@ namespace smss_api_service_layer.service
                 var duplicates = await _repo.GetDuplicateFieldsAsync(code, gstin, pan);
                 if (duplicates.Count > 0)
                     return Fail(409, $"Already exists: {string.Join(", ", duplicates)}");
+
+                var unusable = await UnusableSelectionsAsync(req.SchoolTypeId, req.SchoolLevelId, req.BoardTypeId, req.Contacts.Select(c => c.StatusId), ct);
+                if (unusable != null) return unusable;
 
                 var roleId = await _repo.GetRoleIdByNameAsync(RoleNames.SchoolAdmin);
                 if (roleId == null)
@@ -206,6 +212,7 @@ namespace smss_api_service_layer.service
             {
                 var school = await _repo.GetSchoolByIdAsync(schoolId, track: true);
                 if (school == null) return Fail(404, "School not found");
+                if (await _repo.IsPlatformSchoolAsync(schoolId)) return Fail(403, PlatformSchoolMessage);
 
                 var gstin = Clean(req.SchoolGstin)?.ToUpperInvariant();
                 var pan = Clean(req.SchoolPan)?.ToUpperInvariant();
@@ -213,6 +220,15 @@ namespace smss_api_service_layer.service
                 var duplicates = await _repo.GetDuplicateFieldsAsync(null, gstin, pan, excludeSchoolId: schoolId);
                 if (duplicates.Count > 0)
                     return Fail(409, $"Already exists: {string.Join(", ", duplicates)}");
+
+                // A value the school already has stays allowed even if it was deactivated later; only a NEW choice must be Active
+                var knownContactStatus = school.Contacts.ToDictionary(x => x.ContactId, x => x.StatusId);
+                var unusable = await UnusableSelectionsAsync(
+                    req.SchoolTypeId == school.SchoolTypeId ? null : req.SchoolTypeId,
+                    req.SchoolLevelId == school.SchoolLevelId ? null : req.SchoolLevelId,
+                    req.BoardTypeId == school.BoardTypeId ? null : req.BoardTypeId,
+                    req.Contacts.Where(c => !(c.ContactId.HasValue && knownContactStatus.TryGetValue(c.ContactId.Value, out var cur) && cur == c.StatusId)).Select(c => c.StatusId));
+                if (unusable != null) return unusable;
 
                 var now = DateTime.UtcNow;
                 ApplySchoolFields(school, req, now);
@@ -373,6 +389,7 @@ namespace smss_api_service_layer.service
             {
                 var school = await _repo.GetSchoolByIdAsync(schoolId, track: true);
                 if (school == null) return Fail(404, "School not found");
+                if (await _repo.IsPlatformSchoolAsync(schoolId)) return Fail(403, PlatformSchoolMessage);
 
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType);
                 var inactiveId = await _repo.GetStatusIdByNameAsync(StatusNames.Inactive, StatusNames.GeneralType);
@@ -385,12 +402,17 @@ namespace smss_api_service_layer.service
                 school.SchoolStatusId = newStatusId;
                 school.UpdatedAt = now;
 
-                // Keep the school's login in lockstep: an inactive school must not be able to log in
-                var user = await _repo.GetUserBySchoolIdAsync(schoolId, track: true);
-                if (user != null)
+                // The SCHOOL's status alone gates every login of the school (AuthService.IsActive checks user AND school), so deactivating does not touch the
+                // admin login. Reactivating heals a login an earlier build set Inactive together with the school (nothing else ever sets that login Inactive);
+                // a login in any other status (for example one blocked on purpose) is left exactly as it is.
+                if (newStatusId == activeId)
                 {
-                    user.StatusId = newStatusId;
-                    user.UpdatedAt = now;
+                    var user = await _repo.GetUserBySchoolIdAsync(schoolId, track: true);
+                    if (user != null && user.StatusId == inactiveId)
+                    {
+                        user.StatusId = activeId.Value;
+                        user.UpdatedAt = now;
+                    }
                 }
 
                 await _repo.SaveChangesAsync();
@@ -416,6 +438,7 @@ namespace smss_api_service_layer.service
 
                 var school = await _repo.GetSchoolByIdAsync(schoolId, track: true);
                 if (school == null) return Fail(404, "School not found");
+                if (await _repo.IsPlatformSchoolAsync(schoolId, ct)) return Fail(403, PlatformSchoolMessage);
                 if (!SchoolCodeRules.IsFolderSafe(school.SchoolCode))
                     return Fail(400, "This school's code can't be used as a folder name. Please contact support.");
 
@@ -445,6 +468,7 @@ namespace smss_api_service_layer.service
             {
                 var school = await _repo.GetSchoolByIdAsync(schoolId, track: true);
                 if (school == null) return Fail(404, "School not found");
+                if (await _repo.IsPlatformSchoolAsync(schoolId)) return Fail(403, PlatformSchoolMessage);
 
                 var oldUrl = school.LogoUrl;
                 if (string.IsNullOrEmpty(oldUrl))
@@ -462,6 +486,13 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------- helpers ----------------
+        /// <summary>A 400 naming the selections that are not Active / not valid, or null when all are fine. A null id is skipped.</summary>
+        private async Task<ApiResponse<object>?> UnusableSelectionsAsync(long? typeId, long? levelId, long? boardId, IEnumerable<int?> contactStatusIds, CancellationToken ct = default)
+        {
+            var bad = await _repo.FindUnusableSelectionsAsync(new SchoolSelections(typeId, levelId, boardId, contactStatusIds.Where(i => i.HasValue).Select(i => i!.Value).ToList()), ct) ?? new List<string>();
+            return bad.Count == 0 ? null : Fail(400, $"{string.Join(", ", bad)} can't be used: choose an Active option.");
+        }
+
         private static void ApplySchoolFields(TbSchools s, SchoolBaseRequest r, DateTime now)
         {
             s.SchoolName = r.SchoolName.Trim();

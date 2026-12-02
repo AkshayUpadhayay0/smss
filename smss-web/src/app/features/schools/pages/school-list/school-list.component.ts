@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -38,6 +39,7 @@ interface SchoolRow extends SchoolsListModel {
 export class SchoolListComponent {
   private readonly schools = inject(SchoolService);
   private readonly master = inject(MasterDataService);
+  private readonly auth = inject(AuthService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -145,6 +147,12 @@ export class SchoolListComponent {
   }
   protected edit(row: SchoolRow): void {
     void this.router.navigate(['/schools', row.schoolId, 'edit']);
+  }
+
+  /** The platform's own school (the Super Admin's account belongs to it): the server refuses edit, deactivate, logo and reset for it, so the list does not offer them. */
+  protected isPlatform(row: SchoolRow): boolean {
+    const own = this.auth.user()?.schoolId;
+    return !!own && row.schoolId === own;
   }
 
   protected isActive(row: SchoolRow): boolean {

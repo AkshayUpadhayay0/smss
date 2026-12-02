@@ -224,6 +224,32 @@ namespace smss_api_tests
             Assert.Equal(StripVolatile(firstPdf), StripVolatile(secondPdf));                                                                         // byte-level once the creation timestamps and ids are removed
         }
 
+        // The Super Admin can change any of the school's header details later (school edit, a board rename); an issued certificate keeps what it printed, and a NEW one reads the current row
+        [DbFact]
+        public async Task Every_school_header_detail_a_certificate_prints_is_frozen_at_issue_including_the_board_name_and_a_later_certificate_reads_the_new_values()
+        {
+            using var db = new TaxDb(); var s = await Left(db); var s2 = await Left(db, 1);
+            db.Exec($"update tb_schools set affiliation_number = 'AFF-1', udise_code = '11111111111', board_school_code = 'BSC-1', school_establish_year = 1990, website = 'old.example', email = 'old@example.com', mobile_number = '9000000001', address_line2 = 'Old lane' where school_id = {Q(A)}");
+            var first = (await Tc(db).IssueAsync(A, UserA, Req(s), default)).Data!;
+            var before = TransferCertificatePdf.Lines(SnapshotOf(db, first.CertificateId), 0);
+            var hash = db.Scalar<string>($"select md5(snapshot::text) from tb_transfer_certificates where certificate_id = {first.CertificateId}");
+            Assert.Contains(before, l => l.Contains("AFF-1"));
+
+            db.Exec($"update tb_schools set affiliation_number = 'AFF-2', udise_code = '22222222222', board_school_code = 'BSC-2', school_establish_year = 2001, website = 'new.example', email = 'new@example.com', mobile_number = '9000000002', address_line2 = 'New lane', pincode = '999999' where school_id = {Q(A)}");
+            db.Exec($"update lut_board_type set board_name = 'Renamed Board' where board_type_id = (select board_type_id from tb_schools where school_id = {Q(A)})");
+
+            Assert.Equal(before, TransferCertificatePdf.Lines(SnapshotOf(db, first.CertificateId), 0));
+            Assert.Equal(hash, db.Scalar<string>($"select md5(snapshot::text) from tb_transfer_certificates where certificate_id = {first.CertificateId}"));
+            Assert.Equal(200, (await Tc(db).OriginalPdfAsync(A, UserA, first.CertificateId, default)).StatusCode);   // printing again does not rewrite it
+            Assert.Equal(hash, db.Scalar<string>($"select md5(snapshot::text) from tb_transfer_certificates where certificate_id = {first.CertificateId}"));
+
+            var second = (await Tc(db).IssueAsync(A, UserA, Req(s2), default)).Data!;
+            var after = TransferCertificatePdf.Lines(SnapshotOf(db, second.CertificateId), 0);
+            Assert.Contains(after, l => l.Contains("AFF-2"));
+            Assert.Contains(after, l => l.Contains("Renamed Board"));
+            Assert.DoesNotContain(after, l => l.Contains("AFF-1"));
+        }
+
         /// <summary>A PDF carries its creation date and a document id; everything else must be identical for the same content.</summary>
         private static string StripVolatile(byte[] pdf)
         {

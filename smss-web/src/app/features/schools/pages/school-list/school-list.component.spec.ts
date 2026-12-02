@@ -1,6 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
+import { seedSession, makeUser } from '../../../../core/testing/auth-test-utils';
 import { API, envelope, flushLookups, makeSchool, setupHttp } from '../../testing/school-test-utils';
 import { SchoolListComponent } from './school-list.component';
 
@@ -117,11 +118,61 @@ describe('SchoolListComponent', () => {
     expect(bodyRows()[0].textContent).toContain('Activate');
   });
 
+  it('a normal Super Admin session has no platform row: every row keeps its edit, reset and status actions', () => {
+    expect(el().querySelectorAll('app-button[aria-label="Edit school"]')).toHaveLength(3);
+    expect(el().querySelector('.platform-note')).toBeNull();
+  });
+
   it('does nothing when the confirmation is cancelled', async () => {
     vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
     ([...bodyRows()[0].querySelectorAll('button')].find((b) => b.textContent?.includes('Deactivate')) as HTMLButtonElement).click();
     await fixture.whenStable();
     http.expectNone((r) => r.url.includes('toggle-status'));
     expect(button('Deactivate')).toBeTruthy();
+  });
+});
+
+describe('SchoolListComponent: the platform school row', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<SchoolListComponent>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const rowOf = (name: string) => [...el().querySelectorAll('tbody tr')].find((r) => r.textContent?.includes(name))!;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    seedSession({ user: makeUser({ schoolId: 'SUAD0000001' }) }); // the Super Admin's own school
+    http = setupHttp();
+    fixture = TestBed.createComponent(SchoolListComponent);
+    fixture.detectChanges();
+    flushLookups(http);
+    http.expectOne(`${API}/api/SchoolRegistration/schools`).flush(
+      envelope([
+        makeSchool({ schoolId: 'SUAD0000001', schoolCode: 'SUAD01', schoolName: 'SMSS Admin', schoolStatusId: 1 }),
+        makeSchool({ schoolId: 's1', schoolCode: 'AAA-1', schoolName: 'Alpha School', schoolStatusId: 1 }),
+      ]),
+    );
+    fixture.detectChanges();
+  });
+  afterEach(() => {
+    http.verify();
+    sessionStorage.clear();
+  });
+
+  it('offers no Edit, Reset password or Deactivate for the platform school, only a note; it can still be viewed', () => {
+    const platform = rowOf('SMSS Admin');
+    expect(platform.querySelector('app-button[aria-label="Edit school"]')).toBeNull();
+    expect(platform.querySelector('app-button[aria-label="Reset School Admin password"]')).toBeNull();
+    expect(platform.textContent).not.toContain('Deactivate');
+    expect(platform.textContent).not.toContain('Activate');
+    expect(platform.querySelector('.platform-note')).not.toBeNull();
+    expect(platform.querySelector('app-button[aria-label="View school"]')).not.toBeNull();
+  });
+
+  it('every other school keeps all its actions', () => {
+    const other = rowOf('Alpha School');
+    expect(other.querySelector('app-button[aria-label="Edit school"]')).not.toBeNull();
+    expect(other.querySelector('app-button[aria-label="Reset School Admin password"]')).not.toBeNull();
+    expect(other.textContent).toContain('Deactivate');
+    expect(other.querySelector('.platform-note')).toBeNull();
   });
 });

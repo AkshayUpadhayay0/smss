@@ -45,6 +45,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> RegisterSchool([FromBody] CreateSchoolRequest request)
         {
             var response = await _schoolRegistrationService.RegisterSchoolAsync(request, HttpContext.RequestAborted);
+            Response.Headers["Cache-Control"] = "private, no-store";   // the body holds the school login's temporary password
             return StatusCode(response.StatusCode, response);
         }
 
