@@ -433,11 +433,23 @@ namespace smss_api_tests
         [DbFact]
         public void Import_masters_links_the_catalogue_chain_without_overwriting_and_a_second_run_changes_nothing()
         {
-            using var db = new TaxDb();
+            using var db = new TaxDb();   // a throwaway database per test: the school made below disappears with it
             var svc = new MasterImportService(new MasterImportRepository(db.Ctx()), NullLogger<MasterImportService>.Instance);
-            var school = "TEST261121001";
-            db.Exec($"update tb_classes set next_class_id=null where school_id='{school}'");
-            db.Exec($"delete from tb_classes where school_id='{school}' and class_name in ('Class 6','Class 7')");   // not present yet in this school, so the import creates them
+            // the test makes its OWN school (registered the normal way, so it has its current academic year) with Class 3, 4 and 5 already in it and unlinked;
+            // Class 6 and 7 are not there yet, so the import creates them
+            var reg = new SchoolRegistrationService(new SchoolRegistrationRepository(db.Ctx()), Fake.Of<IFileStorageService>(), Fake.Of<IEmailService>(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), new PartnerSchoolCache(new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())), NullLogger<SchoolRegistrationService>.Instance);
+            var made = reg.RegisterSchoolAsync(new CreateSchoolRequest
+            {
+                SchoolCode = "99999999901", SchoolName = "Import Masters Test School", SchoolShortName = "IMT",
+                CurrentAcademicYear = new CurrentAcademicYearRequest { StartYear = smss_api_service_layer.helper.SchoolClock.Today().Year },
+                Contacts = new() { new SchoolContactRequest { ContactType = "Principal", ContactName = "P", MobileNumber = "9876500003", Email = "p@example.com", IsPrimary = true } },
+            }).Result;
+            Assert.True(made.Status, made.Message);
+            var school = db.Scalar<string>("select school_id from tb_schools where school_code = '99999999901'");
+            var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
+            var order = 3;
+            foreach (var n in new[] { "Class 3", "Class 4", "Class 5" }) Assert.True(classes.CreateAsync(school, new CreateClassRequest { ClassName = n, SequenceOrder = order++ }).Result.Status);
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_classes where school_id='{school}' and next_class_id is not null"));
             var r = svc.ImportAsync(school, new ImportMastersRequest { Classes = { "Class 5", "Class 6", "Class 7" } }, default).Result;
             Assert.True(r.Status, r.Message);
             string Next(string from) => db.Scalar<string>($"select n.class_name from tb_classes c join tb_classes n on n.class_id=c.next_class_id where c.school_id='{school}' and c.class_name='{from}'");

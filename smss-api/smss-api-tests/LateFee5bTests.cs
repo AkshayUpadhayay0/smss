@@ -8,6 +8,7 @@ using smss_api_db_layer.repository;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.helper;
 using smss_api_service_layer.@interface;
+using smss_api_service_layer.service;
 using Xunit;
 using L = smss_api_tests.LateFee5aTests;
 using P = smss_api_tests.PromotionPreview4b2Tests;
@@ -242,64 +243,88 @@ namespace smss_api_tests
         }
 
         // ------------------------------------------------------------------------------------------------ old receipts, schools, roles
-        private static readonly (string School, string Key, string Hash)[] GoldenReceipts =
-        {
-            ("APS261013001", "RCP-2026-0001", "b70f0fbbe686080c32f15b2d6bdf29d6"),
-            ("APS261013001", "RCP-2026-0002", "a58f273bbdb1fdbee04ac9fc0962e8c0"),
-            ("APS261013001", "RCP-2026-0003", "4b6a42e221e1bc01f774cb8ad8f3d25b"),
-            ("APS261013001", "RCP-2026-0004", "7fee6e3d3e9743cf11a3549bf74f37f2"),
-            ("LAS261103001", "RCP-2026-0001", "48901c6d40076c870a15f117fb387984"),
-            ("LAS261103001", "RCP-2026-0002", "5c3c2b70638251f225408d236ec66f86"),
-            ("LAS261103001", "RCP-2026-0003", "4cf890ba2b9a87fb6ab7dcab0bce1f69"),
-            ("LAS261103001", "RCP-2026-0004", "ea72ecf5acca1d2d334af00821dd0936"),
-            ("LAS261103001", "RCP-2026-0005", "d2309921721c8e76ca0063af73cf4934"),
-            ("LAS261103001", "RCP-2026-0006", "3c29ce3e3b3ed88742513c8fa3c46131"),
-            ("LAS261103001", "RCP-2026-0007", "c4caabb055e556073451e1ecb3ec220c"),
-            ("LAS261103001", "RCP-2026-0008", "0e42231d028344c7f05ba7530f1718d7"),
-            ("LAS261103001", "RCP-2026-0009", "1e8ea8dc9e5c8c0b7cbf651d1a3678ae"),
-            ("LAS261103001", "RCP-2026-0010", "acfe0920e7962593c67485f00d8c3b42"),
-            ("LAS261103001", "RCP-2026-0011", "5b938895cf611c137293c207b2ec675f"),
-            ("LAS261103001", "RCP-2026-0012", "e84be87a6607f6555101bafde96e7e09"),
-        };
-
-        private static readonly (string School, string Key, string Hash)[] GoldenHistories =
-        {
-            ("APS261013001", "APS001ST002", "2cc4b6bb0d41836a754247085987ff17"),
-            ("APS261013001", "APS001ST001", "fd7b8e96bf24744502741724008c8354"),
-            ("LAS261103001", "LAS001ST005", "03bafaea104a8071a770b21ac8d09547"),
-            ("LAS261103001", "LAS001ST002", "7e236ccbaac33a6834ab1c4a4009ea58"),
-            ("LAS261103001", "LAS001ST037", "f58cab1e08797e9bbc350c0b85b418eb"),
-            ("LAS261103001", "LAS001ST001", "a63e221709998aabb831e0e35faaffd7"),
-            ("LAS261103001", "LAS001ST003", "bcaf17d06d62fd121c1d05f6253fde63"),
-            ("LAS261103001", "LAS001ST013", "004881827102fd2166dc8e58271a12bc"),
-            ("LAS261103001", "LAS001ST014", "9b836ace965190c621235d5c2e81acac"),
-            ("LAS261103001", "LAS001ST006", "d45129390101be2d05744d35fa848d4b"),
-            ("LAS261103001", "LAS001ST008", "6c03cebe211acd4e938f485351e16702"),
-            ("LAS261103001", "LAS001ST010", "84c9ab772b4a6d57c5b298edf9fbcab6"),
-        };
-
         private static string H(object o) => Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(o)))).ToLowerInvariant();
 
+        private static string ScriptText(string name)
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Docs", name))) dir = dir.Parent;
+            Assert.NotNull(dir);
+            return File.ReadAllText(Path.Combine(dir!.FullName, "Docs", name));
+        }
+
+        /// <summary>
+        /// The promise of the late fee stage: a payment taken BEFORE the late fee existed (no late-fee rows, whatever its tax or concession) is shown exactly as it always was.
+        /// The test seeds its own old-style payments (a plain one, one with a concession, one with tax), renders every receipt and the student's history, then exercises every
+        /// late-fee path (the migration script run twice, the rule switched on, saved again and off, a preview, the report, a NEW payment that does collect a late fee) and
+        /// renders the old ones again: every rendering must be byte for byte identical, and no late-fee row may appear on an old payment.
+        /// </summary>
         [DbFact]
-        public async Task The_receipts_and_histories_of_the_existing_payments_are_byte_for_byte_what_they_were_before_the_late_fee()
+        public async Task The_receipts_and_histories_of_payments_taken_before_the_late_fee_are_byte_for_byte_the_same_after_every_late_fee_path_has_run()
         {
             using var db = new TaxDb();
-            var svc = db.Payments();
-            var checkedReceipts = 0;
-            foreach (var (school, key, hash) in GoldenReceipts)
+            // a school that has NEVER had a rule: every payment it takes is old-style. One student owes Tuition 1000 (late) and Bus 500
+            var (w, s, tui, bus) = L.Student(db, "ZBR");
+            long Tax() => db.Scalar<long>($"insert into tb_tax_types (school_id, tax_name, tax_code, rate_percent, is_active) values ('{w.School}', 'GST', 'GST', 18, true) returning tax_type_id");
+            var concession = db.Scalar<long>($"insert into tb_fee_concessions (school_id, concession_name, concession_code, concession_type, value) values ('{w.School}', 'Sibling', 'SIB', 'PERCENTAGE', 10) returning concession_id");
+
+            // All three go to the Bus due. (A receipt line shows "paid to date" of its due, a LIVE figure: a later payment on the SAME due moves it, with or without a late fee,
+            // exactly as before the late fee stage. The new late-fee payment below therefore goes to the Tuition due, so only the late-fee machinery is under test.)
+            var plain = await Rec(db, w.School, s, Pay(bus, 200));                                                                    // no tax, no concession, no late fee
+            var withConcession = await Rec(db, w.School, s, Pay(bus, 150, concession: concession, reason: "sibling"));              // old-style with a concession
+            var withTax = await Rec(db, w.School, s, Pay(bus, 100, tax: Tax()));                                                    // old-style with tax
+            foreach (var r in new[] { plain, withConcession, withTax }) Assert.Null(r.LateFee);                                    // the premise: none of them carries a late fee
+            var ids = new[] { plain.PaymentId, withConcession.PaymentId, withTax.PaymentId };
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_fee_payment_late_fees where payment_id in ({string.Join(",", ids)})"));
+            Assert.NotEqual(0m, withConcession.ConcessionAmount);
+            Assert.NotEqual(0m, withTax.TaxAmount);
+
+            async Task<(string[] Receipts, string History, string Rows)> Render()
             {
-                var id = db.Scalar<long>($"select coalesce((select payment_id from tb_fee_payments where school_id='{school}' and receipt_number='{key}' and created_at < '2026-11-26'), 0)");
-                if (id == 0) continue;                                                                       // a template built from another copy may not hold this receipt
-                Assert.Equal(hash, H(await svc.GetReceiptAsync(school, id, default)));
-                checkedReceipts++;
+                var svc = db.Payments();
+                var receipts = new List<string>();
+                foreach (var id in ids) receipts.Add(H((await svc.GetReceiptAsync(w.School, id, default)).Data!));
+                var history = (await svc.GetPaymentsAsync(w.School, s, default)).Data!.Where(x => ids.Contains(x.PaymentId)).OrderBy(x => x.PaymentId).ToList();
+                var rows = db.Scalar<string>($"select md5(string_agg(p::text, '|' order by payment_id)) from tb_fee_payments p where payment_id in ({string.Join(",", ids)})");
+                return (receipts.ToArray(), H(history), rows);
             }
-            Assert.Equal(db.Scalar<int>("select count(*) from tb_fee_payments where created_at < '2026-11-26'"), checkedReceipts);   // every existing payment of the template was compared (16 on the real data)
-            Assert.True(checkedReceipts >= 1, "none of the existing receipts was found in the template: this test proved nothing");
-            foreach (var (school, student, hash) in GoldenHistories)
+            var before = await Render();
+            async Task Same(string step)
             {
-                if (db.Scalar<int>($"select count(*) from tb_fee_payments where school_id='{school}' and student_id='{student}' and created_at < '2026-11-26'") == 0) continue;
-                Assert.Equal(hash, H(await svc.GetPaymentsAsync(school, student, default)));
+                var now = await Render();
+                if (!before.Receipts.SequenceEqual(now.Receipts)) throw new Xunit.Sdk.XunitException("receipts changed " + step + ": " + string.Join(",", before.Receipts.Select((h, i) => h == now.Receipts[i] ? "same" : "DIFFERENT")));
+                Assert.Equal(before.Receipts, now.Receipts);   // every receipt, one by one (an array: compared by content, not by reference)
+                Assert.Equal(before.History, now.History);
+                Assert.Equal(before.Rows, now.Rows);           // and the stored payment rows themselves
             }
+
+            // 1. the late fee migration, twice (it must change nothing: it is idempotent)
+            var script = ScriptText("smss-st-5a1-RUN-ME.sql");
+            db.Exec(script);
+            db.Exec(script);
+            await Same("after the script (twice)");
+
+            // 2. the rule: off by default, switched on, saved again with other numbers, a preview, the report
+            var svc2 = L.Svc(db);
+            Assert.True((await svc2.SaveRuleAsync(w.School, TaxDb.UserA, L.Save(type: "FLAT", amount: 50, grace: 5, tax: true, types: new[] { L.Type(db, w.School, "TUI") }), default)).Status);
+            await Same("after the rule is switched on");
+            var preview = await svc2.PreviewAsync(w.School, s, new LateFeePreviewRequest { Amount = 300 }, default, SchoolClock.Today());
+            Assert.True(preview.Status, preview.Message);
+            Assert.True((await svc2.SaveRuleAsync(w.School, TaxDb.UserA, L.Save(type: "PERCENT", amount: null, percent: 10, grace: 0, cap: 500, types: new[] { L.Type(db, w.School, "TUI") }), default)).Status);
+            var report = await new LateFeeReportService(new LateFeeReportRepository(db.Ctx()), Microsoft.Extensions.Logging.Abstractions.NullLogger<LateFeeReportService>.Instance).GetAsync(w.School, null, null, null, null, 1, 50, default);
+            Assert.True(report.Status, report.Message);
+            await Same("after the report");
+
+            // 3. a NEW payment that does collect a late fee (the rule is on and Tuition is late): it gets late-fee rows, the old ones still do not
+            var fresh = await Rec(db, w.School, s, Pay(tui, 300));
+            Assert.NotNull(fresh.LateFee);
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_fee_payment_late_fees where payment_id in ({string.Join(",", ids)})"));
+            await Same("after the new payment");
+
+            // 4. the rule switched off again
+            Assert.True((await svc2.SaveRuleAsync(w.School, TaxDb.UserA, L.Save(enabled: false), default)).Status);
+            await Same("after the rule is switched off");
+            Assert.Equal(3, before.Receipts.Distinct().Count());   // three genuinely different receipts were compared
         }
 
         [DbFact]

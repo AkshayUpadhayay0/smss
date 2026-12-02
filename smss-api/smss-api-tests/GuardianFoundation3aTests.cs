@@ -120,7 +120,8 @@ namespace smss_api_tests
             Assert.Equal(0, await ctx.AdmissionGuardians.CountAsync());
             Assert.Equal(0, await ctx.GuardianChanges.CountAsync());
             Assert.Equal(0, await ctx.GuardianMerges.CountAsync());
-            Assert.True(await ctx.SchoolWhatsAppSenders.CountAsync() >= 5);
+            Assert.Equal(await ctx.Schools.CountAsync(), await ctx.SchoolWhatsAppSenders.CountAsync());   // one sender row per school of this template
+            Assert.True(await ctx.SchoolWhatsAppSenders.CountAsync() >= 2);
             var g = await ctx.Guardians.AsNoTracking().FirstAsync();
             Assert.Null(g.UserId); Assert.Null(g.MergedIntoGuardianId);
             Assert.True((await ctx.StudentGuardians.AsNoTracking().FirstAsync()).PortalAccess);
@@ -194,12 +195,17 @@ namespace smss_api_tests
                 coalesce((select string_agg(t::text, '|' order by guardian_id) from tb_guardians t), '') || coalesce((select string_agg(t::text, '|' order by student_guardian_id) from tb_student_guardians t), '') ||
                 coalesce((select string_agg(t::text, '|' order by sender_id) from tb_school_whatsapp_senders t), '') || coalesce((select string_agg(t::text, '|' order by admission_id) from tb_admissions t), ''))");
             var before = Fp();
+            var sendersBefore = db.Scalar<int>("select count(*) from tb_school_whatsapp_senders");
             var script = ScriptText();
             db.Exec(script);
             Assert.Equal(before, Fp());
             db.Exec(script);
             Assert.Equal(before, Fp());
-            Assert.Equal(5, db.Scalar<int>("select count(*) from tb_school_whatsapp_senders"));   // no second round of sender rows
+            // no second round of sender rows: still exactly one per school of THIS template (however many it holds)
+            var schools = db.Scalar<int>("select count(*) from tb_schools");
+            Assert.True(schools >= 2);
+            Assert.Equal(sendersBefore, db.Scalar<int>("select count(*) from tb_school_whatsapp_senders"));
+            Assert.Equal(schools, db.Scalar<int>("select count(*) from tb_school_whatsapp_senders"));
         }
 
         [DbFact]
