@@ -102,20 +102,19 @@ namespace smss_api_tests
             Assert.Equal(Active, login.StatusId);
         }
 
-        [Fact]
-        public async Task Reactivating_ASchool_HealsALoginAnEarlierBuildSetInactive_ButNeverTouchesAnyOtherStatus()
+        [Theory]
+        [InlineData(Inactive)]   // a login set Inactive on purpose
+        [InlineData(Blocked)]
+        public async Task ADeliberatelyInactiveLogin_StaysAsItIsAfterTheSchoolIsDeactivatedAndReactivated(int loginStatus)
         {
-            var healed = new TbUsers { UserId = 9, SchoolId = "SCH1", OrgUserId = "SCH1", StatusId = Inactive };
-            var (svc, _, _, school, _, _) = Registration(login: healed, school: new TbSchools { SchoolId = "SCH1", SchoolCode = "C1", SchoolName = "S", SchoolStatusId = Inactive });
-            Assert.Equal(200, (await svc.ToggleSchoolStatusAsync("SCH1")).StatusCode);
+            var login = new TbUsers { UserId = 9, SchoolId = "SCH1", OrgUserId = "SCH1", StatusId = loginStatus };
+            var (svc, _, _, school, _, _) = Registration(login: login);
+            Assert.Equal(200, (await svc.ToggleSchoolStatusAsync("SCH1")).StatusCode);   // Active -> Inactive
+            Assert.Equal(Inactive, school.SchoolStatusId);
+            Assert.Equal(loginStatus, login.StatusId);
+            Assert.Equal(200, (await svc.ToggleSchoolStatusAsync("SCH1")).StatusCode);   // Inactive -> Active
             Assert.Equal(Active, school.SchoolStatusId);
-            Assert.Equal(Active, healed.StatusId);
-
-            var blocked = new TbUsers { UserId = 9, SchoolId = "SCH1", OrgUserId = "SCH1", StatusId = Blocked };
-            var (svc2, _, _, school2, _, _) = Registration(login: blocked, school: new TbSchools { SchoolId = "SCH1", SchoolCode = "C1", SchoolName = "S", SchoolStatusId = Inactive });
-            Assert.Equal(200, (await svc2.ToggleSchoolStatusAsync("SCH1")).StatusCode);
-            Assert.Equal(Active, school2.SchoolStatusId);
-            Assert.Equal(Blocked, blocked.StatusId);                                  // a login set aside on purpose stays set aside
+            Assert.Equal(loginStatus, login.StatusId);                                  // reactivating the school never changes the login
         }
 
         // ------------------------------------------------------------------------------------------ R7: Active lookups only

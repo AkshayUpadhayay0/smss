@@ -402,18 +402,8 @@ namespace smss_api_service_layer.service
                 school.SchoolStatusId = newStatusId;
                 school.UpdatedAt = now;
 
-                // The SCHOOL's status alone gates every login of the school (AuthService.IsActive checks user AND school), so deactivating does not touch the
-                // admin login. Reactivating heals a login an earlier build set Inactive together with the school (nothing else ever sets that login Inactive);
-                // a login in any other status (for example one blocked on purpose) is left exactly as it is.
-                if (newStatusId == activeId)
-                {
-                    var user = await _repo.GetUserBySchoolIdAsync(schoolId, track: true);
-                    if (user != null && user.StatusId == inactiveId)
-                    {
-                        user.StatusId = activeId.Value;
-                        user.UpdatedAt = now;
-                    }
-                }
+                // The SCHOOL's status alone gates every login of the school (AuthService.IsActive checks user AND school), so toggling the school
+                // never touches the admin login's status, in either direction.
 
                 await _repo.SaveChangesAsync();
                 _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
