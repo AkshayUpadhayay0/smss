@@ -50,5 +50,7 @@ No real hole was found, so there is no fix commit.
 - **Receipts / certificates / leavers / section changes:** school-scoped in the SQL and covered by cross-school 404 tests (6c, 8a, 8b, 8c).
 - **Not proven by reading alone:** nothing found missing. Two small notes: `NoticeController.Get` answers 403 (not 404) for a notice of the same school that is not addressed to the caller (no cross-school leak); and the per-action cross-school tests exist for each feature stage, not for all 468 actions one by one.
 
+**Added 3 Dec 2026:** `AcademicYearController.GetSetupSummary` (`GET api/AcademicYear/{id}/setup-summary`) answers School Admin and Principal only (every other role, including Super Admin, gets 403 before the service); the school comes from the token and a foreign year is a 404. One new line in the golden file; covered by `YearSetupSummaryTests`.
+
 ## 4. How to keep it true
 A new action without `[Authorize]` fails `Every_action_has_explicit_authorization_or_is_on_the_allow_list_with_a_reason`. A new action a Student, Guardian or other role can reach fails `The_roles_that_can_reach_each_signed_in_action_are_exactly_the_golden_matrix` until the golden line is reviewed. A GET named like a write fails `Every_non_anonymous_action_that_writes_is_a_POST_PUT_or_DELETE_never_a_GET`.

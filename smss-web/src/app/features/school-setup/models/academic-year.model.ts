@@ -21,6 +21,30 @@ export interface AcademicYear {
   usage: AcademicYearUsage;
 }
 
+/** What one year has set up, per area (Active rows of that year only). Mirrors YearSetupCountsDto. */
+export interface YearSetupCounts {
+  classesOffered: number;
+  sectionsOffered: number;
+  subjectsMapped: number;
+  feeStructures: number;
+  classTeachers: number;
+  timetables: number;
+  schedulesAssigned: number;
+  reportSchemes: number;
+  events: number;
+}
+
+/** GET /api/AcademicYear/{id}/setup-summary: what the year has set up and the school's previous year (the latest that starts before it) to copy from. */
+export interface YearSetupSummary {
+  academicYearId: number;
+  yearName: string;
+  isCurrent: boolean;
+  isClosed: boolean;
+  counts: YearSetupCounts;
+  previousYear: { academicYearId: number; yearName: string } | null;
+  previousCounts: YearSetupCounts | null;
+}
+
 export type AcademicYearState = 'CLOSED' | 'CURRENT' | 'UPCOMING' | 'PAST' | 'IN_SESSION';
 
 export interface AcademicYearUsage {

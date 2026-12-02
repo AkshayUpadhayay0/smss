@@ -11,6 +11,7 @@ AcademicYearController.Close(Int64,CloseAcademicYearRequest) => School Admin
 AcademicYearController.Create(CreateAcademicYearRequest) => School Admin
 AcademicYearController.GetAll() => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 AcademicYearController.GetById(Int64) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
+AcademicYearController.GetSetupSummary(Int64,CancellationToken) => Principal|School Admin
 AcademicYearController.Reopen(Int64) => School Admin
 AcademicYearController.SetCurrent(Int64) => School Admin
 AcademicYearController.ToggleStatus(Int64) => School Admin

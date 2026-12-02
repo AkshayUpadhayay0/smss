@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { AcademicYear, AcademicYearRequest } from '../models/academic-year.model';
+import { AcademicYear, AcademicYearRequest, YearSetupSummary } from '../models/academic-year.model';
 
 const BASE = '/api/AcademicYear';
 
@@ -12,6 +12,11 @@ export class AcademicYearService {
 
   list(): Observable<AcademicYear[]> {
     return this.api.get<AcademicYear[]>(BASE).pipe(map((years) => years ?? []));
+  }
+
+  /** What a year has set up, and the previous year to copy from. School Admin and Principal. */
+  setupSummary(id: number): Observable<YearSetupSummary> {
+    return this.api.get<YearSetupSummary>(`${BASE}/${id}/setup-summary`);
   }
 
   create(request: AcademicYearRequest): Observable<AcademicYear> {

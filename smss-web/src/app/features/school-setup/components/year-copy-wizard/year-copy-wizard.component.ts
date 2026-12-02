@@ -47,6 +47,9 @@ export class YearCopyWizardComponent {
 
   readonly target = input.required<AcademicYear>();
   readonly years = input.required<AcademicYear[]>();
+  /** An empty state opens the wizard with the parts of its own screen already ticked, and the previous year already chosen. */
+  readonly initialParts = input<CopyPart[] | null>(null);
+  readonly initialSourceId = input<number | null>(null);
   readonly closed = output<void>();
   /** The copy ran (the lists behind may have changed). */
   readonly done = output<YearCopyResult>();
@@ -54,7 +57,8 @@ export class YearCopyWizardComponent {
   protected readonly step = signal<Step>('choose');
   protected readonly busy = signal(false);
   protected readonly sourceId = signal<string>('');
-  protected readonly picked = signal<CopyPart[]>(PART_CHOICES.map((c) => c.part).filter((p) => p !== 'FEE_STRUCTURES'));
+  private readonly pickedOverride = signal<CopyPart[] | null>(null);
+  protected readonly picked = computed<CopyPart[]>(() => this.pickedOverride() ?? this.initialParts() ?? PART_CHOICES.map((c) => c.part).filter((p) => p !== 'FEE_STRUCTURES'));
   /** Whole percent added to every copied fee amount (0 = same amounts). */
   protected readonly percent = signal(0);
   protected readonly percentValid = computed(() => Number.isFinite(this.percent()) && this.percent() >= 0 && this.percent() <= 100);
@@ -63,13 +67,14 @@ export class YearCopyWizardComponent {
   protected readonly rows = rowsLabel;
 
   protected readonly sources = computed(() => this.years().filter((y) => y.academicYearId !== this.target().academicYearId));
-  protected readonly effectiveSource = computed(() => this.sourceId() || String(defaultSource(this.target(), this.years())?.academicYearId ?? ''));
+  protected readonly effectiveSource = computed(() => this.sourceId() || String(this.initialSourceId() ?? defaultSource(this.target(), this.years())?.academicYearId ?? ''));
   protected readonly sourceName = computed(() => this.sources().find((y) => String(y.academicYearId) === this.effectiveSource())?.yearName ?? '');
   protected readonly willCreate = computed(() => this.result()?.parts.reduce((n, p) => n + p.created, 0) ?? 0);
   protected readonly canPreview = computed(() => !this.busy() && this.effectiveSource() !== '' && this.picked().length > 0 && this.percentValid());
 
   protected toggle(part: CopyPart, on: boolean): void {
-    this.picked.update((l) => (on ? [...l.filter((p) => p !== part), part] : l.filter((p) => p !== part)));
+    const l = this.picked();
+    this.pickedOverride.set(on ? [...l.filter((p) => p !== part), part] : l.filter((p) => p !== part));
   }
 
   private feePercent(): number {

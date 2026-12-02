@@ -5,6 +5,20 @@ namespace smss_api_db_layer.context
 {
     // What depends on one academic year, and the first / last date any of it carries
     // (used to guard date edits and deactivation).
+    /// <summary>The set-up counts of one year (one row, aggregated in the database).</summary>
+    public class YearSetupCounts
+    {
+        public int ClassesOffered { get; set; }
+        public int SectionsOffered { get; set; }
+        public int SubjectsMapped { get; set; }
+        public int FeeStructures { get; set; }
+        public int ClassTeachers { get; set; }
+        public int Timetables { get; set; }
+        public int SchedulesAssigned { get; set; }
+        public int ReportSchemes { get; set; }
+        public int Events { get; set; }
+    }
+
     public class AcademicYearUsage
     {
         public long AcademicYearId { get; set; }
@@ -94,6 +108,21 @@ SELECT s.school_id, {academicYearId}, s.class_id, s.section_id, NULL, coalesce(s
 FROM public.tb_sections s WHERE s.school_id = {schoolId}
 ON CONFLICT (academic_year_id, section_id) DO NOTHING", ct);
         }
+
+        /// <summary>What a year has set up. Every subquery is filtered by BOTH the school and the year, so another school's rows can never be counted.</summary>
+        public static async Task<YearSetupCounts> GetYearSetupCountsAsync(this dbContext db, string schoolId, long academicYearId, CancellationToken ct) =>
+            (await db.Database.SqlQuery<YearSetupCounts>($@"
+SELECT
+  (SELECT count(*) FROM public.tb_academic_year_classes x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.status_id = a.sid)::int AS ""ClassesOffered"",
+  (SELECT count(*) FROM public.tb_academic_year_sections x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.status_id = a.sid)::int AS ""SectionsOffered"",
+  (SELECT count(*) FROM public.tb_class_subjects x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND coalesce(x.status_id, a.sid) = a.sid)::int AS ""SubjectsMapped"",
+  (SELECT count(*) FROM public.tb_fee_structures x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.isactive)::int AS ""FeeStructures"",
+  (SELECT count(*) FROM public.tb_class_teacher_assignments x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.status_id = a.sid AND x.effective_to IS NULL)::int AS ""ClassTeachers"",
+  (SELECT count(*) FROM public.tb_timetables x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.state <> 'ARCHIVED')::int AS ""Timetables"",
+  (SELECT count(*) FROM public.tb_academic_year_schedules x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId})::int AS ""SchedulesAssigned"",
+  (SELECT count(*) FROM public.tb_report_schemes x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.status_id = a.sid)::int AS ""ReportSchemes"",
+  (SELECT count(*) FROM public.tb_school_events x WHERE x.school_id = {schoolId} AND x.academic_year_id = {academicYearId} AND x.status_id = a.sid)::int AS ""Events""
+FROM (SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status') a").ToListAsync(ct)).FirstOrDefault() ?? new YearSetupCounts();
 
         // One statement for every year of the school. Aggregated in the database; nothing is loaded to be counted.
         public static Task<List<AcademicYearUsage>> GetAcademicYearUsageAsync(this dbContext db, string schoolId, CancellationToken ct) =>

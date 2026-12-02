@@ -32,6 +32,15 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
+        // GET api/AcademicYear/5/setup-summary   (School Admin and Principal: what the year has set up + the previous year to copy from; the school comes from the token)
+        [HttpGet("{id:long}/setup-summary")]
+        public async Task<IActionResult> GetSetupSummary(long id, CancellationToken ct)
+        {
+            if (!User.IsSchoolAdmin() && !User.IsPrincipal()) return this.Forbidden("Only a School Admin or a Principal can see what an academic year has set up.");
+            var response = await _service.GetSetupSummaryAsync(User.GetSchoolId(), id, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
         // POST api/AcademicYear
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateAcademicYearRequest request)

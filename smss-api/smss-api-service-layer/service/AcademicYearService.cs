@@ -49,6 +49,43 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error(ex, "fetching academic year"); }
         }
 
+        public async Task<ApiResponse<YearSetupSummaryDto>> GetSetupSummaryAsync(string? schoolId, long id, CancellationToken ct = default)
+        {
+            ApiResponse<YearSetupSummaryDto> R(int code, string message, YearSetupSummaryDto? data = null) => new() { Status = code < 400, StatusCode = code, Message = message, Data = data };
+            if (string.IsNullOrWhiteSpace(schoolId)) return R(400, TenantMessages.NoSchool);
+            try
+            {
+                // the year is looked up WITH the school id: another school's year is the same 404 as a missing one
+                var year = await _repo.GetByIdAsync(schoolId, id);
+                if (year == null) return R(404, "Academic year not found");
+                var years = await _repo.GetBySchoolAsync(schoolId);
+                // the previous year = the latest year that STARTS before this one (by date, never by id)
+                var previous = years.Where(y => y.AcademicYearId != year.AcademicYearId && y.StartDate < year.StartDate).OrderByDescending(y => y.StartDate).FirstOrDefault();
+
+                static YearSetupCountsDto Map(YearSetupCounts c) => new()
+                {
+                    ClassesOffered = c.ClassesOffered, SectionsOffered = c.SectionsOffered, SubjectsMapped = c.SubjectsMapped, FeeStructures = c.FeeStructures,
+                    ClassTeachers = c.ClassTeachers, Timetables = c.Timetables, SchedulesAssigned = c.SchedulesAssigned, ReportSchemes = c.ReportSchemes, Events = c.Events,
+                };
+                var dto = new YearSetupSummaryDto
+                {
+                    AcademicYearId = year.AcademicYearId, YearName = year.YearName, IsCurrent = year.IsCurrent, IsClosed = year.ClosedAt != null,
+                    Counts = Map(await _repo.GetSetupCountsAsync(schoolId, year.AcademicYearId, ct)),
+                };
+                if (previous != null)
+                {
+                    dto.PreviousYear = new YearRefDto { AcademicYearId = previous.AcademicYearId, YearName = previous.YearName };
+                    dto.PreviousCounts = Map(await _repo.GetSetupCountsAsync(schoolId, previous.AcademicYearId, ct));
+                }
+                return R(200, "Successfully fetched", dto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error while reading the setup summary of an academic year");
+                return R(500, "Something went wrong. Please try again later.");
+            }
+        }
+
         public async Task<ApiResponse<object>> CreateAsync(string? schoolId, CreateAcademicYearRequest req)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Fail(400, TenantMessages.NoSchool);

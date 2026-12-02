@@ -45,6 +45,43 @@ namespace smss_api_service_layer.dto
         public AcademicYearUsageDto Usage { get; set; } = new();
     }
 
+    /// <summary>What one academic year has set up, per area. Every figure counts ACTIVE rows of that year only (never another year, never another school).</summary>
+    public class YearSetupCountsDto
+    {
+        public int ClassesOffered { get; set; }
+        public int SectionsOffered { get; set; }
+        public int SubjectsMapped { get; set; }
+        public int FeeStructures { get; set; }
+        public int ClassTeachers { get; set; }
+        public int Timetables { get; set; }
+        public int SchedulesAssigned { get; set; }
+        public int ReportSchemes { get; set; }
+        public int Events { get; set; }
+    }
+
+    public class YearRefDto
+    {
+        public long AcademicYearId { get; set; }
+        public string YearName { get; set; } = null!;
+    }
+
+    /// <summary>
+    /// GET api/AcademicYear/{id}/setup-summary: one read that powers every year-aware empty state ("Nothing set up in 2027-28 yet") and the "Copy from previous year" button.
+    /// The previous year is the school's latest year that STARTS before this one (by start date, never by id).
+    /// </summary>
+    public class YearSetupSummaryDto
+    {
+        public long AcademicYearId { get; set; }
+        public string YearName { get; set; } = null!;
+        public bool IsCurrent { get; set; }
+        public bool IsClosed { get; set; }
+        public YearSetupCountsDto Counts { get; set; } = new();
+        /// <summary>Null when the school has no earlier year (nothing to copy from).</summary>
+        public YearRefDto? PreviousYear { get; set; }
+        /// <summary>What the previous year has, so the screen can say "2026-27 has 12 classes". Null when there is no previous year.</summary>
+        public YearSetupCountsDto? PreviousCounts { get; set; }
+    }
+
     public class AcademicYearUsageDto
     {
         public int Enrolments { get; set; }

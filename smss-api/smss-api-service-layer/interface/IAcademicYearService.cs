@@ -7,6 +7,8 @@ namespace smss_api_service_layer.@interface
     {
         Task<ApiResponse<object>> GetAllAsync(string? schoolId);
         Task<ApiResponse<object>> GetByIdAsync(string? schoolId, long id);
+        /// <summary>What one year has set up, and the school's previous year to copy from. 404 for another school's year.</summary>
+        Task<ApiResponse<YearSetupSummaryDto>> GetSetupSummaryAsync(string? schoolId, long id, CancellationToken ct = default);
         Task<ApiResponse<object>> CreateAsync(string? schoolId, CreateAcademicYearRequest request);
         Task<ApiResponse<object>> UpdateAsync(string? schoolId, long id, UpdateAcademicYearRequest request);
         Task<ApiResponse<object>> ToggleStatusAsync(string? schoolId, long id);
