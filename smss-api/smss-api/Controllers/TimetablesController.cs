@@ -22,7 +22,7 @@ namespace smss_api.Controllers
         private IActionResult Reply<T>(ApiResponse<T> r) => StatusCode(r.StatusCode, r);
         private bool TryUser(out long userId) => long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 
-        // GET api/Timetables?sectionId=3&academicYearId=   (the section's timetables: active first; the year defaults to the current one)
+        // GET api/Timetables?sectionId=3&academicYearId=   (the section's timetables: active first; academicYearId is required)
         [HttpGet]
         public async Task<IActionResult> List([FromQuery] long? sectionId, [FromQuery] long? academicYearId, CancellationToken ct)
         {

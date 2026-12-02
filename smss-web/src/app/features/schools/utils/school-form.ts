@@ -1,4 +1,5 @@
 import { AbstractControl, FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
+import { defaultYearDates, localToday, checkRegistrationYear } from '../../../core/utils/academic-year';
 import { CreateSchoolRequest, SchoolBase, SchoolLocation, SchoolContact, SchoolsListModel, UpdateSchoolRequest } from '../models/school.model';
 import { whatsAppValidator } from '../../../core/utils/whatsapp';
 import {
@@ -50,6 +51,27 @@ export function createContactGroup(contact?: Partial<SchoolContact>) {
 
 export type ContactGroup = ReturnType<typeof createContactGroup>;
 
+/** The school's current academic year (registration only). Starts at this year, 1 April to 31 March; the dates are editable. */
+export function createAcademicYearGroup(now: Date = new Date()) {
+  const startYear = now.getFullYear();
+  const d = defaultYearDates(startYear);
+  return new FormGroup(
+    {
+      startYear: new FormControl(String(startYear), { nonNullable: true, validators: [Validators.required] }),
+      startDate: new FormControl(d.startDate, { nonNullable: true, validators: [Validators.required] }),
+      endDate: new FormControl(d.endDate, { nonNullable: true, validators: [Validators.required] }),
+    },
+    { validators: [registrationYearValidator] },
+  );
+}
+
+/** The server's year rules, shown before submit (the server still decides). The warning (today outside the year) does not block. */
+export function registrationYearValidator(g: AbstractControl): { [k: string]: string } | null {
+  const raw = String(g.get('startYear')?.value ?? '').trim();
+  const check = checkRegistrationYear(raw === '' ? null : Number(raw), String(g.get('startDate')?.value ?? ''), String(g.get('endDate')?.value ?? ''), localToday());
+  return check.error ? { academicYear: check.error } : null;
+}
+
 export function createSchoolForm() {
   return new FormGroup({
     schoolCode: new FormControl('', {
@@ -88,6 +110,7 @@ export function createSchoolForm() {
     longitude: new FormControl('', { nonNullable: true, validators: [rangeValidator(-180, 180, 'Longitude')] }),
 
     contacts: new FormArray<ContactGroup>([], { validators: [primaryContactValidator] }),
+    academicYear: createAcademicYearGroup(),
   }, { validators: [locationValidator] });
 }
 
@@ -188,7 +211,13 @@ function toContacts(v: FormValue, includeIds: boolean): SchoolContact[] {
 
 export function toCreateRequest(form: SchoolForm): CreateSchoolRequest {
   const v = form.getRawValue();
-  return { ...toBase(v), schoolCode: v.schoolCode.trim(), contacts: toContacts(v, false) };
+  const y = v.academicYear;
+  return {
+    ...toBase(v),
+    schoolCode: v.schoolCode.trim(),
+    contacts: toContacts(v, false),
+    currentAcademicYear: { startYear: Number(y.startYear), startDate: str(y.startDate), endDate: str(y.endDate) },
+  };
 }
 
 /** No schoolCode: it is immutable after creation. */

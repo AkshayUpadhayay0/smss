@@ -42,6 +42,13 @@ import { SchoolRegistrationResponse } from '../../models/school.model';
           </div>
         </dl>
 
+        @if (result().academicYearName; as yearName) {
+          <p class="email-note" data-result="year"><app-icon name="calendar" [size]="16" /> Current academic year: {{ yearName }}.</p>
+        }
+        @for (w of result().warnings ?? []; track w) {
+          <div class="warning" role="note" data-result="warning"><app-icon name="triangle-alert" [size]="18" /><span>{{ w }}</span></div>
+        }
+
         <p class="email-note" [class.sent]="result().emailSent">
           @if (result().emailSent) {
             <app-icon name="mail" [size]="16" /> Credentials were also emailed to {{ result().emailSentTo }}.

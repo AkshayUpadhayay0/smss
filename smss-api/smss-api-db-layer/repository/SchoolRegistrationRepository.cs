@@ -81,13 +81,18 @@ namespace smss_api_db_layer.repository
             return duplicates;
         }
 
-        // One SaveChanges = one transaction: school -> contacts -> user -> user role -> trial subscription
-        public async Task AddSchoolWithAdminUserAsync(TbSchools school, TbUsers user, TbSchoolSubscription subscription)
+        // ONE transaction: school -> contacts -> user -> user role -> trial subscription, then the school's current academic year (its school_id FK needs the school row first).
+        // If any step fails nothing is kept: no school without its year, no year without its school.
+        public async Task AddSchoolWithAdminUserAsync(TbSchools school, TbUsers user, TbSchoolSubscription subscription, TbAcademicYears currentYear)
         {
+            await using var tx = await _dbContext.Database.BeginTransactionAsync();
             _dbContext.Schools.Add(school);   // includes school.Contacts
             _dbContext.Users.Add(user);       // includes user.UserRoles
             _dbContext.SchoolSubscriptions.Add(subscription);   // added last: its school_id FK needs the school row first
             await _dbContext.SaveChangesAsync();
+            _dbContext.AcademicYears.Add(currentYear);
+            await _dbContext.SaveChangesAsync();
+            await tx.CommitAsync();
         }
 
         // Trial length comes from the one Active row of the global pricing table

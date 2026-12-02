@@ -13,7 +13,7 @@ namespace smss_api_service_layer.dto
         [Range(1, long.MaxValue, ErrorMessage = "Subject is required.")]
         public long? SubjectId { get; set; }
 
-        /// <summary>The academic year; omitted = the school's current year.</summary>
+        /// <summary>The academic year to work on. Required: a setup route never defaults to the current year.</summary>
         public long? AcademicYearId { get; set; }
     }
 
@@ -27,7 +27,7 @@ namespace smss_api_service_layer.dto
         [Required(ErrorMessage = "Subject list is required (it may be empty).")]
         public List<long>? SubjectIds { get; set; }
 
-        /// <summary>The academic year; omitted = the school's current year.</summary>
+        /// <summary>The academic year to work on. Required: a setup route never defaults to the current year.</summary>
         public long? AcademicYearId { get; set; }
     }
 

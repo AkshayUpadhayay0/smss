@@ -223,6 +223,87 @@ describe('SchoolFormComponent', () => {
       http.expectNone((r) => r.url.endsWith('/logo'));
     });
 
+    // ── the school's current academic year ──
+    const thisYear = new Date().getFullYear();
+    const yearEl = (kind: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-year="${kind}"]`);
+    const setYear = (patch: Record<string, string>) => {
+      cmp.yearGroup.patchValue(patch);
+      fixture.detectChanges();
+    };
+
+    it('asks for the current academic year: this year, 1 April to 31 March, with the generated name shown', () => {
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-card="academic-year"]')).not.toBeNull();
+      expect(cmp.yearGroup.getRawValue()).toEqual({ startYear: String(thisYear), startDate: `${thisYear}-04-01`, endDate: `${thisYear + 1}-03-31` });
+      expect(yearEl('name')!.textContent).toContain(`${thisYear}-${String((thisYear + 1) % 100).padStart(2, '0')}`);
+      expect(yearEl('error')).toBeNull();
+    });
+
+    it('picking another start year moves the dates to that year (and they stay editable)', () => {
+      cmp.yearGroup.controls.startYear.setValue(String(thisYear + 1));
+      fixture.detectChanges();
+      expect(cmp.yearGroup.getRawValue().startDate).toBe(`${thisYear + 1}-04-01`);
+      expect(cmp.yearGroup.getRawValue().endDate).toBe(`${thisYear + 2}-03-31`);
+      cmp.yearGroup.controls.endDate.setValue(`${thisYear + 2}-03-30`);
+      expect(cmp.yearGroup.getRawValue().endDate).toBe(`${thisYear + 2}-03-30`);
+    });
+
+    it('a January to December year is allowed and named with one year', () => {
+      setYear({ startDate: `${thisYear}-01-01`, endDate: `${thisYear}-12-31` });
+      expect(cmp.yearGroup.valid).toBe(true);
+      expect(yearEl('name')!.textContent).toContain(String(thisYear));
+      expect(yearEl('name')!.textContent).not.toContain(`${thisYear}-`);
+    });
+
+    it('warns, but does not block, when today is not inside the year', () => {
+      setYear({ startYear: String(thisYear + 1) });
+      expect(yearEl('warning')!.textContent).toContain('Today is not inside');
+      expect(cmp.yearGroup.valid).toBe(true);
+      fillValid();
+      cmp.submit();
+      http.expectOne(`${API}/api/SchoolRegistration/register`).flush(envelope({ school: makeSchool(), loginId: 'u', temporaryPassword: 'p', emailSent: false }, 201));
+    });
+
+    it('refuses a bad year before anything is sent, with the reason on screen', () => {
+      fillValid();
+      const bad: Record<string, string>[] = [
+        { startYear: String(thisYear + 5) },
+        { startYear: '' },
+        { startDate: `${thisYear}-04-01`, endDate: `${thisYear}-04-01` },
+        { startDate: `${thisYear}-04-01`, endDate: `${thisYear}-09-01` },
+        { startDate: `${thisYear - 1}-04-01` },
+      ];
+      for (const patch of bad) {
+        cmp.yearGroup.reset({ startYear: String(thisYear), startDate: `${thisYear}-04-01`, endDate: `${thisYear + 1}-03-31` });
+        setYear(patch);
+        expect([JSON.stringify(patch), cmp.yearGroup.valid]).toEqual([JSON.stringify(patch), false]);
+        cmp.submit();
+        fixture.detectChanges();
+        expect(yearEl('error')).not.toBeNull();
+      }
+      http.expectNone(`${API}/api/SchoolRegistration/register`);
+    });
+
+    it('sends the year with the registration, and never a name', () => {
+      fillValid();
+      cmp.submit();
+      const body = http.expectOne(`${API}/api/SchoolRegistration/register`);
+      expect(body.request.body.currentAcademicYear).toEqual({ startYear: thisYear, startDate: `${thisYear}-04-01`, endDate: `${thisYear + 1}-03-31` });
+      expect(JSON.stringify(body.request.body)).not.toMatch(/yearName|academicYearName/);
+      body.flush(envelope({ school: makeSchool(), loginId: 'u', temporaryPassword: 'p', emailSent: false }, 201));
+    });
+
+    it('the credentials panel names the year and shows the server warnings', () => {
+      fillValid();
+      cmp.submit();
+      http.expectOne(`${API}/api/SchoolRegistration/register`).flush(
+        envelope({ school: makeSchool(), loginId: 'u', temporaryPassword: 'p', emailSent: false, academicYearName: '2026-27', warnings: ['Today is not inside 2026-27.'] }, 201),
+      );
+      fixture.detectChanges();
+      const panel = fixture.nativeElement as HTMLElement;
+      expect(panel.querySelector('[data-result="year"]')!.textContent).toContain('2026-27');
+      expect(panel.querySelector('[data-result="warning"]')!.textContent).toContain('Today is not inside');
+    });
+
     it('shows the one-time credentials panel instead of the form after registering', () => {
       fillValid();
       cmp.submit();
@@ -300,6 +381,15 @@ describe('SchoolFormComponent', () => {
         .map((s) => s.selectedOptions[0]?.textContent?.trim())
         .filter(Boolean);
       expect(selected).toEqual(expect.arrayContaining(['India', 'Delhi', 'New Delhi', 'Connaught Place']));
+    });
+
+    it('does not ask for an academic year when editing (that is managed under Academic Years)', () => {
+      loadEdit();
+      flushLookups(http);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-card="academic-year"]')).toBeNull();
+      expect(cmp.yearGroup.disabled).toBe(true);
+      expect(cmp.form.valid).toBe(true);
     });
 
     it('warns that changing the name, address or GSTIN also changes reprinted receipts (edit mode only)', () => {

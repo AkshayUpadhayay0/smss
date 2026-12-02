@@ -45,7 +45,7 @@ namespace smss_api.Controllers
             return Reply(await _service.GetLookupsAsync(User.GetSchoolId(), sectionId.Value, academicYearId, ct));
         }
 
-        // GET api/Timetable/class/{sectionId}?academicYearId=   (the full weekly grid of a section; the year defaults to the current one)
+        // GET api/Timetable/class/{sectionId}?academicYearId=   (the full weekly grid of a section; academicYearId is required)
         [HttpGet("class/{sectionId:long}")]
         public async Task<IActionResult> ClassGrid(long sectionId, [FromQuery] long? academicYearId, CancellationToken ct) =>
             Refuse() ?? Reply(await _service.GetClassGridAsync(User.GetSchoolId(), sectionId, academicYearId, ct));

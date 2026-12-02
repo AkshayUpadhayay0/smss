@@ -15,7 +15,7 @@ namespace smss_api.Controllers
         private readonly IClassSubjectService _service;
         public ClassSubjectsController(IClassSubjectService service) => _service = service;
 
-        // GET api/ClassSubjects?classId=5&academicYearId=   (classId is required; the year defaults to the current one)
+        // GET api/ClassSubjects?classId=5&academicYearId=   (classId and academicYearId are required: there is no default year)
         [HttpGet]
         public async Task<IActionResult> GetByClass([FromQuery] long? classId, [FromQuery] long? academicYearId)
         {

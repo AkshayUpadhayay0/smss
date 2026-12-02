@@ -11,7 +11,8 @@ Full design lives in the repo at Docs/academic-year-config-design.md (includes t
 - Subject mapping is per class per year, with section-level ADD/REMOVE overrides. Effective subjects of a section = class mapping minus REMOVE plus ADD, defined once in one view and used by every reader.
 - Schedules: named bell schedules (school-level masters). Resolution order: class+day, class, day, everything, then the school default. Break slots can never hold a lesson.
 - Mon–Sat only; a 5-day school simply has no Saturday schedule.
-- Callers without a year default to the current year (logged), to be removed later.
+- Callers without a year default to the current year (logged). **Changed 2 Dec 2026:** the setup routes (`ClassSubjects` get/create/bulk, `Timetables` list/create, `Timetable/class/{id}`, `ClassTeacher/check`) now answer 400 without an `academicYearId`; the defaults that remain are listed in `Docs/year-scoped-masters-design.md` with the stage that removes each.
+- Year names: derived from the dates by the server ("2026-27", or "2027" for a year inside one calendar year) and checked on create and edit (since 2 Dec 2026); a school is registered with its current year (`Docs/year-scoped-masters-design.md`).
 - Out of scope: promotion, roll-number regeneration, fee-structure copy.
 - Previous decision: expand-then-contract migrations. New decision: dropped, because the software is not live; NOT NULL and final constraints applied directly. Reason: no real data to protect. Revisit once real schools have data.
 
@@ -32,7 +33,7 @@ Order matters: S1 smss-acad-s1-years, S2 smss-acad-s2-offerings, S3 smss-acad-s3
 Verified counts on the Nov dump: offerings APS 8/8, GHS 13/15, LAS 13/15; subject mappings APS 4, GHS 109, LAS 109; periods APS 8, GHS 6, LAS 6; timetable entries 26 / 540 / 541 on one active timetable per section; current class teachers 1 / 15 / 15.
 
 ## Known gaps and follow-ups
-- Copy fee structures to a new year (most useful next task).
+- (Done: fee structures are a part of the year copy since Stage 4a-1.) Still missing from the copy: report schemes, calendar events and holidays.
 - Optional hardening: database teacher clock-time exclusion across schedules; remove the default-current-year fallback. (The unused old School dashboard and its endpoint were deleted in Stage 1c.)
 - Not exercised: the FAILED copy-log path, a source year with several timetable versions per section, the mobile app on a device, the report card UI (API only).
 - The S7 preview table scrolls sideways at 390px instead of stacking.

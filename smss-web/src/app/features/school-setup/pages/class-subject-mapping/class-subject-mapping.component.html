@@ -5,7 +5,9 @@
   [breadcrumbs]="breadcrumbs"
 />
 
-@if (loading()) {
+@if (!hasYear()) {
+  <app-card><p class="status-note" data-state="no-year">{{ noYearMessage() }}</p></app-card>
+} @else if (loading()) {
   <app-card><p class="status-note">Loading classes and subjects…</p></app-card>
 } @else if (loadFailed()) {
   <app-card>
@@ -16,6 +18,7 @@
   </app-card>
 } @else {
   <div class="sections">
+    <p class="year-line" data-state="year">Academic year: <strong>{{ yearName() }}</strong> (change it in the top bar). Saving affects this year only.</p>
     <app-card title="Class">
       <div class="picker">
         <app-select label="Select class" placeholder="Select a class…" [options]="classOptions()" [formControl]="classControl" />

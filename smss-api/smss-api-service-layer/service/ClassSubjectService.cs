@@ -13,6 +13,7 @@ namespace smss_api_service_layer.service
     // (status_id is just set to Active on insert, for consistency with the other tables, and never toggled).
     public class ClassSubjectService : IClassSubjectService
     {
+        public const string YearRequiredMessage = "academicYearId is required.";
         private const string InvalidClassMessage = "The selected class was not found for your school.";
         private const string InvalidSubjectMessage = "One or more selected subjects were not found for your school.";
         private const string DuplicateMessage = "This subject is already mapped to this class.";
@@ -126,7 +127,7 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error(ex, "saving class subjects"); }
         }
 
-        /// <summary>The year asked for, else the school's CURRENT one (Q9: callers without a year get the current year, with a log line).</summary>
+        /// <summary>The year asked for. A setup route NEVER falls back to the current year: a screen that looks at 2027-28 must not read or write 2026-27 by accident.</summary>
         private async Task<(TbAcademicYears? Year, ApiResponse<object>? Error)> ResolveYearAsync(string schoolId, long? academicYearId, CancellationToken ct)
         {
             if (academicYearId != null)
@@ -134,10 +135,7 @@ namespace smss_api_service_layer.service
                 var y = await _repo.GetYearAsync(schoolId, academicYearId.Value, ct);
                 return y == null ? (null, Fail(400, "The selected academic year was not found for your school.")) : (y, null);
             }
-            var current = await _repo.GetCurrentYearAsync(schoolId, ct);
-            if (current == null) return (null, Fail(409, "The school has no current academic year, so choose an academic year."));
-            _logger.LogInformation("Class-subject call without an academic year: defaulted to the current year {YearId} of school {SchoolId}", current.AcademicYearId, schoolId);
-            return (current, null);
+            return (null, Fail(400, YearRequiredMessage));
         }
 
         /// <summary>A save request with the new subject list and the year's current section exceptions, minus the ones the new list makes meaningless.</summary>

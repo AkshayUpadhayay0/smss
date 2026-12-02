@@ -110,8 +110,22 @@ namespace smss_api_service_layer.dto
     }
 
     // ---------- Create / Update ----------
+    /// <summary>The school's first, current academic year (asked at registration). The server derives the NAME from the dates; the client never sends one.</summary>
+    public class CurrentAcademicYearRequest
+    {
+        /// <summary>The calendar year the academic year starts in, e.g. 2026 for 2026-27.</summary>
+        [Required(ErrorMessage = "The start year of the current academic year is required.")] public int? StartYear { get; set; }
+        /// <summary>Optional: defaults to 1 April of the start year.</summary>
+        public DateOnly? StartDate { get; set; }
+        /// <summary>Optional: defaults to 31 March of the next year (or one year after a given start date).</summary>
+        public DateOnly? EndDate { get; set; }
+    }
+
     public class CreateSchoolRequest : SchoolBaseRequest
     {
+        [Required(ErrorMessage = "The school's current academic year is required.")]
+        public CurrentAcademicYearRequest? CurrentAcademicYear { get; set; }
+
         [Required, StringLength(100)]
         [RegularExpression(SchoolCodeRules.Pattern, ErrorMessage = SchoolCodeRules.Message)]
         public string SchoolCode { get; set; } = null!;

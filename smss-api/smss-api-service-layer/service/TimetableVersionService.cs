@@ -563,10 +563,8 @@ namespace smss_api_service_layer.service
                 var y = await _repo.GetYearAsync(schoolId, academicYearId.Value, ct);
                 return y == null ? (null, (400, "The selected academic year was not found for your school.")) : (y, null);
             }
-            var current = await _repo.GetYearContainingAsync(schoolId, SchoolClock.Today(), ct);
-            if (current == null) return (null, (409, "No academic year covers today's date, so choose an academic year."));
-            _logger.LogInformation("Timetable call without an academic year: defaulted to {YearId} of school {SchoolId}", current.AcademicYearId, schoolId);
-            return (current, null);
+            // a setup route never falls back to "the year that covers today": the timetable builder always says which year it is working on
+            return (null, (400, "academicYearId is required."));
         }
 
         private async Task<List<TimetableSummaryDto>> SummariesAsync(string schoolId, long academicYearId, long sectionId, int activeId, CancellationToken ct) =>

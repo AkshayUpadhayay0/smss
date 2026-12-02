@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using smss_api_db_layer.repository;
 using smss_api_service_layer.dto;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.service;
 using Xunit;
 
@@ -23,6 +24,8 @@ namespace smss_api_tests
         private static CreateAcademicYearRequest Req(string name, string from, string to) => new() { YearName = name, StartDate = DateOnly.Parse(from), EndDate = DateOnly.Parse(to) };
         private static async Task<AcademicYearResponse> Make(TaxDb db, string school, string name, string from, string to)
         {
+            // the server derives the name from the dates; a test that gave another name for odd dates gets the right one
+            if (AcademicYearRules.CheckName(name, DateOnly.Parse(from), DateOnly.Parse(to)) != null) name = AcademicYearRules.NameFor(DateOnly.Parse(from), DateOnly.Parse(to))!;
             var r = await Svc(db).CreateAsync(school, Req(name, from, to));
             Assert.True(r.Status, r.Message);
             return (AcademicYearResponse)r.Data!;
@@ -129,7 +132,10 @@ namespace smss_api_tests
             Assert.Equal(409, (await Svc(db).SetCurrentAsync(School, past.AcademicYearId)).StatusCode);                                            // a closed year can't become current
             var dates = await Svc(db).UpdateAsync(School, past.AcademicYearId, new UpdateAcademicYearRequest { YearName = "2025-26", StartDate = DateOnly.Parse("2025-04-02"), EndDate = DateOnly.Parse("2026-03-31") });
             Assert.Equal(409, dates.StatusCode);                                                                                                  // dates are frozen while closed
-            Assert.True((await Svc(db).UpdateAsync(School, past.AcademicYearId, new UpdateAcademicYearRequest { YearName = "2025-2026", StartDate = DateOnly.Parse("2025-04-01"), EndDate = DateOnly.Parse("2026-03-31") })).Status);   // a name edit is fine
+            var longForm = await Svc(db).UpdateAsync(School, past.AcademicYearId, new UpdateAcademicYearRequest { YearName = "2025-2026", StartDate = DateOnly.Parse("2025-04-01"), EndDate = DateOnly.Parse("2026-03-31") });
+            Assert.Equal(400, longForm.StatusCode);                                                                                               // the name is derived from the dates now: "2025-26", never "2025-2026"
+            Assert.Contains("2025-26", longForm.Message);
+            Assert.True((await Svc(db).UpdateAsync(School, past.AcademicYearId, new UpdateAcademicYearRequest { YearName = "2025-26", StartDate = DateOnly.Parse("2025-04-01"), EndDate = DateOnly.Parse("2026-03-31") })).Status);   // the right name is fine
 
             Assert.Equal(404, (await Svc(db).CloseAsync(Other, past.AcademicYearId, TaxDb.UserA, new CloseAcademicYearRequest())).StatusCode);              // another school's year
             Assert.Equal(404, (await Svc(db).ReopenAsync(Other, past.AcademicYearId)).StatusCode);
@@ -168,7 +174,7 @@ namespace smss_api_tests
             var u = (await Svc(db).GetAllAsync(School)).Data as List<AcademicYearResponse>;
             Assert.Equal(1, u!.Single(x => x.AcademicYearId == past.AcademicYearId).Usage.Events);
 
-            UpdateAcademicYearRequest Range(string from, string to) => new() { YearName = "2025-26", StartDate = DateOnly.Parse(from), EndDate = DateOnly.Parse(to) };
+            UpdateAcademicYearRequest Range(string from, string to) => new() { YearName = AcademicYearRules.NameFor(DateOnly.Parse(from), DateOnly.Parse(to))!, StartDate = DateOnly.Parse(from), EndDate = DateOnly.Parse(to) };
             var late = await Svc(db).UpdateAsync(School, past.AcademicYearId, Range("2025-06-11", "2026-03-31"));
             Assert.Equal(409, late.StatusCode);
             Assert.Contains("1 calendar event", late.Message);

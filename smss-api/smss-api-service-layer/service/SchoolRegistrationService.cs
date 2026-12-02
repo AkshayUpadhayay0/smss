@@ -79,6 +79,10 @@ namespace smss_api_service_layer.service
                 var unusable = await UnusableSelectionsAsync(req.SchoolTypeId, req.SchoolLevelId, req.BoardTypeId, req.Contacts.Select(c => c.StatusId), ct);
                 if (unusable != null) return unusable;
 
+                // The school's current academic year: validated and NAMED here (the client never sends the name); saved in the same transaction as the school
+                var plan = AcademicYearRules.ForRegistration(req.CurrentAcademicYear, SchoolClock.Today());
+                if (plan.Error != null) return Fail(400, plan.Error);
+
                 var roleId = await _repo.GetRoleIdByNameAsync(RoleNames.SchoolAdmin);
                 if (roleId == null)
                     return ConfigError($"Role '{RoleNames.SchoolAdmin}' is missing in lut_roles");
@@ -151,7 +155,18 @@ namespace smss_api_service_layer.service
                     UpdatedAt = now
                 };
 
-                await _repo.AddSchoolWithAdminUserAsync(school, user, subscription);
+                var currentYear = new TbAcademicYears
+                {
+                    SchoolId = schoolId,
+                    YearName = plan.Name,
+                    StartDate = plan.Start,
+                    EndDate = plan.End,
+                    IsCurrent = true,
+                    StatusId = activeStatusId,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                await _repo.AddSchoolWithAdminUserAsync(school, user, subscription, currentYear);
 
                 var recipientEmail = school.Contacts.FirstOrDefault(c => c.IsPrimary)?.Email ?? school.Email;
                 var emailSent = false;
@@ -182,7 +197,9 @@ namespace smss_api_service_layer.service
                     LoginId = user.OrgUserId!,
                     TemporaryPassword = tempPassword,
                     EmailSent = emailSent,
-                    EmailSentTo = emailSent ? recipientEmail : null
+                    EmailSentTo = emailSent ? recipientEmail : null,
+                    AcademicYearName = plan.Name,
+                    Warnings = plan.Warnings
                 });
             }
             catch (DbUpdateException ex) when (IsSchoolIdCollision(ex))

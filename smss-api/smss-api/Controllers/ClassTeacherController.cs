@@ -75,7 +75,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> EligibleTeachers(CancellationToken ct) =>
             Refuse() ?? Reply(await _service.GetEligibleTeachersAsync(User.GetSchoolId(), ct));
 
-        // GET api/ClassTeacher/check?employeeId=DPS001EM001&sectionId=3&academicYearId=1   (year optional: the current year)
+        // GET api/ClassTeacher/check?employeeId=DPS001EM001&sectionId=3&academicYearId=1   (academicYearId is required)
         // "Is this employee the Active class teacher of this section right now?" A School Admin may ask about anyone, a teacher about themselves.
         [HttpGet("check")]
         public async Task<IActionResult> Check([FromQuery] string? employeeId, [FromQuery] long? sectionId, [FromQuery] long? academicYearId, CancellationToken ct)

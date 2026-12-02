@@ -137,7 +137,7 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task The_class_subject_list_is_per_year_and_defaults_to_the_current_year()
+        public async Task The_class_subject_list_is_per_year_and_never_defaults_to_the_current_year()
         {
             using var db = new TaxDb();
             var w = await BuildAsync(db, "ZZS3000004");
@@ -145,7 +145,9 @@ namespace smss_api_tests
             IEnumerable<long> Ids(smss_api_service_layer.dto.ApiResponse<object> r) => ((List<ClassSubjectResponse>)r.Data!).Select(x => x.SubjectId).OrderBy(x => x);
             Assert.Equal(new[] { w.Maths, w.Sci }.OrderBy(x => x), Ids(await svc.GetByClassAsync(w.School, w.Cls, w.Y1)));
             Assert.Equal(new[] { w.Maths, w.Art }.OrderBy(x => x), Ids(await svc.GetByClassAsync(w.School, w.Cls, w.Y2)));
-            Assert.Equal(new[] { w.Maths, w.Sci }.OrderBy(x => x), Ids(await svc.GetByClassAsync(w.School, w.Cls, null)));   // Q9: the current year
+            var none = await svc.GetByClassAsync(w.School, w.Cls, null);                                                        // no default year: 400, nothing read
+            Assert.Equal(400, none.StatusCode);
+            Assert.Equal("academicYearId is required.", none.Message);
             Assert.Equal(400, (await svc.GetByClassAsync(w.School, w.Cls, 999999)).StatusCode);                                // another school's / unknown year
         }
 

@@ -75,5 +75,9 @@ namespace smss_api_service_layer.dto
         public string TemporaryPassword { get; set; } = null!;
         public bool EmailSent { get; set; }
         public string? EmailSentTo { get; set; }
+        /// <summary>The academic year created with the school (always current), named by the server, e.g. "2026-27".</summary>
+        public string? AcademicYearName { get; set; }
+        /// <summary>Things the registrar should know but that did not stop the registration (for example: today is not inside the year).</summary>
+        public List<string> Warnings { get; set; } = new();
     }
 }

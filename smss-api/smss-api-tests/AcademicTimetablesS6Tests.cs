@@ -76,7 +76,7 @@ namespace smss_api_tests
         /// <summary>A timetable that is ACTIVE with the given slots (created through the services, so it is a real one).</summary>
         private static async Task<long> ActiveWith(TaxDb db, World w, long section, string name, params (int day, long period, long subject, string? teacher)[] slots)
         {
-            var created = await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { SectionId = section, TimetableName = name }, default);
+            var created = await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { AcademicYearId = w.Year, SectionId = section, TimetableName = name }, default);
             Assert.True(created.Status, created.Message);
             var id = created.Data!.TimetableId;
             foreach (var s in slots) Assert.True((await V(db).AssignAsync(w.School, TaxDb.UserA, id, Slot(s.day, s.period, s.subject, s.teacher), default)).Status);
@@ -87,7 +87,7 @@ namespace smss_api_tests
 
         private static async Task<long> Draft(TaxDb db, World w, long section, string name, long? clone = null, params (int day, long period, long subject, string? teacher)[] slots)
         {
-            var created = await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { SectionId = section, TimetableName = name, CloneFromTimetableId = clone }, default);
+            var created = await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { AcademicYearId = w.Year, SectionId = section, TimetableName = name, CloneFromTimetableId = clone }, default);
             Assert.True(created.Status, created.Message);
             foreach (var s in slots) Assert.True((await V(db).AssignAsync(w.School, TaxDb.UserA, created.Data!.TimetableId, Slot(s.day, s.period, s.subject, s.teacher), default)).Status);
             return created.Data!.TimetableId;
@@ -184,7 +184,7 @@ namespace smss_api_tests
             Assert.Equal(409, (await V(db).RestoreAsync(w.School, TaxDb.UserA, first, default)).StatusCode);
             Assert.True((await V(db).ActivateAsync(w.School, TaxDb.UserA, first, default)).Status);
             Assert.Equal("ARCHIVED", (await V(db).ListAsync(w.School, w.Year, w.SecA, default)).Data!.Single(t => t.TimetableId == second).State);
-            Assert.Equal(409, (await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { SectionId = w.SecA, TimetableName = "first" }, default)).StatusCode);   // names are unique per section and year, ignoring case
+            Assert.Equal(409, (await V(db).CreateAsync(w.School, TaxDb.UserA, new CreateTimetableRequest { AcademicYearId = w.Year, SectionId = w.SecA, TimetableName = "first" }, default)).StatusCode);   // names are unique per section and year, ignoring case
         }
 
         // ---------------------------------------------------------------- teacher double-booking among ACTIVE timetables

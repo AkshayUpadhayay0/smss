@@ -59,7 +59,7 @@ non-idempotent single-purpose actions (toggle-status, logo upload,
 logo remove, enquiry status change) use `POST` instead, by convention, on this project.
 
 ### What's built and working
-- **School registration** (`SchoolRegistrationController`): tb_schools,
+- **School registration** (`SchoolRegistrationController`): (since 2 Dec 2026 it also creates the school's CURRENT academic year, named by the server, in the same transaction; see `Docs/year-scoped-masters-design.md`) tb_schools,
   tb_school_contacts, tb_users, tb_user_roles. `POST /register` creates
   school + contacts + login user + role assignment in one transaction.
   `school_code` immutable after creation. `school_status_id` is NEVER

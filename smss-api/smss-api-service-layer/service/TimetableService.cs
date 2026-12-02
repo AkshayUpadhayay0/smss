@@ -101,6 +101,7 @@ namespace smss_api_service_layer.service
             {
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<TimetableGridDto>();
+                if (academicYearId == null) return Result<TimetableGridDto>(400, "academicYearId is required.", null);   // the section grid is a setup read: no default year
                 var section = await _repo.GetSectionAsync(schoolId, sectionId, ct);
                 if (section == null) return Result<TimetableGridDto>(404, "Section not found.", null);
                 var (year, error) = await YearAsync(schoolId, academicYearId, ct);

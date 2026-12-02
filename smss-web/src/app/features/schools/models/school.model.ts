@@ -57,6 +57,8 @@ export interface SchoolLocation {
 export interface CreateSchoolRequest extends SchoolBase, SchoolLocation {
   schoolCode: string; // required on create only, immutable after
   contacts: SchoolContact[];
+  /** The school's current academic year; created with the school in one transaction. */
+  currentAcademicYear: CurrentAcademicYearRequest;
 }
 
 export interface UpdateSchoolRequest extends SchoolBase, SchoolLocation {
@@ -92,6 +94,13 @@ export interface WebsiteVisibility {
   showOnWebsite: boolean;
 }
 
+/** The school's first, current academic year, asked at registration. The server names it ("2026-27"); the client never sends a name. */
+export interface CurrentAcademicYearRequest {
+  startYear: number;
+  startDate: string | null; // yyyy-MM-dd, default 1 April of the start year
+  endDate: string | null; // yyyy-MM-dd, default 31 March of the next year
+}
+
 export interface SchoolRegistrationResponse {
   school: SchoolsListModel;
   /** The login id (org user id) the school signs in with — same value as the school id. */
@@ -99,6 +108,10 @@ export interface SchoolRegistrationResponse {
   temporaryPassword: string; // shown once, never fetchable again
   emailSent: boolean;
   emailSentTo?: string | null;
+  /** The academic year created with the school (always current), named by the server. */
+  academicYearName?: string | null;
+  /** Things worth knowing that did not stop the registration (for example: today is not inside the year). */
+  warnings?: string[];
 }
 
 export const CONTACT_TYPES = ['School Owner', 'Principal', 'Accountant', 'Admin Staff'] as const;

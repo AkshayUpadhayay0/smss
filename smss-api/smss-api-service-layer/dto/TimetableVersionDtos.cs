@@ -30,7 +30,7 @@ namespace smss_api_service_layer.dto
 
     public class CreateTimetableRequest
     {
-        /// <summary>Optional: the school's current year when left out.</summary>
+        /// <summary>The academic year to work on. Required: a setup route never defaults to the current year.</summary>
         public long? AcademicYearId { get; set; }
         [Required(ErrorMessage = "Section is required.")] public long? SectionId { get; set; }
         [Required(ErrorMessage = "Name is required."), StringLength(80, ErrorMessage = "The name can be at most 80 characters.")] public string? TimetableName { get; set; }

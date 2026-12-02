@@ -55,6 +55,7 @@ namespace smss_api_service_layer.service
             try
             {
                 var name = req.YearName.Trim();
+                if (AcademicYearRules.CheckName(name, req.StartDate!.Value, req.EndDate!.Value) is { } badName) return Fail(400, badName);
                 if (await _repo.ExistsAsync(schoolId, name)) return Fail(409, DuplicateMessage);
 
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType);
@@ -101,6 +102,7 @@ namespace smss_api_service_layer.service
                 if (year == null) return Fail(404, "Academic year not found");
 
                 var name = req.YearName.Trim();
+                if (AcademicYearRules.CheckName(name, req.StartDate!.Value, req.EndDate!.Value) is { } badName) return Fail(400, badName);
                 if (await _repo.ExistsAsync(schoolId, name, excludeId: id)) return Fail(409, DuplicateMessage);
 
                 var newStart = req.StartDate!.Value;

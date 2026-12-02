@@ -304,7 +304,7 @@ namespace smss_api_tests
 
         private static CreateSchoolRequest NewSchool(string code, string? wa = "+91 98765 00001", bool same = false, decimal? lat = null, decimal? lon = null) => new()
         {
-            SchoolCode = code, SchoolName = "WA test " + code, MobileNumber = "9876500002", WhatsAppNumber = wa, WhatsAppSameAsMobile = same, Latitude = lat, Longitude = lon,
+            SchoolCode = code, SchoolName = "WA test " + code, CurrentAcademicYear = new CurrentAcademicYearRequest { StartYear = smss_api_service_layer.helper.SchoolClock.Today().Year }, MobileNumber = "9876500002", WhatsAppNumber = wa, WhatsAppSameAsMobile = same, Latitude = lat, Longitude = lon,
             Contacts = new() { new SchoolContactRequest { ContactType = "Principal", ContactName = "P", MobileNumber = "9876500003", Email = "p@example.com", IsPrimary = true } },
         };
 

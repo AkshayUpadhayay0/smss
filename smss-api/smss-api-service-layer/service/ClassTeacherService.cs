@@ -221,6 +221,7 @@ namespace smss_api_service_layer.service
         public async Task<ApiResponse<ClassTeacherCheckDto>> CheckAsync(string? schoolId, long callerUserId, bool callerIsSchoolAdmin, string employeeId, long sectionId, long? academicYearId, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<ClassTeacherCheckDto>(400, TenantMessages.NoSchool, null);
+            if (academicYearId is null or <= 0) return Result<ClassTeacherCheckDto>(400, "academicYearId is required.", null);   // a setup route never defaults to the current year
             if (!callerIsSchoolAdmin)
             {
                 // a teacher may ask about themselves only: the employee id is their own login id

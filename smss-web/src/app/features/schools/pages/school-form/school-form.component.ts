@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, com
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, startWith, switchMap, tap } from 'rxjs';
 import { MasterDataService } from '../../../../core/services/master-data.service';
+import { checkRegistrationYear, defaultYearDates, localToday } from '../../../../core/utils/academic-year';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   Breadcrumb,
@@ -78,6 +79,16 @@ export class SchoolFormComponent implements OnInit {
     if (id) void this.router.navigate(['/schools', id, 'whatsapp']);
   }
 
+  // ── The school's current academic year (registration only) ──────────
+  protected readonly yearGroup = this.form.controls.academicYear;
+  private readonly yearValue = toSignal(this.yearGroup.valueChanges.pipe(startWith(null), map(() => this.yearGroup.getRawValue())), { initialValue: this.yearGroup.getRawValue() });
+  /** The server's rules, previewed: the generated name, a blocking error, or the "today is not inside the year" warning. */
+  protected readonly yearCheck = computed(() => {
+    const v = this.yearValue();
+    const raw = String(v.startYear ?? '').trim();
+    return checkRegistrationYear(raw === '' ? null : Number(raw), String(v.startDate ?? ''), String(v.endDate ?? ''), localToday());
+  });
+
   protected readonly isAdd = computed(() => this.mode() === 'add');
   protected readonly isView = computed(() => this.mode() === 'view');
   protected readonly heading = computed(() => TITLES[this.mode()]);
@@ -101,8 +112,16 @@ export class SchoolFormComponent implements OnInit {
     if (this.isAdd()) {
       // A primary contact is mandatory, so the form starts with one (pre-selected as primary).
       this.contacts.push(createContactGroup({ isPrimary: true }), { emitEvent: false });
+      // Picking another start year moves the dates to that year's 1 April to 31 March (they stay editable afterwards)
+      this.yearGroup.controls.startYear.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((raw) => {
+        const y = Number(raw);
+        if (String(raw).trim() !== '' && Number.isInteger(y) && y > 1900 && y < 3000) this.yearGroup.patchValue(defaultYearDates(y));
+      });
       return;
     }
+
+    // Editing or viewing a school never touches its academic year (that is managed under Academic Years)
+    this.yearGroup.disable({ emitEvent: false });
 
     // The UDISE rule is for NEW schools; legacy codes (e.g. "SUAD01") can't be changed, so they must not block saving.
     this.form.controls.schoolCode.disable({ emitEvent: false });
@@ -290,6 +309,10 @@ export class SchoolFormComponent implements OnInit {
     return firstErrorMessage(this.form.controls[name], this.submitted());
   }
 
+  protected yearErr(): string | undefined {
+    return this.submitted() || this.yearGroup.dirty ? this.yearCheck().error ?? undefined : undefined;
+  }
+
   protected cerr(group: ContactGroup, name: keyof ContactGroup['controls']): string | undefined {
     return firstErrorMessage(group.controls[name], this.submitted());
   }
@@ -313,7 +336,7 @@ export class SchoolFormComponent implements OnInit {
     this.submitted.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.toast.error((this.contacts.errors?.['primary'] as string | undefined) ?? 'Please fix the highlighted fields.');
+      this.toast.error((this.contacts.errors?.['primary'] as string | undefined) ?? (this.isAdd() ? this.yearCheck().error : null) ?? 'Please fix the highlighted fields.');
       requestAnimationFrame(() =>
         this.host.nativeElement.querySelector('.control.invalid, .primary-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
       );

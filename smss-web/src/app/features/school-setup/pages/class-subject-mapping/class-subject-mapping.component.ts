@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { YearContextService } from '../../../../core/services/year-context.service';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, SelectComponent, SelectOption } from '../../../../shared/components';
 import { SchoolClass } from '../../models/class.model';
 import { SchoolLookupItem } from '../../models/school-lookup.model';
@@ -19,8 +20,9 @@ interface SubjectOptionView {
 }
 
 /**
- * Which subjects are taught in which class. Pick a class, tick its subjects, Save: the full checkbox state is sent
- * and the server replaces that class's set (a mapping is simply present or absent — no soft status).
+ * Which subjects are taught in which class IN THE VIEWED ACADEMIC YEAR (the year chosen in the top bar). Pick a class, tick its subjects, Save: the full checkbox state is sent
+ * with the viewed year's id and the server replaces that class's set for that year (a mapping is simply present or absent — no soft status).
+ * The page never works without a year: while the years load, or when the school has none, it says so and sends nothing.
  */
 @Component({
   selector: 'app-class-subject-mapping',
@@ -36,6 +38,15 @@ export class ClassSubjectMappingComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly year = inject(YearContextService);
+
+  /** The viewed year's id, or null while it is not known (loading) or there is none. */
+  protected readonly yearId = this.year.viewingYearId;
+  protected readonly yearName = this.year.viewingYearName;
+  protected readonly yearState = this.year.state;
+  /** The page can work: a year is known. */
+  protected readonly hasYear = computed(() => this.yearId() !== null);
+  protected readonly noYearMessage = computed(() => (this.yearState() === 'loading' ? 'Loading the academic year…' : 'There is no academic year to work in. Add one under School Setup → Academic Years first.'));
 
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Class-Subject Mapping' }];
 
@@ -74,9 +85,38 @@ export class ClassSubjectMappingComponent implements OnInit {
 
   protected readonly hasClass = computed(() => this.selectedClassId() !== null);
 
+  private lastYearId: number | null = null;
+
+  constructor() {
+    // The viewing year changed (the top-bar selector): show THAT year's mapping for the class on screen. Unsaved ticks are only discarded after a confirmation.
+    effect(() => {
+      const id = this.yearId();
+      untracked(() => void this.onYearChanged(id));
+    });
+  }
+
   ngOnInit(): void {
     this.loadLookups();
     this.classControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => void this.onClassPicked(value));
+  }
+
+  private async onYearChanged(id: number | null): Promise<void> {
+    const previous = this.lastYearId;
+    if (id === previous) return;
+    if (previous !== null && this.dirty()) {
+      const discard = await this.confirmDialog.confirm({
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved subject changes for the year you were looking at. Switching the academic year will discard them.',
+        confirmText: 'Discard changes',
+        variant: 'danger',
+      });
+      if (!discard) {
+        this.year.select(previous); // put the selector back; nothing was sent
+        return;
+      }
+    }
+    this.lastYearId = id;
+    this.loadMappings(this.selectedClassId());
   }
 
   protected loadLookups(): void {
@@ -117,9 +157,12 @@ export class ClassSubjectMappingComponent implements OnInit {
     this.ticked.set(new Set());
     if (classId === null) return;
 
+    const yearId = this.yearId();
+    if (yearId === null) return; // no year known: nothing is requested (the server would refuse it anyway)
+
     this.loadingMappings.set(true);
     this.mappings
-      .listByClass(classId)
+      .listByClass(classId, yearId)
       .pipe(finalize(() => this.loadingMappings.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (rows) => {
@@ -147,18 +190,19 @@ export class ClassSubjectMappingComponent implements OnInit {
 
   protected save(): void {
     const classId = this.selectedClassId();
-    if (classId === null || this.saving() || !this.dirty()) return;
+    const yearId = this.yearId();
+    if (classId === null || yearId === null || this.saving() || !this.dirty()) return;
 
     this.saving.set(true);
     this.mappings
-      .setSubjects(classId, [...this.ticked()])
+      .setSubjects(classId, [...this.ticked()], yearId)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (rows) => {
           const ids = new Set(rows.map((r) => r.subjectId));
           this.saved.set(ids);
           this.ticked.set(new Set(ids));
-          this.toast.success('Class subjects saved successfully.');
+          this.toast.success(`Class subjects saved for ${this.yearName()}.`);
         },
         error: () => undefined, // already toasted by the interceptor; the ticks stay so nothing is lost
       });

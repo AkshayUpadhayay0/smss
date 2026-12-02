@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, ou
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
+import { academicYearName } from '../../../../core/utils/academic-year';
 import { ButtonComponent, InputComponent, ModalComponent } from '../../../../shared/components';
 import { AcademicYear } from '../../models/academic-year.model';
 import { AcademicYearService } from '../../services/academic-year.service';
@@ -14,9 +15,15 @@ import { AcademicYearService } from '../../services/academic-year.service';
   template: `
     <app-modal [title]="isEdit() ? 'Edit Academic Year' : 'Add Academic Year'" [dismissible]="!saving()" (closed)="closed.emit()">
       <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <app-input label="Year name" [required]="true" placeholder="e.g. 2026-2027" formControlName="yearName" [errorText]="error('yearName')" />
         <app-input label="Start date" type="date" [required]="true" formControlName="startDate" [errorText]="error('startDate')" />
         <app-input label="End date" type="date" [required]="true" formControlName="endDate" [errorText]="error('endDate')" />
+        <p class="year-name" data-year="name">
+          Year name: <strong>{{ generatedName() ?? '-' }}</strong>
+          <span class="muted"> (set from the dates: 2026-27 for a year across two calendar years, 2027 inside one)</span>
+        </p>
+        @if (nameError(); as e) {
+          <p class="year-error" role="alert">{{ e }}</p>
+        }
         <!-- lets Enter submit; the visible button lives in the modal footer -->
         <button type="submit" hidden tabindex="-1"></button>
       </form>
@@ -32,6 +39,19 @@ import { AcademicYearService } from '../../services/academic-year.service';
       display: flex;
       flex-direction: column;
       gap: var(--space-5);
+    }
+    .year-name {
+      margin: 0;
+      font-size: 14px;
+    }
+    .muted {
+      color: var(--color-text-muted);
+      font-size: 12px;
+    }
+    .year-error {
+      margin: 0;
+      color: #b42318;
+      font-size: 13px;
     }
   `,
 })
@@ -50,6 +70,7 @@ export class AcademicYearFormModalComponent implements OnInit {
 
   protected readonly form = new FormGroup(
     {
+      // Filled from the dates and never typed (the server refuses any other name); kept as a control so the request body is unchanged
       yearName: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(20)] }),
       startDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       endDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -57,9 +78,29 @@ export class AcademicYearFormModalComponent implements OnInit {
     { validators: [endAfterStart] },
   );
 
+  private readonly dates = signal({ start: '', end: '' });
+  /** The server's name for the dates on screen, or null while they are incomplete or span more than two calendar years. */
+  protected readonly generatedName = computed(() => academicYearName(this.dates().start, this.dates().end));
+  protected readonly nameError = computed(() => {
+    const { start, end } = this.dates();
+    return start && end && end > start && this.generatedName() === null ? 'An academic year can span at most two calendar years.' : null;
+  });
+
+  constructor() {
+    this.form.valueChanges.subscribe(() => this.syncName());
+  }
+
   ngOnInit(): void {
     const y = this.year();
     if (y) this.form.patchValue({ yearName: y.yearName, startDate: y.startDate.slice(0, 10), endDate: y.endDate.slice(0, 10) });
+    this.syncName();
+  }
+
+  private syncName(): void {
+    const v = this.form.getRawValue();
+    this.dates.set({ start: v.startDate, end: v.endDate });
+    const name = academicYearName(v.startDate, v.endDate) ?? '';
+    if (name !== v.yearName) this.form.controls.yearName.setValue(name, { emitEvent: false });
   }
 
   protected error(name: 'yearName' | 'startDate' | 'endDate'): string | undefined {
@@ -75,7 +116,7 @@ export class AcademicYearFormModalComponent implements OnInit {
     if (this.saving()) return;
     this.submitted.set(true);
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.generatedName() === null) return;
 
     const v = this.form.getRawValue();
     const body = { yearName: v.yearName.trim(), startDate: v.startDate, endDate: v.endDate };

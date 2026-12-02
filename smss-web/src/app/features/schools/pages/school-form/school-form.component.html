@@ -27,6 +27,25 @@
       </p>
     }
 
+    @if (isAdd()) {
+      <app-card title="Current academic year" data-card="academic-year">
+        <div class="grid" [formGroup]="yearGroup">
+          <app-input label="Start year" type="number" [required]="true" placeholder="e.g. 2026" formControlName="startYear" helpText="The calendar year the school's current academic year starts in." />
+          <app-input label="Start date" type="date" [required]="true" formControlName="startDate" helpText="Default: 1 April of the start year." />
+          <app-input label="End date" type="date" [required]="true" formControlName="endDate" helpText="Default: 31 March of the next year." />
+        </div>
+        @if (yearCheck().name; as name) {
+          <p class="year-name" data-year="name">Academic year name: <strong>{{ name }}</strong> <span class="muted">(set by the system from the dates)</span></p>
+        }
+        @if (yearErr(); as e) {
+          <p class="year-error" role="alert" data-year="error">{{ e }}</p>
+        }
+        @if (yearCheck().warning; as w) {
+          <p class="edit-warning" role="note" data-year="warning">{{ w }}</p>
+        }
+      </app-card>
+    }
+
     <app-card title="School Logo">
       <app-logo-upload [currentUrl]="logoUrl()" [disabled]="isView()" (changed)="onLogoChanged($event)" />
     </app-card>
