@@ -16,12 +16,13 @@ namespace smss_api_service_layer.service
     /// </summary>
     public class YearCopyService : IYearCopyService
     {
-        public static readonly string[] Order = { YearCopyRepository.PartClassesSections, YearCopyRepository.PartFeeStructures, YearCopyRepository.PartSubjects, YearCopyRepository.PartSchedules, YearCopyRepository.PartClassTeachers, YearCopyRepository.PartTimetable };
+        public static readonly string[] Order = { YearCopyRepository.PartClassesSections, YearCopyRepository.PartFeeStructures, YearCopyRepository.PartSubjects, YearCopyRepository.PartReportSchemes, YearCopyRepository.PartSchedules, YearCopyRepository.PartClassTeachers, YearCopyRepository.PartTimetable };
         private static readonly Dictionary<string, string> Labels = new()
         {
             [YearCopyRepository.PartClassesSections] = "Classes and sections (with capacity)",
             [YearCopyRepository.PartFeeStructures] = "Fee structures (every line starts on the first day of the target year)",
             [YearCopyRepository.PartSubjects] = "Subjects and section exceptions",
+            [YearCopyRepository.PartReportSchemes] = "Report schemes (terms, exams, subjects; exam dates are not copied)",
             [YearCopyRepository.PartSchedules] = "Bell schedule assignments",
             [YearCopyRepository.PartClassTeachers] = "Class teachers",
             [YearCopyRepository.PartTimetable] = "Timetables (as drafts)",
@@ -32,9 +33,12 @@ namespace smss_api_service_layer.service
         private readonly IYearCopyRepository _repo;
         private readonly ILogger<YearCopyService> _logger;
 
-        public YearCopyService(IYearCopyRepository repo, ILogger<YearCopyService> logger)
+        private readonly IReportSetupRepository _schemes;   // shares the request's DbContext, so it works inside the copy's transaction
+
+        public YearCopyService(IYearCopyRepository repo, IReportSetupRepository schemes, ILogger<YearCopyService> logger)
         {
             _repo = repo;
+            _schemes = schemes;
             _logger = logger;
         }
 
@@ -75,7 +79,10 @@ namespace smss_api_service_layer.service
                     refusal = Refusal(target);
                     if (refusal != null) return refusal;
 
-                    foreach (var part in parts) outcomes.Add((part, await _repo.RunPartAsync(part, schoolId, source, target, userId, ct, part == YearCopyRepository.PartFeeStructures ? decimal.Round(req.FeeIncreasePercent, 2) : 0m)));
+                    foreach (var part in parts)
+                        outcomes.Add((part, part == YearCopyRepository.PartReportSchemes
+                            ? await ReportSchemesAsync(schoolId, source, target, userId, ct)
+                            : await _repo.RunPartAsync(part, schoolId, source, target, userId, ct, part == YearCopyRepository.PartFeeStructures ? decimal.Round(req.FeeIncreasePercent, 2) : 0m)));
                     var dto = Build(source, target, preview, outcomes);
 
                     if (preview)
@@ -119,6 +126,53 @@ namespace smss_api_service_layer.service
                 _logger.LogError(ex, "Error while reading the year copy log");
                 return Result<List<YearCopyLogDto>>(500, "Something went wrong. Please try again later.", null);
             }
+        }
+
+        // ---------------------------------------------------------------- report schemes (the same copy as the "clone" action, one scheme at a time)
+        /// <summary>
+        /// A scheme is copied whole under its own name, or not at all: skipped when the target year already has an Active scheme of that name (so a second run creates nothing), or when
+        /// none of its classes can be taken (not offered in the target year, or already in another scheme there). No existing scheme is changed.
+        /// </summary>
+        private async Task<CopyPartOutcome> ReportSchemesAsync(string schoolId, CopyYear source, CopyYear target, long? userId, CancellationToken ct)
+        {
+            var o = new CopyPartOutcome();
+            var activeId = await _schemes.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct)
+                           ?? throw new InvalidOperationException("The Active status is missing in lut_status");
+            var srcYear = (await _schemes.GetYearAsync(schoolId, source.AcademicYearId, ct))!;
+            var tgtYear = (await _schemes.GetYearAsync(schoolId, target.AcademicYearId, ct))!;
+            var offered = (await _repo.OfferedClassIdsAsync(schoolId, target.AcademicYearId, ct)).ToHashSet();
+            var rows = (await _schemes.ListSchemesAsync(schoolId, source.AcademicYearId, false, activeId, ct)).OrderBy(r => r.Scheme.SchemeName, StringComparer.OrdinalIgnoreCase).ToList();
+            int schemes = 0, classes = 0, terms = 0, exams = 0, subjects = 0;
+
+            foreach (var row in rows)
+            {
+                var name = row.Scheme.SchemeName;
+                if (await _schemes.SchemeNameTakenAsync(schoolId, target.AcademicYearId, name, null, activeId, ct)) { o.SkippedExisting++; continue; }
+                var graph = (await _schemes.LoadGraphAsync(schoolId, row.Scheme.SchemeId, false, ct))!;
+                var wanted = graph.Classes.Select(c => c.ClassId).ToList();
+                var taken = (await _schemes.ClassConflictsAsync(schoolId, target.AcademicYearId, wanted, null, activeId, ct)).Select(c => c.ClassId).ToHashSet();
+                var usable = wanted.Where(c => offered.Contains(c) && !taken.Contains(c)).ToList();
+                if (wanted.Count > 0 && usable.Count == 0)
+                {
+                    o.Skipped.Add(new CopySkip(wanted.All(taken.Contains) ? "Its classes already belong to another scheme in the target year" : "None of its classes can be used in the target year", name));
+                    continue;
+                }
+                var names = await _schemes.ClassNamesAnyStatusAsync(schoolId, wanted, ct);
+                foreach (var c in wanted.Where(c => !usable.Contains(c)))
+                    o.Skipped.Add(new CopySkip(taken.Contains(c) ? "The class already belongs to another scheme in the target year" : "The class is not offered in the target year", $"{names.GetValueOrDefault(c, $"Class #{c}")} in {name}"));
+
+                var copy = await ReportSchemeCloner.CopyAsync(_schemes, schoolId, userId, activeId, graph, srcYear, tgtYear, name, ct, usable);
+                schemes++; classes += copy.Classes; terms += copy.Terms; exams += copy.Exams; subjects += copy.Subjects;
+                if (copy.SubjectsNotMapped > 0) o.Skipped.Add(new CopySkip("A subject is no longer taught in its class in the target year", $"{copy.SubjectsNotMapped} in {name}"));
+                o.Samples.Add($"{name}: {copy.Classes} class(es), {copy.Terms} term(s), {copy.Exams} exam(s), {copy.Subjects} subject(s)");
+            }
+            _repo.ClearTracker();   // a preview rolls back: nothing may stay tracked
+            o.Created["report schemes"] = schemes;
+            o.Created["scheme classes"] = classes;
+            o.Created["terms"] = terms;
+            o.Created["exams"] = exams;
+            o.Created["scheme subjects"] = subjects;
+            return o;
         }
 
         // ---------------------------------------------------------------- helpers

@@ -218,7 +218,7 @@ export interface AssignClassTeacherRequest {
 
 // ---------------- S7: copy configuration from another academic year (mirrors YearCopyResultDto / YearCopyLogDto)
 
-export type CopyPart = 'CLASSES_SECTIONS' | 'SUBJECTS' | 'SCHEDULES' | 'CLASS_TEACHERS' | 'TIMETABLE' | 'FEE_STRUCTURES';
+export type CopyPart = 'CLASSES_SECTIONS' | 'SUBJECTS' | 'SCHEDULES' | 'CLASS_TEACHERS' | 'TIMETABLE' | 'FEE_STRUCTURES' | 'REPORT_SCHEMES';
 
 export interface YearCopyCount { kind: string; count: number }
 

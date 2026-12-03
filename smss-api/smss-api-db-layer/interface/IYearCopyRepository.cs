@@ -23,6 +23,7 @@ namespace smss_api_db_layer.@interface
     // Every method takes the school id: another school's years and rows can never be reached through this repository.
     public interface IYearCopyRepository
     {
+        Task<List<long>> OfferedClassIdsAsync(string schoolId, long academicYearId, CancellationToken ct);
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
         /// <summary>The per-school academic-setup lock (transaction scoped), the same one every other multi-row setup save takes.</summary>
         Task LockSchoolAsync(string schoolId, CancellationToken ct);

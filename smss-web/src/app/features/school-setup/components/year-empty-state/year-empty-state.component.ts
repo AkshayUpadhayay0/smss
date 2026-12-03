@@ -17,8 +17,8 @@ export const SETUP_AREAS: Record<SetupArea, { noun: string; count: keyof YearSet
   schedules: { noun: 'bell schedule assignments', count: 'schedulesAssigned', parts: ['SCHEDULES'] },
   timetables: { noun: 'timetables', count: 'timetables', parts: ['TIMETABLE'] },
   feeStructures: { noun: 'fee structures', count: 'feeStructures', parts: ['FEE_STRUCTURES'] },
-  // report schemes have no year-copy part yet (a later stage): the card only explains
-  reportSchemes: { noun: 'report schemes', count: 'reportSchemes', parts: [] },
+  // a scheme takes only classes the year offers and subjects mapped to them, so those parts come with it
+  reportSchemes: { noun: 'report schemes', count: 'reportSchemes', parts: ['CLASSES_SECTIONS', 'SUBJECTS', 'REPORT_SCHEMES'] },
 };
 
 /**

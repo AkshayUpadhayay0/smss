@@ -15,7 +15,7 @@ namespace smss_api_db_layer.repository
     /// </summary>
     public class YearCopyRepository : IYearCopyRepository
     {
-        public const string PartClassesSections = "CLASSES_SECTIONS", PartSubjects = "SUBJECTS", PartSchedules = "SCHEDULES", PartClassTeachers = "CLASS_TEACHERS", PartTimetable = "TIMETABLE", PartFeeStructures = "FEE_STRUCTURES";
+        public const string PartClassesSections = "CLASSES_SECTIONS", PartSubjects = "SUBJECTS", PartSchedules = "SCHEDULES", PartClassTeachers = "CLASS_TEACHERS", PartTimetable = "TIMETABLE", PartFeeStructures = "FEE_STRUCTURES", PartReportSchemes = "REPORT_SCHEMES";
 
         private const string Act = "(SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status')";
         private const string Exists = "EXISTS";
@@ -37,6 +37,11 @@ namespace smss_api_db_layer.repository
             var y = await _db.AcademicYears.AsNoTracking().Where(x => x.SchoolId == schoolId && x.AcademicYearId == academicYearId).FirstOrDefaultAsync(ct);
             return y == null ? null : new CopyYear(y.AcademicYearId, y.YearName, y.StartDate, y.ClosedAt != null, y.StatusId == activeId);
         }
+
+        /// <summary>The classes the year offers (used by the report scheme part: a scheme only takes classes the target year has).</summary>
+        public async Task<List<long>> OfferedClassIdsAsync(string schoolId, long academicYearId, CancellationToken ct) =>
+            await _db.Database.SqlQueryRaw<long>($@"SELECT t.class_id AS ""Value"" FROM public.tb_academic_year_classes t WHERE t.school_id = @school AND t.academic_year_id = @year AND t.status_id = {Act}",
+                new NpgsqlParameter("school", schoolId), new NpgsqlParameter("year", academicYearId)).ToListAsync(ct);
 
         public async Task AddLogAsync(TbYearCopyLog log, CancellationToken ct) => await _db.YearCopyLogs.AddAsync(log, ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);

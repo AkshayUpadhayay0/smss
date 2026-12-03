@@ -32,7 +32,7 @@ describe('helpers', () => {
     expect(rowsLabel(5)).toBe('5 rows');
   });
   it('lists the parts in dependency order', () => {
-    expect(PART_CHOICES.map((c) => c.part)).toEqual(['CLASSES_SECTIONS', 'FEE_STRUCTURES', 'SUBJECTS', 'SCHEDULES', 'CLASS_TEACHERS', 'TIMETABLE']);
+    expect(PART_CHOICES.map((c) => c.part)).toEqual(['CLASSES_SECTIONS', 'FEE_STRUCTURES', 'SUBJECTS', 'REPORT_SCHEMES', 'SCHEDULES', 'CLASS_TEACHERS', 'TIMETABLE']);
   });
 });
 
@@ -59,7 +59,7 @@ describe('YearCopyWizardComponent', () => {
     const sel = root().querySelector('[data-source]') as HTMLSelectElement;
     expect(sel.value).toBe('6');
     expect(Array.from(sel.options).map((o) => o.value)).toEqual(['5', '6']);
-    expect(root().querySelectorAll('[data-part]:checked').length).toBe(5);
+    expect(root().querySelectorAll('[data-part]:checked').length).toBe(6);
     expect((root().querySelector('[data-part="FEE_STRUCTURES"]') as HTMLInputElement).checked).toBe(false);   // fees are opt-in
   });
 
@@ -70,7 +70,7 @@ describe('YearCopyWizardComponent', () => {
     fixture.detectChanges();
     button('Preview').click();
     const req = http.expectOne(URL('preview'));
-    expect(req.request.body).toEqual({ parts: ['CLASSES_SECTIONS', 'SUBJECTS', 'SCHEDULES'], feeIncreasePercent: 0 });
+    expect(req.request.body).toEqual({ parts: ['CLASSES_SECTIONS', 'SUBJECTS', 'REPORT_SCHEMES', 'SCHEDULES'], feeIncreasePercent: 0 });
     req.flush(envelope(result(true, [part('CLASSES_SECTIONS', { created: 5, details: [{ kind: 'classes', count: 2 }, { kind: 'sections', count: 3 }], skipped: [{ reason: 'The class is inactive', count: 1, examples: ['Class 3'] }], skippedWithReason: 1 }), part('SUBJECTS', { created: 6, skippedExisting: 2 }), part('SCHEDULES')])));
     fixture.detectChanges();
     expect(root().querySelector('[data-verdict]')?.textContent).toContain('11 rows');
@@ -88,7 +88,8 @@ describe('YearCopyWizardComponent', () => {
     button('Copy now').click();
     const req = http.expectOne(URL('apply'));
     expect(req.request.body.confirm).toBe(true);
-    expect(req.request.body.parts.length).toBe(5);
+    expect(req.request.body.parts.length).toBe(6);
+    expect(req.request.body.parts).toContain('REPORT_SCHEMES');
     req.flush(envelope(result(false, [part('SUBJECTS', { created: 4 })])));
     fixture.detectChanges();
     expect(root().querySelector('[data-done]')?.textContent).toContain('4 rows added to 2027-28');

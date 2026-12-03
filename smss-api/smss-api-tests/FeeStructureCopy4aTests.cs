@@ -20,7 +20,11 @@ namespace smss_api_tests
         private static readonly string[] ClassesAndFees = { "CLASSES_SECTIONS", "FEE_STRUCTURES" };
         private static readonly string[] FeesOnly = { "FEE_STRUCTURES" };
 
-        private static YearCopyService Copy(TaxDb db) => new(new YearCopyRepository(db.Ctx()), NullLogger<YearCopyService>.Instance);
+        private static YearCopyService Copy(TaxDb db)
+        {
+            var ctx = db.Ctx();
+            return new(new YearCopyRepository(ctx), new ReportSetupRepository(ctx), NullLogger<YearCopyService>.Instance);
+        }
         private static YearCopyRequest Req(decimal pct = 0, bool confirm = true, string[]? parts = null) => new() { Parts = (parts ?? ClassesAndFees).ToList(), Confirm = confirm, FeeIncreasePercent = pct };
 
         private sealed class World

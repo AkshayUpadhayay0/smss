@@ -527,62 +527,10 @@ namespace smss_api_service_layer.service
                 var name = string.IsNullOrWhiteSpace(req.Name) ? Fit($"{src.Scheme.SchemeName} (copy)", 80) : req.Name.Trim();
                 if (await _repo.SchemeNameTakenAsync(schoolId, year.AcademicYearId, name, null, active.Value, ct)) return Result<SchemeDto>(409, $"A scheme named \"{name}\" already exists for {year.YearName}.", null);
 
-                var warnings = new List<string>();
-                var classIds = new List<long>();
-                if (sameYear) warnings.Add("The copy has no classes: a class can be in only one scheme per academic year. Choose its classes next.");
-                else
-                {
-                    var conflicts = await _repo.ClassConflictsAsync(schoolId, year.AcademicYearId, src.Classes.Select(c => c.ClassId).ToList(), null, active.Value, ct);
-                    var taken = conflicts.Select(c => c.ClassId).ToHashSet();
-                    classIds = src.Classes.Select(c => c.ClassId).Where(c => !taken.Contains(c)).ToList();
-                    if (taken.Count > 0) warnings.Add($"{taken.Count} class(es) were not copied because they already belong to another scheme in {year.YearName}.");
-                }
-                var yearShift = year.StartDate.Year - srcYear.StartDate.Year;   // whole calendar years, so 31 March stays 31 March (a leap year would move it by a day)
-                DateOnly Move(DateOnly d) { var m = sameYear ? d : d.AddYears(yearShift); return m < year.StartDate ? year.StartDate : m > year.EndDate ? year.EndDate : m; }
-
-                var mapped = (await _repo.MappedSubjectsAsync(schoolId, year.AcademicYearId, classIds, active.Value, ct)).Select(m => (m.ClassId, m.SubjectId)).ToHashSet();
                 await using var tx = await _repo.BeginTransactionAsync(ct);
-                var now = DateTime.UtcNow;
-                var scheme = new TbReportScheme
-                {
-                    SchoolId = schoolId, AcademicYearId = year.AcademicYearId, SchemeName = name, EvaluationMode = src.Scheme.EvaluationMode, GradeScaleId = src.Scheme.GradeScaleId, YearCombine = src.Scheme.YearCombine,
-                    SubjectPassPercent = src.Scheme.SubjectPassPercent, OverallPassPercent = src.Scheme.OverallPassPercent, ShowRank = src.Scheme.ShowRank, RankScope = src.Scheme.RankScope,
-                    AttendanceSource = src.Scheme.AttendanceSource, PercentageRounding = src.Scheme.PercentageRounding, TemplateKey = src.Scheme.TemplateKey, StatusId = active.Value,
-                    CreatedBy = userId, UpdatedBy = userId, CreatedAt = now, UpdatedAt = now
-                };
-                _repo.Add(scheme);
-                await _repo.SaveChangesAsync(ct);
-                var sid = scheme.SchemeId;
-                _repo.AddRange(classIds.Select(c => (object)new TbReportSchemeClass { SchemeId = sid, SchoolId = schoolId, AcademicYearId = year.AcademicYearId, ClassId = c, CreatedAt = now }));
-
-                var termMap = new Dictionary<long, TbReportTerm>();
-                foreach (var t in src.Terms) termMap[t.TermId] = new TbReportTerm { SchemeId = sid, SchoolId = schoolId, TermName = t.TermName, Sequence = t.Sequence, StartDate = Move(t.StartDate), EndDate = Move(t.EndDate), YearWeight = t.YearWeight };
-                _repo.AddRange(termMap.Values);
-                await _repo.SaveChangesAsync(ct);
-                var examMap = new Dictionary<long, TbReportExam>();
-                foreach (var e in src.Exams) examMap[e.ExamId] = new TbReportExam { TermId = termMap[e.TermId].TermId, SchemeId = sid, SchoolId = schoolId, ExamName = e.ExamName, Sequence = e.Sequence, DefaultMaxMarks = e.DefaultMaxMarks, WeightPoints = e.WeightPoints };
-                _repo.AddRange(examMap.Values);
-
-                var subjectMap = new Dictionary<long, TbReportSchemeSubject>();
-                var skipped = 0;
-                foreach (var s in src.Subjects.Where(s => classIds.Contains(s.ClassId)))
-                {
-                    if (!mapped.Contains((s.ClassId, s.SubjectId))) { skipped++; continue; }
-                    subjectMap[s.SchemeSubjectId] = new TbReportSchemeSubject { SchemeId = sid, SchoolId = schoolId, ClassId = s.ClassId, SubjectId = s.SubjectId, DisplayOrder = s.DisplayOrder, LabelOverride = s.LabelOverride, IncludeInTotal = s.IncludeInTotal };
-                }
-                if (skipped > 0) warnings.Add($"{skipped} subject(s) were not copied because they are no longer taught in their class (Class-Subject Mapping).");
-                _repo.AddRange(subjectMap.Values);
-                await _repo.SaveChangesAsync(ct);
-
-                _repo.AddRange(src.Cells.Where(c => subjectMap.ContainsKey(c.SchemeSubjectId)).Select(c => (object)new TbReportExamSubject
-                {
-                    ExamId = examMap[c.ExamId].ExamId, SchemeId = sid, SchoolId = schoolId, SchemeSubjectId = subjectMap[c.SchemeSubjectId].SchemeSubjectId, ClassId = c.ClassId, MaxMarks = c.MaxMarks, WeightPoints = c.WeightPoints, EntryMode = c.EntryMode
-                }));
-                _repo.AddRange(src.Skills.Where(k => subjectMap.ContainsKey(k.SchemeSubjectId)).Select(k => (object)new TbReportSubjectSkill { SchemeSubjectId = subjectMap[k.SchemeSubjectId].SchemeSubjectId, SchemeId = sid, SchoolId = schoolId, SkillName = k.SkillName, Sequence = k.Sequence }));
-                // exam dates are NOT copied: they belong to the year being planned
-                await _repo.SaveChangesAsync(ct);
+                var copy = await ReportSchemeCloner.CopyAsync(_repo, schoolId, userId, active.Value, src, srcYear, year, name, ct);
                 await tx.CommitAsync(ct);
-                return await DetailAsync(schoolId, sid, 201, "Report scheme copied.", warnings, ct);
+                return await DetailAsync(schoolId, copy.SchemeId, 201, "Report scheme copied.", copy.Warnings, ct);
             }
             catch (DbUpdateException ex) when (IsName(ex)) { return Result<SchemeDto>(409, "A scheme with that name already exists for that academic year.", null); }
             catch (Exception ex) { return Error<SchemeDto>(ex, "cloning a report scheme"); }

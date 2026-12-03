@@ -111,11 +111,11 @@ describe('YearEmptyStateComponent (a year with nothing set up)', () => {
     expect(el().querySelector('[data-action="copy"]')).toBeNull();
   });
 
-  it('a report-scheme screen explains but offers no copy (there is no year-copy part for them yet)', () => {
+  it('a report-scheme screen offers the copy of last year schemes', () => {
     start('reportSchemes');
     answer(summary({ previousCounts: { ...zero, reportSchemes: 3 } }));
     expect(el().querySelector('[data-empty="previous"]')!.textContent).toContain('3 report schemes');
-    expect(el().querySelector('[data-action="copy"]')).toBeNull();
+    expect(el().querySelector('[data-action="copy"]')).not.toBeNull();
   });
 
   it('a failed read shows nothing (the screen keeps its own message)', () => {

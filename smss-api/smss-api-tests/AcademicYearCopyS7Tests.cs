@@ -17,7 +17,11 @@ namespace smss_api_tests
         private const string Inactive = "(select sid from lut_status where sname='Inactive' and stype='general status')";
         private static readonly string[] All = { "CLASSES_SECTIONS", "SUBJECTS", "SCHEDULES", "CLASS_TEACHERS", "TIMETABLE" };
 
-        private static YearCopyService Copy(TaxDb db) => new(new YearCopyRepository(db.Ctx()), NullLogger<YearCopyService>.Instance);
+        private static YearCopyService Copy(TaxDb db)
+        {
+            var ctx = db.Ctx();
+            return new(new YearCopyRepository(ctx), new ReportSetupRepository(ctx), NullLogger<YearCopyService>.Instance);
+        }
         private static TimetableVersionService Tt(TaxDb db) => new(new TimetableRepository(db.Ctx()), NullLogger<TimetableVersionService>.Instance);
         private static YearCopyRequest Req(string[]? parts = null, bool confirm = true) => new() { Parts = (parts ?? All).ToList(), Confirm = confirm };
         private static TimeOnly Tm(string s) => TimeOnly.Parse(s);

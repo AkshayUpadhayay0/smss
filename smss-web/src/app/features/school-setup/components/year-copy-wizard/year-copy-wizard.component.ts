@@ -13,6 +13,7 @@ export const PART_CHOICES: PartChoice[] = [
   { part: 'CLASSES_SECTIONS', label: 'Classes and sections', hint: 'Which classes and sections run this year, with their capacity.' },
   { part: 'FEE_STRUCTURES', label: 'Fee structures', hint: 'The fee structure of each class; every line starts on the first day of the year. Classes not offered this year are left out.' },
   { part: 'SUBJECTS', label: 'Subjects', hint: 'The subjects of each class, and the sections that differ.' },
+  { part: 'REPORT_SCHEMES', label: 'Report schemes', hint: 'Terms, exams and subjects of each report scheme, with dates moved to this year. Exam dates and report cards are not copied.' },
   { part: 'SCHEDULES', label: 'Bell schedule assignments', hint: 'Which schedule each class follows on each day.' },
   { part: 'CLASS_TEACHERS', label: 'Class teachers', hint: 'Only teachers who are still active; they start on the first day of the year.' },
   { part: 'TIMETABLE', label: 'Timetables', hint: 'Copied as drafts, never activated. A teacher who is no longer active leaves the slot open.' },
