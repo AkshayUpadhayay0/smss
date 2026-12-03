@@ -45,8 +45,11 @@ Run each with `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f Docs/<file
 | 29 | `smss-st-8b2-RUN-ME.sql` | none | yes (26 Nov, backup taken, two runs, fingerprint identical) | 8b follow-up (three optional school fields: affiliation number, UDISE code, board school code) |
 | 30 | `smss-st-8c-RUN-ME.sql` | none | yes (26 Nov, backup taken, two runs, fingerprint clean) | 8c (mid-year section change history) |
 | 31 | `smss-fee-receipt-snapshot-RUN-ME.sql` | tax types (1) | **no** (scratch only so far) | receipts print as they were taken (3 Dec 2026, branch `02_Dec`) |
+| 32 | `smss-late-fee-versions-RUN-ME.sql` (take a pg_dump first) | 5a-1 (25) | **no** (scratch only so far) | late fee rule versions by effective date (3 Dec 2026, branch `02_Dec`) |
 
 Script 31 was added on 3 Dec 2026; it was run twice on a scratch template (the second run says ALREADY MIGRATED).
+
+Script 32 was added on 3 Dec 2026; it was run twice on a scratch template after a pg_dump (the second run says ALREADY MIGRATED). It turns each existing rule into version 1, effective from the beginning, so nothing changes for existing data. Deploy the API build right after it: a rule saved on the old build after the script has run is not carried over.
 
 Stage 8 scripts 27 to 30 were added after the scratch proof in section 1; it was run twice on a scratch copy of the 6a template (second run prints ALREADY MIGRATED).
 
