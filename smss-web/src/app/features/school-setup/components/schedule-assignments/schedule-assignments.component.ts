@@ -63,6 +63,11 @@ export class ScheduleAssignmentsComponent {
 
   protected readonly locked = computed(() => this.readOnly() || this.data()?.isClosed === true);
   protected readonly dirty = computed(() => JSON.stringify(this.rows()) !== this.savedKey());
+
+  /** Rows that differ from what is saved (asked by the page before it changes year). */
+  hasUnsavedChanges(): boolean {
+    return this.savedKey() !== '' && this.dirty();
+  }
   protected readonly duplicates = computed(() => duplicateKeys(this.rows()));
   protected readonly defaultName = computed(() => this.data()?.schedules.find((s) => s.isDefault)?.scheduleName ?? 'the default schedule');
   protected readonly onlyOneSchedule = computed(() => (this.data()?.schedules.length ?? 0) <= 1);

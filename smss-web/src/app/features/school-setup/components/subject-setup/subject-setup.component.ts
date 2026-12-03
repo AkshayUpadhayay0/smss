@@ -87,6 +87,11 @@ export class SubjectSetupComponent {
     });
   }
 
+  /** Ticks that differ from what is saved (asked by the page before it changes year). */
+  hasUnsavedChanges(): boolean {
+    return this.data() != null && this.dirty();
+  }
+
   protected load(classId: number): void {
     this.loading.set(true);
     this.loadFailed.set(false);

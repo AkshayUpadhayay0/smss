@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
-import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
+import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
+import { YearContextService } from '../../../../core/services/year-context.service';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
 import { AcademicYear } from '../../models/academic-year.model';
 import { ClassDraft, SaveYearOfferingRequest, SectionDraft, YearCopyLog, YearOffering } from '../../models/academic-setup.model';
@@ -78,7 +79,45 @@ export class AcademicSetupComponent implements OnInit {
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Academic Setup' }];
   /** Not shown: it holds the app's viewing year (the top-bar selector), so the loading logic below stays one path. */
   protected readonly yearControl = new FormControl('', { nonNullable: true });
-  private readonly viewing = syncYearControl(this.yearControl);
+  private readonly viewing = inject(YearContextService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
+  /** The tick screens that can hold unsaved work (present only while their tab is open). */
+  private readonly subjectTab = viewChild(SubjectSetupComponent);
+  private readonly assignmentTab = viewChild(ScheduleAssignmentsComponent);
+  private asking = false;
+
+  constructor() {
+    effect(() => {
+      const id = this.viewing.viewingYearId();
+      if (id !== null) untracked(() => void this.followYear(String(id)));
+    });
+  }
+
+  /** Follows the top-bar year. With unsaved ticks it asks first; "stay" puts the top bar back on the year being set up. */
+  private async followYear(id: string): Promise<void> {
+    const shown = this.yearControl.value;
+    if (id === shown || this.asking) return;
+    if (shown && this.hasUnsavedChanges()) {
+      this.asking = true;
+      const discard = await this.confirmDialog.confirm({
+        title: 'Change year without saving?',
+        message: 'You have changes that are not saved. If you change the year now they are lost.',
+        confirmText: 'Change year without saving',
+        cancelText: 'Stay on this year',
+        variant: 'danger',
+      });
+      this.asking = false;
+      if (!discard) {
+        this.viewing.select(shown);
+        return;
+      }
+    }
+    this.yearControl.setValue(id);
+  }
+
+  private hasUnsavedChanges(): boolean {
+    return (this.offering() != null && this.dirty()) || !!this.subjectTab()?.hasUnsavedChanges() || !!this.assignmentTab()?.hasUnsavedChanges();
+  }
   protected readonly yearList = signal<AcademicYear[]>([]);
   private readonly selectedYear = signal('');
   protected readonly yearName = computed(() => this.yearList().find((y) => String(y.academicYearId) === this.selectedYear())?.yearName ?? '');
@@ -121,7 +160,7 @@ export class AcademicSetupComponent implements OnInit {
         this.yearList.set(list);
         const first = list.find((y) => y.isCurrent) ?? list[0];
         // fallback only (the viewing year is not available: no selector or the years failed there): the school's current year
-        if (first && !this.viewing.usable() && !this.viewing.waiting()) this.yearControl.setValue(String(first.academicYearId));
+        if (first && this.viewing.state() !== 'ready' && this.viewing.state() !== 'loading') this.yearControl.setValue(String(first.academicYearId));
       },
       error: () => this.yearsFailed.set(true),   // already toasted by the interceptor
     });
