@@ -1,10 +1,10 @@
-import { ViewingYearBannerComponent } from '../../../../shared/components/viewing-year-banner/viewing-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
 import { CardComponent, PageHeaderComponent, SelectComponent, SelectOption } from '../../../../shared/components';
 import { AcademicYearService } from '../../../school-setup/services/academic-year.service';
+import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
 import { ClassService } from '../../../school-setup/services/class.service';
 import { SectionService } from '../../../school-setup/services/section.service';
 import { Section } from '../../../school-setup/models/section.model';
@@ -14,19 +14,18 @@ import { TimetableVersionsComponent } from '../../components/timetable-versions/
 import { TimetableCell, TimetableGrid, TimetableRow, TimetableSummary } from '../../models/timetable.model';
 import { TimetableService } from '../../services/timetable.service';
 
-/** School Admin: pick a year, class and section, then click any cell of the weekly grid to assign / change / clear it. */
+/** School Admin: the year is the one chosen in the top bar; pick a class and section, then click any cell of the weekly grid to assign / change / clear it. */
 @Component({
   selector: 'app-timetable-admin',
-  imports: [ViewingYearBannerComponent, ReactiveFormsModule, CardComponent, PageHeaderComponent, SelectComponent, TimetableGridComponent, SlotModalComponent, TimetableVersionsComponent],
+  imports: [ReactiveFormsModule, CardComponent, PageHeaderComponent, SelectComponent, TimetableGridComponent, SlotModalComponent, TimetableVersionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './timetable-admin.component.scss',
   template: `
     <app-page-header title="Timetable" subtitle="Plan each section's week: subject, teacher and room for every period" icon="calendar" [breadcrumbs]="breadcrumbs" />
-<app-viewing-year-banner />
 
     <app-card>
+      <p class="note" data-year="viewing">Timetables of <strong>{{ yearName() || '…' }}</strong> (change the year in the top bar).</p>
       <div class="pickers">
-        <app-select label="Academic year" placeholder="Select year…" [options]="yearOptions()" [formControl]="yearControl" />
         <app-select label="Class" placeholder="Select class…" [options]="classOptions()" [formControl]="classControl" />
         <app-select label="Section" placeholder="Select section…" [options]="sectionOptions()" [formControl]="sectionControl" />
       </div>
@@ -49,7 +48,7 @@ import { TimetableService } from '../../services/timetable.service';
 
     <app-card>
       @if (!sectionId()) {
-        <p class="note">Choose an academic year, a class and a section to see its timetable.</p>
+        <p class="note">Choose a class and a section to see its timetable.</p>
       } @else if (versions().length === 0 && !loading()) {
         <p class="note">No timetable to show yet. Create one above.</p>
       } @else if (loading()) {
@@ -84,11 +83,14 @@ export class TimetableAdminComponent implements OnInit {
 
   protected readonly breadcrumbs = [{ label: 'Timetable' }];
 
+  /** Not shown: it holds the app's viewing year (the top-bar selector). */
   protected readonly yearControl = new FormControl('', { nonNullable: true });
+  private readonly viewing = syncYearControl(this.yearControl);
+  private readonly yearNames = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly yearName = computed(() => this.yearNames().get(this.yearId()) ?? '');
   protected readonly classControl = new FormControl('', { nonNullable: true });
   protected readonly sectionControl = new FormControl('', { nonNullable: true });
 
-  protected readonly yearOptions = signal<SelectOption[]>([]);
   private readonly closedYears = signal<Set<string>>(new Set());
   protected readonly classOptions = signal<SelectOption[]>([]);
   private readonly allSections = signal<Section[]>([]);
@@ -134,7 +136,7 @@ export class TimetableAdminComponent implements OnInit {
         next: ({ years, classes, sections }) => {
           const activeYears = years.filter((y) => y.statusName === 'Active');
           this.closedYears.set(new Set(years.filter((y) => y.isClosed).map((y) => String(y.academicYearId))));
-          this.yearOptions.set(activeYears.map((y) => ({ label: y.isCurrent ? `${y.yearName} (current)` : y.yearName, value: String(y.academicYearId) })));
+          this.yearNames.set(new Map(years.map((y) => [String(y.academicYearId), y.yearName])));
           this.classOptions.set(
             [...classes]
               .filter((c) => c.statusName === 'Active')
@@ -143,7 +145,8 @@ export class TimetableAdminComponent implements OnInit {
           );
           this.allSections.set(sections);
           const year = activeYears.find((y) => y.isCurrent) ?? activeYears[0];
-          if (year) this.yearControl.setValue(String(year.academicYearId));
+          // fallback only (no viewing year to follow): the school's current year
+          if (year && !this.viewing.usable() && !this.viewing.waiting()) this.yearControl.setValue(String(year.academicYearId));
         },
         error: () => undefined, // already toasted by the interceptor
       });

@@ -91,6 +91,8 @@ export class HomeworkFormModalComponent implements OnInit {
   readonly isAdmin = input(false);
   readonly academicYearId = input<number>(0);
   readonly academicYearName = input('');
+  /** The year covering today: the year whose subjects and teachers a School Admin is offered for a section (null = no year covers today). */
+  readonly lookupYearId = input<number | null>(null);
   /** A Teacher's own section + subject pairs (from their timetable). Unused for a School Admin. */
   readonly combos = input<TeachingCombo[]>([]);
 
@@ -160,7 +162,8 @@ export class HomeworkFormModalComponent implements OnInit {
       this.form.controls.sectionId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((section) => {
         this.form.controls.subjectId.setValue('');
         this.lookups.set(null);
-        if (this.isAdmin() && section) this.timetable.lookups(Number(section)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.lookups.set(l), error: () => undefined });
+        const lookupYear = this.lookupYearId();
+        if (this.isAdmin() && section && lookupYear !== null) this.timetable.lookups(Number(section), lookupYear).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.lookups.set(l), error: () => undefined });
       });
       // a single choice needs no click
       if (!this.isAdmin() && this.sectionOptions().length === 1) this.form.controls.sectionId.setValue(this.sectionOptions()[0].value);

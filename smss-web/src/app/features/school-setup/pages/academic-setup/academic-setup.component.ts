@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, SelectComponent, SelectOption } from '../../../../shared/components';
+import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
+import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
 import { AcademicYear } from '../../models/academic-year.model';
 import { ClassDraft, SaveYearOfferingRequest, SectionDraft, YearCopyLog, YearOffering } from '../../models/academic-setup.model';
 import { AcademicSetupService } from '../../services/academic-setup.service';
@@ -63,7 +64,7 @@ export function toRequest(drafts: ClassDraft[]): SaveYearOfferingRequest {
  */
 @Component({
   selector: 'app-academic-setup',
-  imports: [DatePipe, ReactiveFormsModule, ButtonComponent, CardComponent, ClassTeacherSetupComponent, IconComponent, PageHeaderComponent, ScheduleAssignmentsComponent, ScheduleManagerComponent, SelectComponent, SubjectSetupComponent],
+  imports: [DatePipe, ReactiveFormsModule, ButtonComponent, CardComponent, ClassTeacherSetupComponent, IconComponent, PageHeaderComponent, ScheduleAssignmentsComponent, ScheduleManagerComponent, SubjectSetupComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './academic-setup.component.scss',
   templateUrl: './academic-setup.component.html',
@@ -75,9 +76,12 @@ export class AcademicSetupComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Academic Setup' }];
+  /** Not shown: it holds the app's viewing year (the top-bar selector), so the loading logic below stays one path. */
   protected readonly yearControl = new FormControl('', { nonNullable: true });
-  protected readonly yearOptions = signal<SelectOption[]>([]);
-  private readonly yearList = signal<AcademicYear[]>([]);
+  private readonly viewing = syncYearControl(this.yearControl);
+  protected readonly yearList = signal<AcademicYear[]>([]);
+  private readonly selectedYear = signal('');
+  protected readonly yearName = computed(() => this.yearList().find((y) => String(y.academicYearId) === this.selectedYear())?.yearName ?? '');
 
   protected readonly loadingYears = signal(true);
   protected readonly yearsFailed = signal(false);
@@ -103,6 +107,7 @@ export class AcademicSetupComponent implements OnInit {
 
   ngOnInit(): void {
     this.yearControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+      this.selectedYear.set(id);
       if (id) this.loadOffering(Number(id));
     });
     this.loadYears();
@@ -114,9 +119,9 @@ export class AcademicSetupComponent implements OnInit {
     this.years.list().pipe(finalize(() => this.loadingYears.set(false))).subscribe({
       next: (list) => {
         this.yearList.set(list);
-        this.yearOptions.set(list.map((y) => ({ label: this.yearLabel(y), value: String(y.academicYearId) })));
         const first = list.find((y) => y.isCurrent) ?? list[0];
-        if (first) this.yearControl.setValue(String(first.academicYearId));
+        // fallback only (the viewing year is not available: no selector or the years failed there): the school's current year
+        if (first && !this.viewing.usable() && !this.viewing.waiting()) this.yearControl.setValue(String(first.academicYearId));
       },
       error: () => this.yearsFailed.set(true),   // already toasted by the interceptor
     });
@@ -142,10 +147,6 @@ export class AcademicSetupComponent implements OnInit {
     const drafts = toDrafts(o);
     this.draft.set(drafts);
     this.savedKey.set(this.key(drafts));
-  }
-
-  private yearLabel(y: AcademicYear): string {
-    return `${y.yearName}${y.isCurrent ? ' (current)' : ''}${y.isClosed ? ' (closed)' : ''}`;
   }
 
   /** What makes two drafts "the same": what is offered and the capacities of the offered sections. */

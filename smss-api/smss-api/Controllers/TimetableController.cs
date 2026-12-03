@@ -36,7 +36,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Unassign([FromBody] UnassignTimetableRequest request, CancellationToken ct) =>
             Refuse() ?? Reply(await _service.UnassignAsync(User.GetSchoolId(), request, ct));
 
-        // GET api/Timetable/lookups?sectionId=3&academicYearId=   (the subjects the section is taught in that year + the people who can teach, for the assign dialog)
+        // GET api/Timetable/lookups?sectionId=3&academicYearId=   (academicYearId is required: the subjects the section is taught in that year + the people who can teach, for the assign dialog)
         [HttpGet("lookups")]
         public async Task<IActionResult> Lookups([FromQuery] long? sectionId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
@@ -50,7 +50,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> ClassGrid(long sectionId, [FromQuery] long? academicYearId, CancellationToken ct) =>
             Refuse() ?? Reply(await _service.GetClassGridAsync(User.GetSchoolId(), sectionId, academicYearId, ct));
 
-        // GET api/Timetable/teacher/{employeeId}?academicYearId=   (a School Admin: anyone; anyone else: themselves only)
+        // GET api/Timetable/teacher/{employeeId}?academicYearId=   (a School Admin: anyone, academicYearId required; anyone else: themselves only, default = the year covering today)
         [HttpGet("teacher/{employeeId:length(1,20)}")]
         public async Task<IActionResult> TeacherGrid(string employeeId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
@@ -58,7 +58,7 @@ namespace smss_api.Controllers
             return Reply(await _service.GetTeacherGridAsync(User.GetSchoolId(), userId, User.IsSchoolAdmin(), employeeId, academicYearId, ct));
         }
 
-        // GET api/Timetable/my?academicYearId=   (the caller's own weekly grid)
+        // GET api/Timetable/my?academicYearId=   (the caller's own weekly grid; self-service: default = the year covering today)
         [HttpGet("my")]
         public async Task<IActionResult> My([FromQuery] long? academicYearId, CancellationToken ct)
         {

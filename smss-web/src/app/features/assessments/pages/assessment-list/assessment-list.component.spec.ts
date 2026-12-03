@@ -10,7 +10,7 @@ import { AssessmentListComponent } from './assessment-list.component';
 const API = environment.apiUrl;
 const env = <T>(data: T, statusCode = 200) => ({ status: true, statusCode, message: 'ok', data });
 
-const YEARS = [{ academicYearId: 5, yearName: '2025-26', isCurrent: false, statusName: 'Active' }, { academicYearId: 6, yearName: '2026-27', isCurrent: true, statusName: 'Active' }];
+const YEARS = [{ academicYearId: 5, yearName: '2025-26', isCurrent: false, startDate: '1999-01-01', endDate: '1999-12-31', statusName: 'Active' }, { academicYearId: 6, yearName: '2026-27', isCurrent: true, startDate: '2000-01-01', endDate: '2099-12-31', statusName: 'Active' }];
 const TYPES = [{ assessmentTypeId: 1, typeName: 'Class Test', typeCode: 'CLASS_TEST' }, { assessmentTypeId: 2, typeName: 'Unit Test', typeCode: 'UNIT_TEST' }];
 const entry = (sectionId: number, className: string, sectionName: string, subjectId: number, subjectName: string) =>
   ({ timetableEntryId: 1, academicYearId: 6, classId: 1, className, sectionId, sectionName, dayOfWeek: 1, periodId: 1, periodNumber: 1, subjectId, subjectName, employeeId: 'S001EM001', employeeName: 'Anita' });

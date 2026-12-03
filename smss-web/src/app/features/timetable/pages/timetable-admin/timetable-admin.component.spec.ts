@@ -76,13 +76,25 @@ describe('TimetableAdminComponent', () => {
     clearSessions();
   });
 
-  it('defaults to the current year, offers only the chosen class\'s ACTIVE sections, and asks for a selection first', () => {
+  it('follows the viewing year (no picker of its own), offers only the chosen class\'s ACTIVE sections, and asks for a selection first', () => {
     open();
     expect(cmp()['yearControl'].value).toBe('6');
-    expect(el().textContent).toContain('Choose an academic year, a class and a section');
+    expect(el().textContent).toContain('Choose a class and a section');
+    expect(el().querySelector('[data-year="viewing"]')!.textContent).toContain('2026-27');
+    expect(el().textContent).not.toContain('Select year');
     cmp()['classControl'].setValue('10');
     expect(cmp()['sectionOptions']().map((o: { label: string }) => o.label)).toEqual(['A', 'B']);   // C is inactive, 2-A is another class
     http.expectNone((r) => r.url.includes('/api/Timetable'));   // also covers /api/Timetables: nothing is asked before a section is chosen
+  });
+
+  it('switching the top-bar year asks for THAT year\'s timetables of the section on screen', () => {
+    open();
+    pickSection(GRID(null));
+    cmp()['yearControl'].setValue('5');   // what following the viewing year does
+    const list = http.expectOne((x) => x.url === `${API}/api/Timetables`);
+    expect(list.request.params.get('academicYearId')).toBe('5');
+    list.flush(env([]));
+    fixture.detectChanges();
   });
 
   it('shows the section\'s week as a grid: one row per period, a cell per day, the filled cell with subject, teacher and room', () => {

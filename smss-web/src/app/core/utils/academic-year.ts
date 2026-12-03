@@ -54,6 +54,15 @@ export function checkRegistrationYear(startYear: number | null, startDate: strin
   return { name, error: null, warning };
 }
 
+/**
+ * The year that covers `today` (the school's current one first when several do), or null. This is what the server used to assume for the timetable's
+ * subject / teacher choices when no year was sent; the homework and class-test forms now say it themselves.
+ */
+export function yearCoveringToday<T extends { startDate: string; endDate: string; isCurrent: boolean }>(years: readonly T[], today: string = localToday()): T | null {
+  const covering = years.filter((y) => !!y.startDate && !!y.endDate && y.startDate.slice(0, 10) <= today && y.endDate.slice(0, 10) >= today);
+  return covering.find((y) => y.isCurrent) ?? [...covering].sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ?? null;
+}
+
 /** Today as `yyyy-MM-dd` in the browser's local time (the school's day). */
 export function localToday(now: Date = new Date()): string {
   return iso(now.getFullYear(), now.getMonth() + 1, now.getDate());

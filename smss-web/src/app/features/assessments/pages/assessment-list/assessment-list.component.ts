@@ -1,3 +1,4 @@
+import { yearCoveringToday } from '../../../../core/utils/academic-year';
 import { ViewingYearBannerComponent } from '../../../../shared/components/viewing-year-banner/viewing-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -75,6 +76,7 @@ const COLUMNS: TableColumn<AssessmentRow>[] = [
         [isAdmin]="isAdmin()"
         [academicYearId]="yearId()"
         [academicYearName]="yearName()"
+        [lookupYearId]="lookupYearId()"
         [combos]="combos()"
         [types]="types()"
         (saved)="onSaved()"
@@ -115,6 +117,8 @@ export class AssessmentListComponent implements OnInit {
     this.allYears().filter((y) => y.statusName === 'Active').map((y) => ({ label: y.isCurrent ? `${y.yearName} (current)` : y.yearName, value: String(y.academicYearId) })),
   );
   protected readonly yearName = computed(() => this.allYears().find((y) => y.academicYearId === this.yearId())?.yearName ?? '');
+  /** The year covering today, sent with the subject / teacher choices of a section (the server no longer assumes it). */
+  protected readonly lookupYearId = computed(() => yearCoveringToday(this.allYears())?.academicYearId ?? null);
   protected readonly sectionOptions = computed<SelectOption[]>(() => {
     const options: SelectOption[] = this.isAdmin()
       ? this.allSections().filter((s) => s.statusName === 'Active').sort((a, b) => a.classSequenceOrder - b.classSequenceOrder || a.sectionName.localeCompare(b.sectionName)).map((s) => ({ label: `${s.className} – ${s.sectionName}`, value: String(s.sectionId) }))

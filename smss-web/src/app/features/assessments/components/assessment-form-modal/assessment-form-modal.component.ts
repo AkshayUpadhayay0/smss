@@ -104,6 +104,8 @@ export class AssessmentFormModalComponent implements OnInit {
   readonly isAdmin = input(false);
   readonly academicYearId = input<number>(0);
   readonly academicYearName = input('');
+  /** The year covering today: the year whose subjects and teachers a School Admin is offered for a section (null = no year covers today). */
+  readonly lookupYearId = input<number | null>(null);
   /** A Teacher's own section + subject pairs (from their timetable). Unused for a School Admin. */
   readonly combos = input<TeachingCombo[]>([]);
   readonly types = input<AssessmentType[]>([]);
@@ -179,7 +181,8 @@ export class AssessmentFormModalComponent implements OnInit {
         this.form.controls.subjectId.setValue('');
         this.lookups.set(null);
         this.clearRows();
-        if (this.isAdmin() && section) this.timetable.lookups(Number(section)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.lookups.set(l), error: () => undefined });
+        const lookupYear = this.lookupYearId();
+        if (this.isAdmin() && section && lookupYear !== null) this.timetable.lookups(Number(section), lookupYear).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.lookups.set(l), error: () => undefined });
       });
       // the roster of a (section, subject) pair is what the server will insist on: list it as soon as both are chosen
       this.form.controls.subjectId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((subject) => {

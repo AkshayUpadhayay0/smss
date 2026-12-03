@@ -43,8 +43,9 @@ export class TimetableService {
   }
 
   // ---- timetable
-  lookups(sectionId: number, academicYearId?: number): Observable<TimetableLookups> {
-    return this.api.get<TimetableLookups>(`${BASE}/lookups`, academicYearId != null ? { sectionId, academicYearId } : { sectionId });
+  /** The year is required: the server has no default for this setup read. */
+  lookups(sectionId: number, academicYearId: number): Observable<TimetableLookups> {
+    return this.api.get<TimetableLookups>(`${BASE}/lookups`, { sectionId, academicYearId });
   }
 
   classGrid(sectionId: number, academicYearId?: number): Observable<TimetableGrid> {

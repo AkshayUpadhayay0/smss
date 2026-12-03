@@ -78,6 +78,7 @@ namespace smss_api_service_layer.service
             {
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<TimetableLookupsDto>();
+                if (academicYearId == null) return Result<TimetableLookupsDto>(400, "academicYearId is required.", null);   // a setup read: no default year
                 var section = await _repo.GetSectionAsync(schoolId, sectionId, ct);
                 if (section == null) return Result<TimetableLookupsDto>(404, "Section not found.", null);
 
@@ -167,6 +168,8 @@ namespace smss_api_service_layer.service
                     if (own == null || !string.Equals(own, employeeId, StringComparison.Ordinal))
                         return Result<TimetableGridDto>(403, "You can only view your own timetable.", null);
                 }
+                // a School Admin reading a teacher's grid is a setup read: the year is explicit. A teacher asking about THEMSELVES is self-service (the year covering today).
+                else if (academicYearId == null) return Result<TimetableGridDto>(400, "academicYearId is required.", null);
                 return await TeacherGridAsync(schoolId, employeeId, academicYearId, ct);
             }
             catch (Exception ex) { return Error<TimetableGridDto>(ex, "fetching a teacher timetable"); }
@@ -243,7 +246,7 @@ namespace smss_api_service_layer.service
         private async Task<long?> FollowedScheduleAsync(string schoolId, long academicYearId, long classId, int day, CancellationToken ct) =>
             ScheduleResolver.Resolve(await _repo.GetYearScheduleRowsAsync(schoolId, academicYearId, ct), classId, day, await _repo.GetDefaultScheduleIdAsync(schoolId, ct));
 
-        /// <summary>The year asked for, or the school's current one (the year containing today).</summary>
+        /// <summary>The year asked for, or the year containing today. Only the SELF-SERVICE reads rely on the second (a teacher's or student's own grid); every other caller passes a year.</summary>
         private async Task<(YearRef? Year, (int Code, string Message)? Error)> YearAsync(string schoolId, long? academicYearId, CancellationToken ct)
         {
             var year = academicYearId != null ? await _repo.GetYearAsync(schoolId, academicYearId.Value, ct) : await _repo.GetYearContainingAsync(schoolId, SchoolClock.Today(), ct);

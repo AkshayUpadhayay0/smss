@@ -14,13 +14,13 @@
       <app-button variant="secondary" (click)="loadYears()">Try again</app-button>
     </div>
   </app-card>
-} @else if (yearOptions().length === 0) {
+} @else if (yearList().length === 0) {
   <app-card><p class="status-note">No academic year yet. Add one under School Setup → Academic Year first.</p></app-card>
 } @else {
   <div class="stack">
     <app-card>
       <div class="year-bar">
-        <app-select label="Academic year" [options]="yearOptions()" [formControl]="yearControl" />
+        <p class="year-hint" data-year="setting-up">Setting up <strong>{{ yearName() || '…' }}</strong> (change the year in the top bar).</p>
         <p class="year-hint">
           The class and section lists (School Setup → Class / Section) stay as they are. Here you pick which of them <strong>this year</strong> uses and how many
           students each section can hold. A year with students in a class or section can't drop it.

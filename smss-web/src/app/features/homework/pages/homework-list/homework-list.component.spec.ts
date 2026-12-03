@@ -14,8 +14,8 @@ const NEXT_WEEK = todayYmd(new Date(Date.now() + 7 * 24 * 3600 * 1000));
 const env = <T>(data: T, statusCode = 200) => ({ status: true, statusCode, message: 'ok', data });
 
 const YEARS = [
-  { academicYearId: 5, yearName: '2025-26', isCurrent: false, statusName: 'Active' },
-  { academicYearId: 6, yearName: '2026-27', isCurrent: true, statusName: 'Active' },
+  { academicYearId: 5, yearName: '2025-26', isCurrent: false, startDate: '1999-01-01', endDate: '1999-12-31', statusName: 'Active' },
+  { academicYearId: 6, yearName: '2026-27', isCurrent: true, startDate: '2000-01-01', endDate: '2099-12-31', statusName: 'Active' },
 ];
 const entry = (sectionId: number, className: string, sectionName: string, subjectId: number, subjectName: string) =>
   ({ timetableEntryId: 1, academicYearId: 6, classId: 1, className, sectionId, sectionName, dayOfWeek: 1, periodId: 1, periodNumber: 1, subjectId, subjectName, employeeId: 'S001EM001', employeeName: 'Anita' });
@@ -225,7 +225,7 @@ describe('HomeworkListComponent', () => {
     http.expectOne(`${API}/api/Sections`).flush(env(SECTIONS));
     const m = modal();
     m['form'].patchValue({ sectionId: '3' });
-    http.expectOne(withParams('/api/Timetable/lookups', { sectionId: '3' })).flush(env({
+    http.expectOne(withParams('/api/Timetable/lookups', { sectionId: '3', academicYearId: '6' })).flush(env({
       subjects: [{ subjectId: 8, subjectName: 'English' }], teachers: [{ employeeId: 'S001EM002', fullName: 'Bharat Staff', designationName: 'Teacher' }],
     }));
     expect(m['subjectOptions']().map((o: { label: string }) => o.label)).toEqual(['English']);
