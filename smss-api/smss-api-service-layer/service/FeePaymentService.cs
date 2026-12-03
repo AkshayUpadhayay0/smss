@@ -218,9 +218,16 @@ namespace smss_api_service_layer.service
                         await _repo.SaveChangesAsync(ct);
                         if (late.Rows.Count > 0 && late.Rule != null)
                             await _lateFees!.InsertPaymentLateFeesAsync(schoolId, payment.PaymentId, late.Rule.RuleType!, late.Rule.Amount, late.Rule.Percent, late.Rule.GraceDays, late.Rule.CapPerDue, late.Rows, ct);
+                        // the receipt as it is NOW (after this payment moved the installments), kept so that a reprint never changes: written in the same transaction as the money
+                        var receipt = await BuildReceiptAsync(schoolId, payment.PaymentId, ct);
+                        if (receipt != null)
+                        {
+                            payment.ReceiptSnapshot = ReceiptSnapshot.Serialize(receipt);
+                            await _repo.SaveChangesAsync(ct);
+                        }
                         await tx.CommitAsync(ct);
 
-                        return Result(201, "Payment recorded.", await BuildReceiptAsync(schoolId, payment.PaymentId, ct));
+                        return Result(201, "Payment recorded.", receipt);
                     }
                     catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
                                                        && pg.ConstraintName == ReceiptConstraint && attempt < 2)
@@ -393,6 +400,14 @@ namespace smss_api_service_layer.service
         {
             var payment = await _repo.GetPaymentAsync(schoolId, paymentId, ct);
             if (payment == null) return null;
+            // a payment with a snapshot prints what it said when it was taken; only whether it has been voided since is read from today
+            if (ReceiptSnapshot.Parse(payment.ReceiptSnapshot) is { } kept)
+            {
+                kept.Status = payment.Status; kept.VoidedAt = payment.VoidedAt; kept.VoidReason = payment.VoidReason;
+                kept.VoidedByName = payment.VoidedBy is long by ? await _repo.GetUserNameAsync(by, ct) : null;
+                if (!staffView) ReceiptSnapshot.ToOwnView(kept);
+                return kept;
+            }
 
             var school = await _repo.GetReceiptSchoolAsync(schoolId, ct);
             var student = await _repo.GetStudentAsync(schoolId, payment.StudentId, ct);

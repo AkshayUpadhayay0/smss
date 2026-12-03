@@ -268,8 +268,7 @@ namespace smss_api_tests
             long Tax() => db.Scalar<long>($"insert into tb_tax_types (school_id, tax_name, tax_code, rate_percent, is_active) values ('{w.School}', 'GST', 'GST', 18, true) returning tax_type_id");
             var concession = db.Scalar<long>($"insert into tb_fee_concessions (school_id, concession_name, concession_code, concession_type, value) values ('{w.School}', 'Sibling', 'SIB', 'PERCENTAGE', 10) returning concession_id");
 
-            // All three go to the Bus due. (A receipt line shows "paid to date" of its due, a LIVE figure: a later payment on the SAME due moves it, with or without a late fee,
-            // exactly as before the late fee stage. The new late-fee payment below therefore goes to the Tuition due, so only the late-fee machinery is under test.)
+            // All three go to the Bus due; the new late-fee payment below goes to the Tuition due, so only the late-fee machinery is under test.
             var plain = await Rec(db, w.School, s, Pay(bus, 200));                                                                    // no tax, no concession, no late fee
             var withConcession = await Rec(db, w.School, s, Pay(bus, 150, concession: concession, reason: "sibling"));              // old-style with a concession
             var withTax = await Rec(db, w.School, s, Pay(bus, 100, tax: Tax()));                                                    // old-style with tax

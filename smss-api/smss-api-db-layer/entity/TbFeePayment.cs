@@ -48,6 +48,8 @@ namespace smss_api_db_layer.entity
         [Column("late_fee_decided_by")] public long? LateFeeDecidedBy { get; set; }
         /// <summary>The rule in force when the payment was taken, the date the days were counted to and each due's figures: a later rule change never rewrites a receipt.</summary>
         [Column("late_fee_rule_snapshot", TypeName = "jsonb")] public string? LateFeeRuleSnapshot { get; set; }
+        /// <summary>The whole receipt as it was when the payment was taken (smss-fee-receipt-snapshot-RUN-ME.sql): a reprint reads this, not today's data. Null only on payments taken before it existed.</summary>
+        [Column("receipt_snapshot", TypeName = "jsonb")] public string? ReceiptSnapshot { get; set; }
         /// <summary>Cash, Cheque, UPI, Card, Bank Transfer or Online.</summary>
         [Column("payment_mode")][StringLength(30)] public string PaymentMode { get; set; } = null!;
         [Column("receipt_number")][StringLength(50)] public string ReceiptNumber { get; set; } = null!;
