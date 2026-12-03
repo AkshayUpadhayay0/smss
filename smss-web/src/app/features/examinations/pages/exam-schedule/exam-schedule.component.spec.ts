@@ -13,6 +13,8 @@ const SCHEME = {
   exams: [{ examId: 10, termName: 'Term 1', examName: 'Half-Yearly', examDate: '2026-09-10', classDates: [{ classId: 1, className: 'Class 1', examDate: '2026-09-12' }] }],
 };
 
+const YEAR = { academicYearId: 8, yearName: '2027-28', startDate: '2027-04-01', endDate: '2028-03-31', isCurrent: true, isClosed: false };
+
 describe('ExamScheduleComponent', () => {
   let fixture: ComponentFixture<ExamScheduleComponent>;
   let http: HttpTestingController;
@@ -24,10 +26,28 @@ describe('ExamScheduleComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ExamScheduleComponent);
     fixture.detectChanges();
-    http.expectOne(`${API}/api/ReportSchedule`).flush(env([SCHEME]));
+    // a role with the year selector first learns which year it is viewing
+    for (const r of http.match(`${API}/api/AcademicYear`)) r.flush(env([YEAR]));
+    TestBed.tick();
+    http.expectOne(role === 'Teacher' ? `${API}/api/ReportSchedule` : `${API}/api/ReportSchedule?academicYearId=8`).flush(env([SCHEME]));
     fixture.detectChanges();
   }
   afterEach(() => { http.verify(); clearSessions(); });
+
+  it('the School Admin sees the schedule of the year being viewed, never every year', () => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', userType: 'Employee', roles: ['School Admin'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ExamScheduleComponent);
+    fixture.detectChanges();
+    http.expectOne(`${API}/api/AcademicYear`).flush(env([YEAR]));
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(`${API}/api/ReportSchedule?academicYearId=8`).flush(env([]));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('No exams are set up for 2027-28 yet.');
+  });
 
   it('a Teacher reads the dates and gets no inputs or Save button', () => {
     open('Teacher');

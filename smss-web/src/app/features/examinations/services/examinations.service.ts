@@ -67,6 +67,6 @@ export class ExaminationsService {
   starterAreas(): Observable<StarterAreasResult> { return this.api.post<StarterAreasResult>('/api/ReportActivityArea/starter'); }
 
   // ---- exam schedule
-  schedule(): Observable<ScheduleScheme[]> { return this.api.get<ScheduleScheme[]>('/api/ReportSchedule').pipe(map((l) => l ?? [])); }
+  schedule(academicYearId?: number): Observable<ScheduleScheme[]> { return this.api.get<ScheduleScheme[]>(academicYearId ? `/api/ReportSchedule?academicYearId=${academicYearId}` : '/api/ReportSchedule').pipe(map((l) => l ?? [])); }
   saveSchedule(r: SaveScheduleRequest): Observable<ScheduleScheme> { return this.api.put<ScheduleScheme>('/api/ReportSchedule', r); }
 }

@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { canAccess } from '../../../../core/config/route-roles';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { YearContextService } from '../../../../core/services/year-context.service';
+import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
 import { ButtonComponent, CardComponent, PageHeaderComponent } from '../../../../shared/components';
 import { ScheduleScheme } from '../../models/examinations.model';
 import { ExaminationsService } from '../../services/examinations.service';
@@ -25,7 +27,7 @@ interface Draft { date: string; classDates: Record<number, string> }
     } @else if (failed()) {
       <app-card><div class="note"><p role="alert">The exam schedule could not be loaded.</p><app-button variant="secondary" size="sm" (click)="load()">Try again</app-button></div></app-card>
     } @else if (schemes().length === 0) {
-      <app-card><p class="note">No exams are set up yet.{{ canEdit() ? '' : ' The School Admin sets them up under Examinations.' }} @if (canEdit()) { <a routerLink="/examinations/schemes">Create a report scheme</a> }</p></app-card>
+      <app-card><p class="note">No exams are set up{{ yearName() ? ' for ' + yearName() : '' }} yet.{{ canEdit() ? '' : ' The School Admin sets them up under Examinations.' }} @if (canEdit()) { <a routerLink="/examinations/schemes">Create a report scheme</a> }</p></app-card>
     } @else {
       <div class="stack">
         @for (s of schemes(); track s.schemeId) {
@@ -67,7 +69,7 @@ interface Draft { date: string; classDates: Record<number, string> }
   `,
   styles: `.classdates { display: flex; flex-wrap: wrap; gap: var(--space-3); }`,
 })
-export class ExamScheduleComponent implements OnInit {
+export class ExamScheduleComponent {
   private readonly service = inject(ExaminationsService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -82,12 +84,24 @@ export class ExamScheduleComponent implements OnInit {
   protected readonly savingId = signal<number | null>(null);
   protected fmt(d: string): string { return new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
 
-  ngOnInit(): void { this.load(); }
+  private readonly years = inject(YearContextService);
+  /** Empty for a role without the year selector: the server then answers for the current year. */
+  protected readonly yearName = computed(() => this.years.viewingYearName());
+  private yearId: number | undefined;
+  private request?: Subscription;
+
+  constructor() {
+    followViewingYear((id) => {
+      this.yearId = id;
+      this.load();
+    });
+  }
 
   protected load(): void {
     this.loading.set(true);
     this.failed.set(false);
-    this.service.schedule().pipe(finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.apply(l), error: () => this.failed.set(true) });
+    this.request?.unsubscribe();   // another year was chosen: the older answer must not win
+    this.request = this.service.schedule(this.yearId).pipe(finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.apply(l), error: () => this.failed.set(true) });
   }
 
   private apply(list: ScheduleScheme[]): void {

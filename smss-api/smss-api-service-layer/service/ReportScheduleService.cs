@@ -22,6 +22,8 @@ namespace smss_api_service_layer.service
             {
                 var active = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (active == null) return Result<List<ScheduleSchemeDto>>(500, "The system is not configured correctly. Please contact support.", null);
+                // no year asked for = the school's CURRENT year, never every year at once
+                academicYearId ??= await _repo.CurrentYearIdAsync(schoolId, ct);
                 var list = new List<ScheduleSchemeDto>();
                 foreach (var row in await _repo.ListSchemesAsync(schoolId, academicYearId, false, active.Value, ct))
                     list.Add(await BuildAsync(schoolId, row.Scheme.SchemeId, row.YearName, active.Value, ct));

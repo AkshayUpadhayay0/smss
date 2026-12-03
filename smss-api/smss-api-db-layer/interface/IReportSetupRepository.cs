@@ -26,6 +26,7 @@ namespace smss_api_db_layer.@interface
     public interface IReportSetupRepository
     {
         Task<int?> GetStatusIdByNameAsync(string statusName, string statusType, CancellationToken ct);
+        Task<long?> CurrentYearIdAsync(string schoolId, CancellationToken ct);
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
         void Add(object entity);

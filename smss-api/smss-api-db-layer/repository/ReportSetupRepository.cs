@@ -16,6 +16,8 @@ namespace smss_api_db_layer.repository
 
         public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => _db.Database.BeginTransactionAsync(ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
+        public Task<long?> CurrentYearIdAsync(string schoolId, CancellationToken ct) =>
+            _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
         public void Add(object entity) => _db.Add(entity);
         public void AddRange(IEnumerable<object> entities) => _db.AddRange(entities);
         public void Remove(object entity) => _db.Remove(entity);
