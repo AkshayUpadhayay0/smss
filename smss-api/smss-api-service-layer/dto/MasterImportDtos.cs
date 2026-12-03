@@ -30,6 +30,8 @@ namespace smss_api_service_layer.dto
     /// <summary>The keys the school selected. No school id: it comes from the token.</summary>
     public class ImportMastersRequest
     {
+        /// <summary>The academic year being set up: the imported classes (and their sections) are offered in THIS year. Required when classes are picked; the year must be the school's and open.</summary>
+        public long? AcademicYearId { get; set; }
         [MaxLength(100)] public List<string> Classes { get; set; } = new();
         [MaxLength(100)] public List<string> Subjects { get; set; } = new();
         [MaxLength(100)] public List<string> Designations { get; set; } = new();

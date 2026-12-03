@@ -12,6 +12,7 @@ Full design lives in the repo at Docs/academic-year-config-design.md (includes t
 - Schedules: named bell schedules (school-level masters). Resolution order: class+day, class, day, everything, then the school default. Break slots can never hold a lesson.
 - Mon–Sat only; a 5-day school simply has no Saturday schedule.
 - Callers without a year default to the current year (logged). **Changed 2 Dec 2026:** the setup routes (`ClassSubjects` get/create/bulk, `Timetables` list/create, `Timetable/class/{id}`, `ClassTeacher/check`) now answer 400 without an `academicYearId`; the defaults that remain are listed in `Docs/year-scoped-masters-design.md` with the stage that removes each.
+- Since 3 Dec 2026 adding a class, adding a section and Import Masters (classes) also take an explicit `academicYearId` and offer the row in THAT year (no "offer in the current year"); see `Docs/year-scoped-masters-design.md`.
 - Year names: derived from the dates by the server ("2026-27", or "2027" for a year inside one calendar year) and checked on create and edit (since 2 Dec 2026); a school is registered with its current year (`Docs/year-scoped-masters-design.md`).
 - Out of scope: promotion, roll-number regeneration, fee-structure copy.
 - Previous decision: expand-then-contract migrations. New decision: dropped, because the software is not live; NOT NULL and final constraints applied directly. Reason: no real data to protect. Revisit once real schools have data.

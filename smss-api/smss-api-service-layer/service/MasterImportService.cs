@@ -52,6 +52,16 @@ namespace smss_api_service_layer.service
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<ImportMastersResultDto>(400, TenantMessages.NoSchool, null);
             try
             {
+                // ---- the classes it picks are offered in the year being set up: never an implied "current year" ----
+                TbAcademicYears? year = null;
+                if (req.Classes.Count > 0)
+                {
+                    if (req.AcademicYearId is null or <= 0) return Result<ImportMastersResultDto>(400, "academicYearId is required.", null);
+                    year = await _repo.GetYearAsync(schoolId, req.AcademicYearId.Value, ct);
+                    if (year == null) return Result<ImportMastersResultDto>(400, "The selected academic year was not found for your school.", null);
+                    if (year.ClosedAt != null) return Result<ImportMastersResultDto>(409, ClosedYear.Message, null);
+                }
+
                 // ---- only catalog entries can be selected (keys come from the client) ----
                 var classPick = Pick(req.Classes, MasterImportCatalog.Classes, c => c.Name, out var badClass);
                 var subjectPick = Pick(req.Subjects, MasterImportCatalog.Subjects, c => c.Name, out var badSubject);
@@ -151,7 +161,7 @@ namespace smss_api_service_layer.service
                 var pairs = Enumerable.Range(0, Math.Max(0, chain.Count - 1)).Select(i => (From: chain[i], To: chain[i + 1])).Where(p => picked.Contains(p.From) || picked.Contains(p.To)).ToList();
                 await _repo.LinkNextClassesAsync(schoolId, pairs, ct);
                 // what was imported (and the classes it picked that already existed) is offered in the current year, so the setup checklist and dashboards see it
-                await _repo.OfferInCurrentYearAsync(schoolId, touchedClassIds.ToArray(), ct);
+                if (year != null) await _repo.OfferInYearAsync(schoolId, touchedClassIds.ToArray(), year.AcademicYearId, ct);
                 await tx.CommitAsync(ct);
 
                 result.Classes.Created = newClasses.Count;

@@ -75,7 +75,14 @@ namespace smss_api_db_layer.repository
 
         public Task<IDbContextTransaction> BeginTransactionAsync() => _db.Database.BeginTransactionAsync();
 
-        public async Task OfferInCurrentYearAsync(string schoolId, long sectionId) => await _db.OfferSectionInCurrentYearAsync(schoolId, sectionId, default);
+        public async Task OfferInYearAsync(string schoolId, long sectionId, long academicYearId) => await _db.OfferSectionInYearAsync(schoolId, sectionId, academicYearId, default);
+
+        public Task<TbAcademicYears?> GetYearAsync(string schoolId, long academicYearId) =>
+            _db.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.SchoolId == schoolId && y.AcademicYearId == academicYearId);
+
+        public Task<bool> IsClassOfferedAsync(string schoolId, long academicYearId, long classId) =>
+            _db.AcademicYearClasses.AsNoTracking().AnyAsync(o => o.SchoolId == schoolId && o.AcademicYearId == academicYearId && o.ClassId == classId
+                && o.StatusId == _db.LutStatus.Where(s => s.Sname == "Active" && s.Stype == "general status").Select(s => s.Sid).FirstOrDefault());
 
         public Task<List<string>> GetUseAsync(string schoolId, long sectionId) => MasterUseQueries.SectionAsync(_db, schoolId, sectionId);
 

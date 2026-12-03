@@ -22,6 +22,8 @@ export interface SectionRequest {
   classId: number;
   sectionName: string;
   maxStrength: number | null;
+  /** Create only: the academic year being set up. The new section is offered in THIS year (its class must be offered there). */
+  academicYearId?: number;
 }
 
 /** A list row: display-ready values. */
@@ -36,4 +38,6 @@ export interface SectionRow extends Record<string, unknown> {
   /** The class teacher for the chosen academic year ('' = none); only meaningful for active sections. */
   classTeacherId: string;
   classTeacher: string;
+  /** 'Yes' / 'No': does the section run in the viewed year (shown with "All sections"). */
+  offeredLabel?: string;
 }

@@ -54,35 +54,35 @@ namespace smss_api_db_layer.context
 
         // ---- S2 offerings: which classes / sections exist in a year. The masters (tb_classes, tb_sections) never change here. ----
 
-        /// <summary>A new class is offered in the school's CURRENT, open year (so Import Masters, the setup checklist and the dashboards see it at once). No current year: nothing to do.</summary>
-        public static Task<int> OfferClassInCurrentYearAsync(this dbContext db, string schoolId, long classId, CancellationToken ct) =>
+        /// <summary>A new class is offered in the year the admin is setting up (the year must be the school's, and open). The year row is matched by BOTH ids, so another school's year does nothing.</summary>
+        public static Task<int> OfferClassInYearAsync(this dbContext db, string schoolId, long classId, long academicYearId, CancellationToken ct) =>
             db.Database.ExecuteSqlInterpolatedAsync($@"
 INSERT INTO public.tb_academic_year_classes (school_id, academic_year_id, class_id, status_id)
 SELECT y.school_id, y.academic_year_id, c.class_id, coalesce(c.status_id, (SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status'))
 FROM public.tb_academic_years y JOIN public.tb_classes c ON c.school_id = y.school_id AND c.class_id = {classId}
-WHERE y.school_id = {schoolId} AND y.is_current AND y.closed_at IS NULL
+WHERE y.school_id = {schoolId} AND y.academic_year_id = {academicYearId} AND y.closed_at IS NULL
 ON CONFLICT (academic_year_id, class_id) DO NOTHING", ct);
 
-        /// <summary>A new section follows its class: offered in the current, open year when its class is offered there.</summary>
-        public static Task<int> OfferSectionInCurrentYearAsync(this dbContext db, string schoolId, long sectionId, CancellationToken ct) =>
+        /// <summary>A new section follows its class: offered in that year when its class is offered there (and the year is open).</summary>
+        public static Task<int> OfferSectionInYearAsync(this dbContext db, string schoolId, long sectionId, long academicYearId, CancellationToken ct) =>
             db.Database.ExecuteSqlInterpolatedAsync($@"
 INSERT INTO public.tb_academic_year_sections (school_id, academic_year_id, class_id, section_id, max_strength, status_id)
 SELECT y.school_id, y.academic_year_id, s.class_id, s.section_id, NULL, coalesce(s.status_id, (SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status'))
 FROM public.tb_academic_years y
 JOIN public.tb_sections s ON s.school_id = y.school_id AND s.section_id = {sectionId}
 JOIN public.tb_academic_year_classes oc ON oc.academic_year_id = y.academic_year_id AND oc.class_id = s.class_id
-WHERE y.school_id = {schoolId} AND y.is_current AND y.closed_at IS NULL
+WHERE y.school_id = {schoolId} AND y.academic_year_id = {academicYearId} AND y.closed_at IS NULL
 ON CONFLICT (academic_year_id, section_id) DO NOTHING", ct);
 
-        /// <summary>Import Masters: the classes it just created or picked, and all their active sections, are offered in the current, open year.</summary>
-        public static async Task OfferClassesWithSectionsInCurrentYearAsync(this dbContext db, string schoolId, long[] classIds, CancellationToken ct)
+        /// <summary>Import Masters: the classes it just created or picked, and all their active sections, are offered in the year being set up (the school's, and open).</summary>
+        public static async Task OfferClassesWithSectionsInYearAsync(this dbContext db, string schoolId, long[] classIds, long academicYearId, CancellationToken ct)
         {
             if (classIds.Length == 0) return;
             await db.Database.ExecuteSqlInterpolatedAsync($@"
 INSERT INTO public.tb_academic_year_classes (school_id, academic_year_id, class_id, status_id)
 SELECT y.school_id, y.academic_year_id, c.class_id, coalesce(c.status_id, (SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status'))
 FROM public.tb_academic_years y JOIN public.tb_classes c ON c.school_id = y.school_id AND c.class_id = ANY({classIds})
-WHERE y.school_id = {schoolId} AND y.is_current AND y.closed_at IS NULL
+WHERE y.school_id = {schoolId} AND y.academic_year_id = {academicYearId} AND y.closed_at IS NULL
 ON CONFLICT (academic_year_id, class_id) DO NOTHING", ct);
             await db.Database.ExecuteSqlInterpolatedAsync($@"
 INSERT INTO public.tb_academic_year_sections (school_id, academic_year_id, class_id, section_id, max_strength, status_id)
@@ -90,7 +90,7 @@ SELECT y.school_id, y.academic_year_id, s.class_id, s.section_id, NULL, coalesce
 FROM public.tb_academic_years y
 JOIN public.tb_sections s ON s.school_id = y.school_id AND s.class_id = ANY({classIds})
 JOIN public.tb_academic_year_classes oc ON oc.academic_year_id = y.academic_year_id AND oc.class_id = s.class_id
-WHERE y.school_id = {schoolId} AND y.is_current AND y.closed_at IS NULL
+WHERE y.school_id = {schoolId} AND y.academic_year_id = {academicYearId} AND y.closed_at IS NULL
 ON CONFLICT (academic_year_id, section_id) DO NOTHING", ct);
         }
 

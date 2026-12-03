@@ -17,8 +17,12 @@ namespace smss_api_db_layer.@interface
         Task<List<(int Sid, string Name)>> GetGeneralStatusesAsync(string statusType);
         Task AddAsync(TbSections entity);
         Task<IDbContextTransaction> BeginTransactionAsync();
-        /// <summary>Offers the section in the school's current, open year when its class is offered there.</summary>
-        Task OfferInCurrentYearAsync(string schoolId, long sectionId);
+        /// <summary>Offers the section in the given year of the school when its class is offered there (open years only).</summary>
+        Task OfferInYearAsync(string schoolId, long sectionId, long academicYearId);
+        /// <summary>The school's own year, or null (another school's year is the same null).</summary>
+        Task<TbAcademicYears?> GetYearAsync(string schoolId, long academicYearId);
+        /// <summary>True when the class has an Active offering in that year of the school.</summary>
+        Task<bool> IsClassOfferedAsync(string schoolId, long academicYearId, long classId);
         /// <summary>What still uses the section in an OPEN academic year (empty = safe to deactivate).</summary>
         Task<List<string>> GetUseAsync(string schoolId, long sectionId);
         /// <summary>Everything that has ever referenced the section in ANY year (empty = never used, so it may move to another class).</summary>

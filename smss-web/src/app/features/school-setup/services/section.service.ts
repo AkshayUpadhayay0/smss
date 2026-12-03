@@ -10,8 +10,9 @@ const BASE = '/api/Sections';
 export class SectionService {
   private readonly api = inject(ApiService);
 
-  list(): Observable<Section[]> {
-    return this.api.get<Section[]>(BASE).pipe(map((sections) => sections ?? []));
+  /** Without a year: every section of the school. With a year: only the sections OFFERED in that year. */
+  list(academicYearId?: number): Observable<Section[]> {
+    return this.api.get<Section[]>(BASE, academicYearId != null ? { academicYearId } : undefined).pipe(map((sections) => sections ?? []));
   }
 
   create(request: SectionRequest): Observable<Section> {

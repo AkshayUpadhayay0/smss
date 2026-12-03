@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using smss_api_db_layer.context;
+using smss_api_db_layer.entity;
 using smss_api_db_layer.@interface;
 
 namespace smss_api_db_layer.repository
@@ -61,7 +62,10 @@ WHERE c.school_id = {schoolId} AND n.school_id = {schoolId} AND c.class_name = {
         public async Task AddRangeAsync<T>(IEnumerable<T> entities, CancellationToken ct) where T : class =>
             await _db.Set<T>().AddRangeAsync(entities, ct);
 
-        public Task OfferInCurrentYearAsync(string schoolId, long[] classIds, CancellationToken ct) => _db.OfferClassesWithSectionsInCurrentYearAsync(schoolId, classIds, ct);
+        public Task OfferInYearAsync(string schoolId, long[] classIds, long academicYearId, CancellationToken ct) => _db.OfferClassesWithSectionsInYearAsync(schoolId, classIds, academicYearId, ct);
+
+        public Task<TbAcademicYears?> GetYearAsync(string schoolId, long academicYearId, CancellationToken ct) =>
+            _db.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.SchoolId == schoolId && y.AcademicYearId == academicYearId, ct);
 
         public Task SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
     }

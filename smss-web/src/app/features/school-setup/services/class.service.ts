@@ -10,8 +10,9 @@ const BASE = '/api/Classes';
 export class ClassService {
   private readonly api = inject(ApiService);
 
-  list(): Observable<SchoolClass[]> {
-    return this.api.get<SchoolClass[]>(BASE).pipe(map((classes) => classes ?? []));
+  /** Without a year: every class of the school (the master list). With a year: only the classes OFFERED in that year. */
+  list(academicYearId?: number): Observable<SchoolClass[]> {
+    return this.api.get<SchoolClass[]>(BASE, academicYearId != null ? { academicYearId } : undefined).pipe(map((classes) => classes ?? []));
   }
 
   create(request: ClassRequest): Observable<SchoolClass> {

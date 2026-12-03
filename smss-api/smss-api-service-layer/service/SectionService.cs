@@ -57,6 +57,14 @@ namespace smss_api_service_layer.service
                 // The DB would accept another school's class_id, so this check is what keeps tenants apart
                 if (await _repo.GetClassAsync(schoolId, classId) == null) return Fail(400, InvalidClassMessage);
 
+                // the section is offered in the year the admin is setting up: never an implied "current year"
+                if (req.AcademicYearId is null or <= 0) return Fail(400, "academicYearId is required.");
+                var year = await _repo.GetYearAsync(schoolId, req.AcademicYearId.Value);
+                if (year == null) return Fail(400, "The selected academic year was not found for your school.");
+                if (year.ClosedAt != null) return Fail(409, ClosedYear.Message);
+                if (!await _repo.IsClassOfferedAsync(schoolId, year.AcademicYearId, classId))
+                    return Fail(409, $"The class is not offered in {year.YearName}. Offer the class in that year first, then add the section.");
+
                 var name = req.SectionName.Trim();
                 if (await _repo.ExistsAsync(classId, name)) return Fail(409, DuplicateMessage);
 
@@ -78,7 +86,7 @@ namespace smss_api_service_layer.service
                 {
                     await _repo.AddAsync(entity);
                     await _repo.SaveChangesAsync();
-                    await _repo.OfferInCurrentYearAsync(schoolId, entity.SectionId);   // follows its class into the current year
+                    await _repo.OfferInYearAsync(schoolId, entity.SectionId, year.AcademicYearId);   // follows its class into the year being set up
                     await tx.CommitAsync();
                 }
 

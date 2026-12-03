@@ -1,6 +1,21 @@
 <app-page-header title="Section" subtitle="Manage the sections within each of your classes" icon="graduation-cap" [breadcrumbs]="breadcrumbs">
-  <app-button (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Section</app-button>
+  <app-button [disabled]="!canAdd()" (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Section</app-button>
 </app-page-header>
+
+@if (yearClosed()) {
+  <p class="notice warn" role="status" data-year="closed">{{ yearContext.viewingYearName() }} is closed, so sections cannot be added to it. Reopen it under Academic Years if a change is really needed.</p>
+} @else if (yearContext.viewingYearName()) {
+  <p class="year-hint" data-year="viewing">Sections of <b>{{ yearContext.viewingYearName() }}</b>. A new section is offered in this year, so its class must be offered in it.</p>
+}
+
+@if (!loading() && !loadFailed() && offeredIds() !== null && !showAll() && yearId() !== null && total() === 0 && !search()) {
+  <app-year-empty-state area="sections" [yearId]="yearId()" (copied)="load(); loadOffered()">
+    <app-button variant="secondary" data-action="offer" (click)="goToAcademicSetup()"><app-icon name="layers" [size]="16" />Offer existing sections</app-button>
+    @if (canAdd()) {
+      <app-button data-action="add" (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Section</app-button>
+    }
+  </app-year-empty-state>
+}
 
 <app-card>
   <div class="year-bar">
@@ -21,17 +36,21 @@
     <div class="search">
       <app-input placeholder="Search sections…" prefixIcon="search" (input)="onSearch($event)" />
     </div>
+    <label class="show-all">
+      <input type="checkbox" data-toggle="all-sections" [checked]="showAll()" (change)="showAll.set($any($event.target).checked); page.set(1)" />
+      <span>All sections of the school</span>
+    </label>
     <span class="count">{{ total() }} {{ total() === 1 ? 'record' : 'records' }}</span>
   </div>
 
   <app-table
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="pageRows()"
     [loading]="loading()"
     [hasActions]="true"
     [sortKey]="sortKey()"
     [sortDirection]="sortDirection()"
-    [emptyMessage]="loadFailed() ? 'Could not load sections.' : search() ? 'Nothing matches your search.' : 'No sections yet. Add classes first, then add sections to them.'"
+    [emptyMessage]="loadFailed() ? 'Could not load sections.' : search() ? 'Nothing matches your search.' : showAll() ? 'No sections yet. Add classes first, then add sections to them.' : 'No sections are offered in this year yet.'"
     (sortChange)="onSort($event)"
   >
     <ng-template #cell let-row>
@@ -85,5 +104,5 @@
 </app-card>
 
 @if (modal(); as m) {
-  <app-section-form-modal [section]="m.section" (saved)="onSaved($event)" (closed)="modal.set(null)" />
+  <app-section-form-modal [section]="m.section" [academicYearId]="yearId()" (saved)="onSaved($event)" (closed)="modal.set(null)" />
 }

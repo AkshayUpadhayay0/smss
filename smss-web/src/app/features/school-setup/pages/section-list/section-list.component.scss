@@ -66,6 +66,14 @@ app-card + app-card {
   color: var(--color-text-muted);
 }
 
+.show-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 .toolbar {
   display: flex;
   align-items: center;

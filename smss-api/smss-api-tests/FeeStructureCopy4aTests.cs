@@ -43,7 +43,7 @@ namespace smss_api_tests
             w.Y1 = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}' and year_name='2026-27'");
             w.Y2 = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}' and year_name='2027-28'");
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
-            long C(string n, int o) => ((ClassResponse)classes.CreateAsync(id, new CreateClassRequest { ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
+            long C(string n, int o) => ((ClassResponse)classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
             (w.C1, w.C2, w.C3, w.C4) = (C("Class 1", 1), C("Class 2", 2), C("Class 3", 3), C("Class 4", 4));
             w.Monthly = db.Scalar<long>("select frequency_id from lut_fee_frequency where frequency_code='MONTHLY'");
             w.Annual = db.Scalar<long>("select frequency_id from lut_fee_frequency where frequency_code='ANNUAL'");

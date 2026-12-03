@@ -32,9 +32,9 @@ namespace smss_api_tests
             new(new AdmissionRepository(db.Ctx()), Fake.Of<INotificationService>(), Fake.Of<IStudentFeeBillingService>(), NullLogger<StudentOnboardingService>.Instance);
 
         private static long NewClass(TaxDb db, string school, string name, int order, long? next = null) =>
-            ((ClassResponse)Classes(db).CreateAsync(school, new CreateClassRequest { ClassName = name, SequenceOrder = order, NextClassId = next }).Result.Data!).ClassId;
+            ((ClassResponse)Classes(db).CreateAsync(school, new CreateClassRequest { AcademicYearId = db.CurrentYear(school), ClassName = name, SequenceOrder = order, NextClassId = next }).Result.Data!).ClassId;
         private static long NewSection(TaxDb db, string school, long cls, string name) =>
-            ((SectionResponse)Sections(db).CreateAsync(school, new CreateSectionRequest { ClassId = cls, SectionName = name }).Result.Data!).SectionId;
+            ((SectionResponse)Sections(db).CreateAsync(school, new CreateSectionRequest { AcademicYearId = db.CurrentYear(school), ClassId = cls, SectionName = name }).Result.Data!).SectionId;
 
         /// <summary>A section of school A that the year does NOT offer (a master row without an offering).</summary>
         private static long UnofferedSection(TaxDb db, string name = "Z")
@@ -125,8 +125,8 @@ namespace smss_api_tests
             Assert.Equal(409, loop.StatusCode); Assert.Contains("loop", loop.Message);
             var shown = (ClassResponse)svc.GetByIdAsync(A, x).Result.Data!;
             Assert.Equal(y, shown.NextClassId); Assert.Equal("ZY", shown.NextClassName);
-            Assert.Equal(400, svc.CreateAsync(A, new CreateClassRequest { ClassName = "ZNew", SequenceOrder = 54, NextClassId = other }).Result.StatusCode);
-            Assert.Equal(409, svc.CreateAsync(A, new CreateClassRequest { ClassName = "ZNew", SequenceOrder = 54, NextClassId = y }).Result.StatusCode);   // Y is already X's next
+            Assert.Equal(400, svc.CreateAsync(A, new CreateClassRequest { AcademicYearId = db.CurrentYear(A), ClassName = "ZNew", SequenceOrder = 54, NextClassId = other }).Result.StatusCode);
+            Assert.Equal(409, svc.CreateAsync(A, new CreateClassRequest { AcademicYearId = db.CurrentYear(A), ClassName = "ZNew", SequenceOrder = 54, NextClassId = y }).Result.StatusCode);   // Y is already X's next
         }
 
         [DbFact]
@@ -448,9 +448,9 @@ namespace smss_api_tests
             var school = db.Scalar<string>("select school_id from tb_schools where school_code = '99999999901'");
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
             var order = 3;
-            foreach (var n in new[] { "Class 3", "Class 4", "Class 5" }) Assert.True(classes.CreateAsync(school, new CreateClassRequest { ClassName = n, SequenceOrder = order++ }).Result.Status);
+            foreach (var n in new[] { "Class 3", "Class 4", "Class 5" }) Assert.True(classes.CreateAsync(school, new CreateClassRequest { AcademicYearId = db.CurrentYear(school), ClassName = n, SequenceOrder = order++ }).Result.Status);
             Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_classes where school_id='{school}' and next_class_id is not null"));
-            var r = svc.ImportAsync(school, new ImportMastersRequest { Classes = { "Class 5", "Class 6", "Class 7" } }, default).Result;
+            var r = svc.ImportAsync(school, new ImportMastersRequest { AcademicYearId = db.CurrentYear(school), Classes = { "Class 5", "Class 6", "Class 7" } }, default).Result;
             Assert.True(r.Status, r.Message);
             string Next(string from) => db.Scalar<string>($"select n.class_name from tb_classes c join tb_classes n on n.class_id=c.next_class_id where c.school_id='{school}' and c.class_name='{from}'");
             Assert.Equal("Class 6", Next("Class 5"));
@@ -459,7 +459,7 @@ namespace smss_api_tests
             Assert.Equal("Class 5", Next("Class 4"));                      // the link INTO a picked class is completed too
             Assert.Null(Next("Class 3"));                                  // neither end picked: left alone
             var fingerprint = db.Scalar<string>($"select md5(string_agg(class_id::text || ':' || coalesce(next_class_id::text,'-'), ',' order by class_id)) from tb_classes where school_id='{school}'");
-            Assert.True(svc.ImportAsync(school, new ImportMastersRequest { Classes = { "Class 5", "Class 6", "Class 7" } }, default).Result.Status);
+            Assert.True(svc.ImportAsync(school, new ImportMastersRequest { AcademicYearId = db.CurrentYear(school), Classes = { "Class 5", "Class 6", "Class 7" } }, default).Result.Status);
             Assert.Equal(fingerprint, db.Scalar<string>($"select md5(string_agg(class_id::text || ':' || coalesce(next_class_id::text,'-'), ',' order by class_id)) from tb_classes where school_id='{school}'"));
         }
     }

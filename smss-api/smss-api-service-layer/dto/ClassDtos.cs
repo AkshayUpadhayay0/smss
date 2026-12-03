@@ -32,7 +32,11 @@ namespace smss_api_service_layer.dto
         }
     }
 
-    public class CreateClassRequest : ClassRequestBase { }
+    public class CreateClassRequest : ClassRequestBase
+    {
+        /// <summary>The academic year being set up: the new class is offered in THIS year (never "the current year"). Required; the year must be the school's and open.</summary>
+        public long? AcademicYearId { get; set; }
+    }
     public class UpdateClassRequest : ClassRequestBase { }
 
     public class ClassResponse

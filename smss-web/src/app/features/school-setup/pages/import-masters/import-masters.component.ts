@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { YearContextService } from '../../../../core/services/year-context.service';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
 import {
   MASTER_IMPORT_GROUPS,
@@ -36,6 +37,12 @@ export class ImportMastersComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly years = inject(YearContextService);
+
+  /** The classes picked here are offered in the viewed academic year; a closed year (or none) cannot take them. Subjects, designations and the rest need no year. */
+  protected readonly yearId = this.years.viewingYearId;
+  protected readonly yearClosed = computed(() => this.years.viewingYear()?.isClosed === true);
+  protected readonly classesBlocked = computed(() => this.selection().classes.length > 0 && (this.yearId() === null || this.yearClosed()));
 
   protected readonly groups = MASTER_IMPORT_GROUPS;
   protected readonly catalog = signal<MasterImportCatalog | null>(null);
@@ -185,7 +192,8 @@ export class ImportMastersComponent implements OnInit {
     if (!ok) return;
 
     const s = this.selection();
-    const request: MasterImportRequest = { ...s };
+    if (s.classes.length > 0 && (this.yearId() === null || this.yearClosed())) return;   // the button is off in this case; this is only a guard
+    const request: MasterImportRequest = { ...s, academicYearId: s.classes.length > 0 ? this.yearId() : null };
     this.importing.set(true);
     this.service
       .import(request)

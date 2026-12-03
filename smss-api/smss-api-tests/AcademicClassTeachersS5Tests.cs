@@ -54,9 +54,9 @@ namespace smss_api_tests
             var w = new World { School = id, Year = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}'") };
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
             var sections = new SectionService(new SectionRepository(db.Ctx()), NullLogger<SectionService>.Instance);
-            w.Class1 = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { ClassName = "Class 1", SequenceOrder = 1 })).Data!).ClassId;
-            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.Class1, SectionName = "A" })).Data!).SectionId;
-            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.Class1, SectionName = "B" })).Data!).SectionId;
+            w.Class1 = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = "Class 1", SequenceOrder = 1 })).Data!).ClassId;
+            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.Class1, SectionName = "A" })).Data!).SectionId;
+            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.Class1, SectionName = "B" })).Data!).SectionId;
             (w.T1, w.T2, w.T3) = (Teacher(db, id, "1"), Teacher(db, id, "2"), Teacher(db, id, "3"));
             return w;
         }

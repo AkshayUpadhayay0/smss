@@ -53,6 +53,12 @@ namespace smss_api_service_layer.service
             if (string.IsNullOrWhiteSpace(schoolId)) return Fail(400, TenantMessages.NoSchool);
             try
             {
+                // the class is offered in the year the admin is setting up: never an implied "current year"
+                if (req.AcademicYearId is null or <= 0) return Fail(400, "academicYearId is required.");
+                var year = await _repo.GetYearAsync(schoolId, req.AcademicYearId.Value);
+                if (year == null) return Fail(400, "The selected academic year was not found for your school.");
+                if (year.ClosedAt != null) return Fail(409, ClosedYear.Message);
+
                 var name = req.ClassName.Trim();
                 if (await _repo.ExistsAsync(schoolId, name)) return Fail(409, DuplicateMessage);
                 if (await CheckNextAsync(schoolId, null, req.NextClassId) is { } nextRefused) return nextRefused;
@@ -77,7 +83,7 @@ namespace smss_api_service_layer.service
                 {
                     await _repo.AddAsync(entity);
                     await _repo.SaveChangesAsync();
-                    await _repo.OfferInCurrentYearAsync(schoolId, entity.ClassId);
+                    await _repo.OfferInYearAsync(schoolId, entity.ClassId, year.AcademicYearId);
                     await tx.CommitAsync();
                 }
 

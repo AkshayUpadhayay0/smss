@@ -1,23 +1,44 @@
 <app-page-header title="Class" subtitle="Manage your school's classes and the order they appear in" icon="graduation-cap" [breadcrumbs]="breadcrumbs">
-  <app-button (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Class</app-button>
+  <app-button [disabled]="!canAdd()" (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Class</app-button>
 </app-page-header>
+
+@if (noYear()) {
+  <p class="year-note warn" role="status" data-year="none">There is no academic year to show. Add one under School Setup, Academic Years first: classes are offered in an academic year.</p>
+} @else if (yearClosed()) {
+  <p class="year-note warn" role="status" data-year="closed">{{ years.viewingYearName() }} is closed, so classes cannot be added to it. Reopen it under Academic Years if a change is really needed.</p>
+} @else if (years.viewingYearName()) {
+  <p class="year-note" data-year="viewing">Classes of <b>{{ years.viewingYearName() }}</b> (change the year in the top bar). A new class is offered in this year.</p>
+}
+
+@if (!loading() && !loadFailed() && !showAll() && yearId() !== null && total() === 0 && !search()) {
+  <app-year-empty-state area="classes" [yearId]="yearId()" (copied)="load()">
+    <app-button variant="secondary" data-action="offer" (click)="goToAcademicSetup()"><app-icon name="layers" [size]="16" />Offer existing classes</app-button>
+    @if (canAdd()) {
+      <app-button data-action="add" (click)="openCreate()"><app-icon name="plus" [size]="16" />Add Class</app-button>
+    }
+  </app-year-empty-state>
+}
 
 <app-card [noPadding]="true">
   <div class="toolbar">
     <div class="search">
       <app-input placeholder="Search classes…" prefixIcon="search" (input)="onSearch($event)" />
     </div>
+    <label class="show-all">
+      <input type="checkbox" data-toggle="all-classes" [checked]="showAll()" (change)="showAll.set($any($event.target).checked); page.set(1)" />
+      <span>All classes of the school</span>
+    </label>
     <span class="count">{{ total() }} {{ total() === 1 ? 'record' : 'records' }}</span>
   </div>
 
   <app-table
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="pageRows()"
     [loading]="loading()"
     [hasActions]="true"
     [sortKey]="sortKey()"
     [sortDirection]="sortDirection()"
-    [emptyMessage]="loadFailed() ? 'Could not load classes.' : search() ? 'Nothing matches your search.' : 'No classes yet. Add your first one to get started.'"
+    [emptyMessage]="loadFailed() ? 'Could not load classes.' : search() ? 'Nothing matches your search.' : showAll() ? 'No classes yet. Add your first one to get started.' : 'No classes are offered in this year yet.'"
     (sortChange)="onSort($event)"
   >
     <ng-template #rowActions let-row>
@@ -50,5 +71,5 @@
 </app-card>
 
 @if (modal(); as m) {
-  <app-class-form-modal [schoolClass]="m.schoolClass" [allClasses]="classes()" (saved)="onSaved($event)" (closed)="modal.set(null)" />
+  <app-class-form-modal [schoolClass]="m.schoolClass" [allClasses]="classes()" [academicYearId]="yearId()" (saved)="onSaved($event)" (closed)="modal.set(null)" />
 }

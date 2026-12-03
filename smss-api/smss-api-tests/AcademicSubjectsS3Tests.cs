@@ -36,9 +36,9 @@ namespace smss_api_tests
             w.Y2 = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}' and year_name='2027-28'");
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
             var sections = new SectionService(new SectionRepository(db.Ctx()), NullLogger<SectionService>.Instance);
-            w.Cls = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { ClassName = "Class 5", SequenceOrder = 5 })).Data!).ClassId;
-            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.Cls, SectionName = "A" })).Data!).SectionId;
-            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.Cls, SectionName = "B" })).Data!).SectionId;
+            w.Cls = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = "Class 5", SequenceOrder = 5 })).Data!).ClassId;
+            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.Cls, SectionName = "A" })).Data!).SectionId;
+            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.Cls, SectionName = "B" })).Data!).SectionId;
             // the current year got the class and sections by itself (S2); year 2 is offered by hand
             db.Exec($"insert into tb_academic_year_classes (school_id, academic_year_id, class_id, status_id) values ('{id}', {w.Y2}, {w.Cls}, {Active})");
             db.Exec($"insert into tb_academic_year_sections (school_id, academic_year_id, class_id, section_id, status_id) values ('{id}', {w.Y2}, {w.Cls}, {w.SecA}, {Active}), ('{id}', {w.Y2}, {w.Cls}, {w.SecB}, {Active})");

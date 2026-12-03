@@ -44,10 +44,10 @@ namespace smss_api_tests
             w.Year = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}'");
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
             var sections = new SectionService(new SectionRepository(db.Ctx()), NullLogger<SectionService>.Instance);
-            w.ClassA = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { ClassName = "Class 1", SequenceOrder = 1 })).Data!).ClassId;
-            w.ClassB = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { ClassName = "Class 2", SequenceOrder = 2 })).Data!).ClassId;
-            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.ClassA, SectionName = "A" })).Data!).SectionId;
-            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { ClassId = w.ClassB, SectionName = "A" })).Data!).SectionId;
+            w.ClassA = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = "Class 1", SequenceOrder = 1 })).Data!).ClassId;
+            w.ClassB = ((ClassResponse)(await classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = "Class 2", SequenceOrder = 2 })).Data!).ClassId;
+            w.SecA = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.ClassA, SectionName = "A" })).Data!).SectionId;
+            w.SecB = ((SectionResponse)(await sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = w.ClassB, SectionName = "A" })).Data!).SectionId;
             db.Exec($"insert into tb_subjects (school_id, subject_name, subject_code, status_id) values ('{id}', 'Maths', 'MAT', {Active})");
             w.Maths = db.Scalar<long>($"select subject_id from tb_subjects where school_id='{id}'");
             db.Exec($"insert into tb_class_subjects (school_id, academic_year_id, class_id, subject_id, status_id) values ('{id}', {w.Year}, {w.ClassA}, {w.Maths}, {Active}), ('{id}', {w.Year}, {w.ClassB}, {w.Maths}, {Active})");

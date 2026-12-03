@@ -47,7 +47,10 @@ namespace smss_api_db_layer.repository
 
         public Task<IDbContextTransaction> BeginTransactionAsync() => _db.Database.BeginTransactionAsync();
 
-        public async Task OfferInCurrentYearAsync(string schoolId, long classId) => await _db.OfferClassInCurrentYearAsync(schoolId, classId, default);
+        public async Task OfferInYearAsync(string schoolId, long classId, long academicYearId) => await _db.OfferClassInYearAsync(schoolId, classId, academicYearId, default);
+
+        public Task<TbAcademicYears?> GetYearAsync(string schoolId, long academicYearId) =>
+            _db.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.SchoolId == schoolId && y.AcademicYearId == academicYearId);
 
         public async Task AddAsync(TbClasses entity) => await _db.Classes.AddAsync(entity);
 

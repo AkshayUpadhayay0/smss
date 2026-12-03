@@ -90,6 +90,9 @@ namespace smss_api_tests
         public Task<ApiResponse<FeeReceiptDto>> Pay(string student, decimal fee, long? taxTypeId = null, List<PaymentAllocationRequest>? allocations = null, string school = SchoolA, long user = UserA) =>
             Payments().RecordPaymentAsync(school, student, user, new RecordPaymentRequest { Amount = fee, PaymentMode = "Cash", TaxTypeId = taxTypeId, Allocations = allocations }, default);
 
+        /// <summary>The id of the school's current academic year (the year a test world was always set up in).</summary>
+        public long CurrentYear(string school) => Scalar<long>($"select academic_year_id from tb_academic_years where school_id = '{school}' and is_current");
+
         public T Scalar<T>(string sql)
         {
             using var c = new NpgsqlConnection(Conn); c.Open();

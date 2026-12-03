@@ -1,6 +1,7 @@
 import { YearContextService } from '../../../../core/services/year-context.service';
 import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
@@ -21,6 +22,7 @@ import {
   TableComponent,
 } from '../../../../shared/components';
 import { SectionFormModalComponent } from '../../components/section-form-modal/section-form-modal.component';
+import { YearEmptyStateComponent } from '../../components/year-empty-state/year-empty-state.component';
 import { ClassTeacherSection, EligibleTeacher } from '../../models/class-teacher.model';
 import { Section, SectionRow } from '../../models/section.model';
 import { AcademicYearService } from '../../services/academic-year.service';
@@ -34,13 +36,15 @@ const COLUMNS: TableColumn<SectionRow>[] = [
   { key: 'classTeacher', label: 'Class Teacher', sortable: true, type: 'template', width: '330px' },
   { key: 'statusName', label: 'Status', type: 'status', sortable: true },
 ];
+/** Shown only while "All sections of the school" is on: whether the section runs in the viewed year. */
+const OFFERED_COLUMN: TableColumn<SectionRow> = { key: 'offeredLabel', label: 'In this year', type: 'badge', sortable: true };
 
 const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 
 /** The signed-in school's own sections (the server scopes everything to the token's school). */
 @Component({
   selector: 'app-section-list',
-  imports: [FormsModule, ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, TableComponent, SectionFormModalComponent],
+  imports: [FormsModule, ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, TableComponent, YearEmptyStateComponent, SectionFormModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section-list.component.scss',
   templateUrl: './section-list.component.html',
@@ -52,8 +56,13 @@ export class SectionListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
-  protected readonly columns = COLUMNS;
+  /** Off (default): only the sections OFFERED in the viewed year. On: every section of the school, with a column saying whether it runs this year. */
+  protected readonly showAll = signal(false);
+  protected readonly columns = computed(() => (this.showAll() ? [...COLUMNS, OFFERED_COLUMN] : COLUMNS));
+  /** The ids of the sections offered in the viewed year; null until that is known (then every section is shown, as before). */
+  protected readonly offeredIds = signal<ReadonlySet<number> | null>(null);
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Section' }];
 
   protected readonly sections = signal<Section[]>([]);
@@ -69,6 +78,11 @@ export class SectionListComponent implements OnInit {
   /** A non-current year is shown: look, but do not assign (class teachers are assigned in the current year). The server also refuses writes to a closed year. */
   protected readonly readOnlyYear = this.yearContext.readOnlyView;
   protected readonly yearOptions = signal<SelectOption[]>([]);
+  /** The year on screen (the viewing year); null while it is not known. */
+  protected readonly yearId = computed(() => Number(this.selectedYear()) || null);
+  protected readonly yearClosed = computed(() => this.yearContext.viewingYear()?.isClosed === true);
+  /** A new section is offered in the viewed year (and its class must be offered there), so adding needs a year that is known and open. */
+  protected readonly canAdd = computed(() => this.yearId() !== null && !this.yearClosed());
   /** sectionId -> its class teacher for the chosen year (active sections only). */
   private readonly assignments = signal<ReadonlyMap<number, ClassTeacherSection>>(new Map());
   private readonly teachers = signal<EligibleTeacher[]>([]);
@@ -92,7 +106,9 @@ export class SectionListComponent implements OnInit {
     const key = this.sortKey();
     const dir = this.sortDirection() === 'asc' ? 1 : -1;
 
-    const rows = this.sections().map((s) => this.toRow(s)).filter(
+    const offered = this.offeredIds();
+    const shown = this.showAll() || offered === null ? this.sections() : this.sections().filter((s) => offered.has(s.sectionId));
+    const rows = shown.map((s) => this.toRow(s)).filter(
       (r) => !q || [r.className, r.sectionName, r.maxStrength, r.statusName, r.classTeacher].some((t) => t.toLowerCase().includes(q)),
     );
     if (!key) return rows;
@@ -126,6 +142,7 @@ export class SectionListComponent implements OnInit {
       this.selectedYear.set(v);
       this.assignmentsLoaded.set(false);
       this.loadClassTeachers();
+      this.loadOffered();
     });
     this.years.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (years) => {
@@ -136,6 +153,28 @@ export class SectionListComponent implements OnInit {
       },
       error: () => undefined, // the list still works without the class teacher column
     });
+  }
+
+  /** Which sections the viewed year offers (the server filters by the year, never by "current"). */
+  protected loadOffered(): void {
+    const year = this.yearId();
+    if (year === null) return;
+    this.service
+      .list(year)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (offered) => { if (this.yearId() === year) this.offeredIds.set(new Set(offered.map((s) => s.sectionId))); },
+        error: () => undefined, // already toasted; every section stays visible
+      });
+  }
+
+  protected goToAcademicSetup(): void {
+    void this.router.navigate(['/school-setup/academic-setup']);
+  }
+
+  protected openCreate(): void {
+    if (!this.canAdd()) return;
+    this.modal.set({ section: null });
   }
 
   /** The chosen year's class teachers, and who can be one. */
@@ -205,6 +244,7 @@ export class SectionListComponent implements OnInit {
       isActive: s.statusName === 'Active',
       classTeacherId: teacher?.employeeId ?? '',
       classTeacher: teacher?.employeeName ?? '',
+      offeredLabel: this.offeredIds()?.has(s.sectionId) ? 'Yes' : 'No',
     };
   }
 
@@ -224,16 +264,14 @@ export class SectionListComponent implements OnInit {
     this.page.set(1);
   }
 
-  protected openCreate(): void {
-    this.modal.set({ section: null });
-  }
-
   protected openEdit(row: SectionRow): void {
     this.modal.set({ section: this.sections().find((s) => s.sectionId === row.sectionId) ?? null });
   }
 
   protected onSaved(saved: Section): void {
+    const wasNew = !this.sections().some((s) => s.sectionId === saved.sectionId);
     this.modal.set(null);
+    if (wasNew) this.offeredIds.update((o) => (o === null ? o : new Set([...o, saved.sectionId])));   // a new section is offered in the viewed year by the server in the same step
     this.sections.update((list) => (list.some((s) => s.sectionId === saved.sectionId) ? list.map((s) => (s.sectionId === saved.sectionId ? saved : s)) : [...list, saved]));
   }
 

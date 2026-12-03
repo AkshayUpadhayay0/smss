@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
+import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
+import { YearContextService } from '../../../../core/services/year-context.service';
+import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ButtonComponent,
@@ -15,6 +19,7 @@ import {
   TableComponent,
 } from '../../../../shared/components';
 import { ClassFormModalComponent } from '../../components/class-form-modal/class-form-modal.component';
+import { YearEmptyStateComponent } from '../../components/year-empty-state/year-empty-state.component';
 import { ClassRow, SchoolClass } from '../../models/class.model';
 import { ClassService } from '../../services/class.service';
 
@@ -25,24 +30,39 @@ const COLUMNS: TableColumn<ClassRow>[] = [
   { key: 'nextClassName', label: 'Next Class', sortable: true },
   { key: 'statusName', label: 'Status', type: 'status', sortable: true },
 ];
+/** Shown only while "All classes of the school" is on: whether the class runs in the viewed year. */
+const OFFERED_COLUMN: TableColumn<ClassRow> = { key: 'offeredLabel', label: 'In this year', type: 'badge', sortable: true };
 
 /** The signed-in school's own classes (the server scopes everything to the token's school). */
 @Component({
   selector: 'app-class-list',
-  imports: [ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, TableComponent, ClassFormModalComponent],
+  imports: [ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, TableComponent, ClassFormModalComponent, YearEmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './class-list.component.scss',
   templateUrl: './class-list.component.html',
 })
-export class ClassListComponent implements OnInit {
+export class ClassListComponent {
   private readonly service = inject(ClassService);
+  private readonly router = inject(Router);
+  protected readonly years = inject(YearContextService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
 
-  protected readonly columns = COLUMNS;
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Class' }];
 
+  /** EVERY class of the school (the master list): needed for the next-class choices and for the "All classes" view. */
   protected readonly classes = signal<SchoolClass[]>([]);
+  /** The ids of the classes OFFERED in the viewed year. */
+  protected readonly offeredIds = signal<ReadonlySet<number>>(new Set());
+  /** The year on screen: the viewing year chosen in the top bar. null = not known (loading, or the school has none). */
+  protected readonly yearId = signal<number | null>(null);
+  /** Off (default): only the classes offered in the viewed year. On: every class of the school, with a column saying whether it runs this year. */
+  protected readonly showAll = signal(false);
+  protected readonly columns = computed(() => (this.showAll() ? [...COLUMNS, OFFERED_COLUMN] : COLUMNS));
+  protected readonly yearClosed = computed(() => this.years.viewingYear()?.isClosed === true);
+  /** A new class is offered in the viewed year, so adding needs a year that is known and open. */
+  protected readonly canAdd = computed(() => this.yearId() !== null && !this.yearClosed());
+  protected readonly noYear = computed(() => this.yearId() === null && this.years.state() !== 'loading');
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
@@ -61,7 +81,8 @@ export class ClassListComponent implements OnInit {
     const key = this.sortKey();
     const dir = this.sortDirection() === 'asc' ? 1 : -1;
 
-    const rows = this.classes().map((c) => this.toRow(c)).filter(
+    const shown = this.showAll() ? this.classes() : this.classes().filter((c) => this.offeredIds().has(c.classId));
+    const rows = shown.map((c) => this.toRow(c)).filter(
       (r) => !q || [r.className, r.classCode, String(r.sequenceOrder), r.statusName].some((t) => t.toLowerCase().includes(q)),
     );
     if (!key) return rows;
@@ -84,20 +105,32 @@ export class ClassListComponent implements OnInit {
     return this.filtered().slice(start, start + this.pageSize());
   });
 
-  ngOnInit(): void {
-    this.load();
+  constructor() {
+    // follows the viewing year (the top-bar selector): reloads for the new year each time it changes
+    followViewingYear((id) => this.load(id));
   }
 
-  protected load(): void {
+  private lastYear: number | null | undefined;
+
+  protected load(year: number | null | undefined = this.lastYear): void {
+    this.lastYear = year;
+    this.yearId.set(year ?? null);
     this.loading.set(true);
     this.loadFailed.set(false);
-    this.service
-      .list()
+    forkJoin({ all: this.service.list(), offered: year != null ? this.service.list(year) : this.service.list() })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (classes) => this.classes.set(classes),
+        next: ({ all, offered }) => {
+          this.classes.set(all);
+          // with no year known there is no "offered" view: every class is shown, and adding is off
+          this.offeredIds.set(new Set(offered.map((c) => c.classId)));
+        },
         error: () => this.loadFailed.set(true), // already toasted by the interceptor
       });
+  }
+
+  protected goToAcademicSetup(): void {
+    void this.router.navigate(['/school-setup/academic-setup']);
   }
 
   private toRow(c: SchoolClass): ClassRow {
@@ -109,6 +142,7 @@ export class ClassListComponent implements OnInit {
       nextClassName: c.nextClassName ?? '— (students pass out)',
       statusName: c.statusName ?? 'Inactive',
       isActive: c.statusName === 'Active',
+      offeredLabel: this.offeredIds().has(c.classId) ? 'Yes' : 'No',
     };
   }
 
@@ -129,6 +163,7 @@ export class ClassListComponent implements OnInit {
   }
 
   protected openCreate(): void {
+    if (!this.canAdd()) return;
     this.modal.set({ schoolClass: null });
   }
 
@@ -137,7 +172,9 @@ export class ClassListComponent implements OnInit {
   }
 
   protected onSaved(saved: SchoolClass): void {
+    const wasNew = !this.classes().some((c) => c.classId === saved.classId);
     this.modal.set(null);
+    if (wasNew) this.offeredIds.update((s) => new Set([...s, saved.classId]));   // a new class is offered in the viewed year by the server in the same step
     this.classes.update((list) => (list.some((c) => c.classId === saved.classId) ? list.map((c) => (c.classId === saved.classId ? saved : c)) : [...list, saved]));
   }
 

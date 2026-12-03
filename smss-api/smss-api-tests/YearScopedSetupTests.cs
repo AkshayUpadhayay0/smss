@@ -268,7 +268,7 @@ namespace smss_api_tests
             var yearId = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id = '{id}'");
             var c = db.Ctx();
             var classSvc = new ClassService(new ClassRepository(c), NullLogger<ClassService>.Instance);
-            var made = await classSvc.CreateAsync(id, new CreateClassRequest { ClassName = "Class 1", SequenceOrder = 1 });
+            var made = await classSvc.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = "Class 1", SequenceOrder = 1 });
             Assert.True(made.Status, made.Message);
             Assert.Equal(1, db.Scalar<long>($"select count(*) from tb_academic_year_classes where school_id = '{id}' and academic_year_id = {yearId}"));
         }

@@ -53,8 +53,8 @@ namespace smss_api_tests
             var w = new World { School = id, Year = db.Scalar<long>($"select academic_year_id from tb_academic_years where school_id='{id}'") };
             var classes = new ClassService(new ClassRepository(db.Ctx()), NullLogger<ClassService>.Instance);
             var sections = new SectionService(new SectionRepository(db.Ctx()), NullLogger<SectionService>.Instance);
-            long C(string n, int o) => ((ClassResponse)classes.CreateAsync(id, new CreateClassRequest { ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
-            long S(long cls, string n) => ((SectionResponse)sections.CreateAsync(id, new CreateSectionRequest { ClassId = cls, SectionName = n }).Result.Data!).SectionId;
+            long C(string n, int o) => ((ClassResponse)classes.CreateAsync(id, new CreateClassRequest { AcademicYearId = db.CurrentYear(id), ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
+            long S(long cls, string n) => ((SectionResponse)sections.CreateAsync(id, new CreateSectionRequest { AcademicYearId = db.CurrentYear(id), ClassId = cls, SectionName = n }).Result.Data!).SectionId;
             (w.Class1, w.Class2) = (C("Class 1", 1), C("Class 2", 2));
             (w.SecA, w.SecB, w.SecC, w.SecD) = (S(w.Class1, "A"), S(w.Class1, "B"), S(w.Class1, "C"), S(w.Class2, "A"));
             foreach (var n in new[] { "Maths", "Science", "Art" }) db.Exec($"insert into tb_subjects (school_id, subject_name, subject_code, status_id) values ('{id}', '{n}', '{n[..3].ToUpper()}', {Active})");

@@ -23,7 +23,11 @@ namespace smss_api_service_layer.dto
         }
     }
 
-    public class CreateSectionRequest : SectionRequestBase { }
+    public class CreateSectionRequest : SectionRequestBase
+    {
+        /// <summary>The academic year being set up: the new section is offered in THIS year, so its class must be offered there. Required; the year must be the school's and open.</summary>
+        public long? AcademicYearId { get; set; }
+    }
     public class UpdateSectionRequest : SectionRequestBase { }
 
     public class SectionResponse

@@ -31,13 +31,13 @@ namespace smss_api_tests
 
         private static async Task<long> NewClass(TaxDb db, string school, string name, int order)
         {
-            var r = await Classes(db).CreateAsync(school, new CreateClassRequest { ClassName = name, SequenceOrder = order });
+            var r = await Classes(db).CreateAsync(school, new CreateClassRequest { AcademicYearId = db.CurrentYear(school), ClassName = name, SequenceOrder = order });
             Assert.True(r.Status, r.Message);
             return ((ClassResponse)r.Data!).ClassId;
         }
         private static async Task<long> NewSection(TaxDb db, string school, long classId, string name)
         {
-            var r = await Sections(db).CreateAsync(school, new CreateSectionRequest { ClassId = classId, SectionName = name });
+            var r = await Sections(db).CreateAsync(school, new CreateSectionRequest { AcademicYearId = db.CurrentYear(school), ClassId = classId, SectionName = name });
             Assert.True(r.Status, r.Message);
             return ((SectionResponse)r.Data!).SectionId;
         }
@@ -124,8 +124,13 @@ namespace smss_api_tests
         {
             using var db = new TaxDb();
             NewSchool(db, Fresh);
-            var c = await NewClass(db, Fresh, "Class 1", 1);
-            await NewSection(db, Fresh, c, "A");
+            // a school that has NO academic year cannot add a class through the API any more (a class is offered in a year: there is none to offer it in)...
+            Assert.Equal(400, (await Classes(db).CreateAsync(Fresh, new CreateClassRequest { AcademicYearId = 0, ClassName = "Class 1", SequenceOrder = 1 })).StatusCode);
+            // ...so this older school's class and section are put there the way they were before: as masters only, with nothing offered anywhere
+            var act = "(select sid from lut_status where sname='Active' and stype='general status')";
+            db.Exec($"insert into tb_classes (school_id, class_name, sequence_order, status_id) values ('{Fresh}', 'Class 1', 1, {act})");
+            var c = db.Scalar<long>($"select class_id from tb_classes where school_id='{Fresh}' and class_name='Class 1'");
+            db.Exec($"insert into tb_sections (school_id, class_id, section_name, status_id) values ('{Fresh}', {c}, 'A', {act})");
             Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_academic_year_classes where school_id='{Fresh}'"));
             Assert.False((await Gate(db).GetStatusAsync(Fresh, 0, default)).Data!.Steps.Single(x => x.Code == "IMPORT_MASTERS_OR_CLASSES").Done);
 
@@ -148,7 +153,7 @@ namespace smss_api_tests
             NewSchool(db, Fresh);
             NewYear(db, Fresh);
             var import = new MasterImportService(new MasterImportRepository(db.Ctx()), NullLogger<MasterImportService>.Instance);
-            var r = await import.ImportAsync(Fresh, new ImportMastersRequest { Classes = new() { "Class 1", "Class 2" } }, default);
+            var r = await import.ImportAsync(Fresh, new ImportMastersRequest { AcademicYearId = db.CurrentYear(Fresh), Classes = new() { "Class 1", "Class 2" } }, default);
             Assert.True(r.Status, r.Message);
             var year = YearId(db, Fresh);
             Assert.Equal(2, db.Scalar<int>($"select count(*) from tb_academic_year_classes where academic_year_id={year}"));
@@ -158,7 +163,7 @@ namespace smss_api_tests
             Assert.True(steps.Single(x => x.Code == "SCHOOL_SETUP").Done);
 
             // importing again changes nothing
-            await import.ImportAsync(Fresh, new ImportMastersRequest { Classes = new() { "Class 1", "Class 2" } }, default);
+            await import.ImportAsync(Fresh, new ImportMastersRequest { AcademicYearId = db.CurrentYear(Fresh), Classes = new() { "Class 1", "Class 2" } }, default);
             Assert.Equal(2, db.Scalar<int>($"select count(*) from tb_academic_year_classes where academic_year_id={year}"));
         }
 

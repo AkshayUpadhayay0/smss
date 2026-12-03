@@ -19,7 +19,10 @@ export interface MasterImportCatalog extends Record<MasterImportGroupKey, Master
 }
 
 /** The selected keys per group. */
-export type MasterImportRequest = Record<MasterImportGroupKey, string[]>;
+export type MasterImportRequest = Record<MasterImportGroupKey, string[]> & {
+  /** The academic year being set up: the imported classes (and their sections) are offered in THIS year. Required when classes are picked. */
+  academicYearId?: number | null;
+};
 
 export interface ImportCount {
   created: number;

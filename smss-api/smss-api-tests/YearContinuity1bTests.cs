@@ -246,7 +246,7 @@ namespace smss_api_tests
         {
             using var db = new TaxDb();
             var svc = Classes(db);
-            long New(string n, int o) => ((ClassResponse)svc.CreateAsync(A, new CreateClassRequest { ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
+            long New(string n, int o) => ((ClassResponse)svc.CreateAsync(A, new CreateClassRequest { AcademicYearId = db.CurrentYear(A), ClassName = n, SequenceOrder = o }).Result.Data!).ClassId;
             var x = New("ZN1", 71); var y = New("ZN2", 72);
 
             // the way the API receives it: JSON, where a property is either present (null included) or absent

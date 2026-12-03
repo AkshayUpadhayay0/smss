@@ -62,6 +62,8 @@ export class ClassFormModalComponent implements OnInit {
   readonly schoolClass = input<SchoolClass | null>(null);
   /** Every class of the school, to pick the next class from. */
   readonly allClasses = input<SchoolClass[]>([]);
+  /** The academic year being set up: a NEW class is offered in this year. */
+  readonly academicYearId = input<number | null>(null);
   readonly saved = output<SchoolClass>();
   readonly closed = output<void>();
 
@@ -108,9 +110,11 @@ export class ClassFormModalComponent implements OnInit {
     const v = this.form.getRawValue();
     const body = { className: v.className.trim(), classCode: v.classCode.trim() || null, sequenceOrder: Number(v.sequenceOrder), nextClassId: v.nextClassId ? Number(v.nextClassId) : null };
     const editing = this.schoolClass();
+    const year = this.academicYearId();
+    if (!editing && year === null) return; // no year to offer the class in: the page keeps "Add" disabled, this is only a guard
 
     this.saving.set(true);
-    (editing ? this.service.update(editing.classId, body) : this.service.create(body))
+    (editing ? this.service.update(editing.classId, body) : this.service.create({ ...body, academicYearId: year! }))
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (saved) => {

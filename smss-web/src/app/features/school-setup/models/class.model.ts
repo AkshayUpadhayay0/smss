@@ -23,11 +23,15 @@ export interface ClassRequest {
   sequenceOrder: number;
   /** Sent on every update (the whole request replaces the stored value); null = the last class. */
   nextClassId: number | null;
+  /** Create only: the academic year being set up. The new class is offered in THIS year (the server has no default). */
+  academicYearId?: number;
 }
 
 /** A list row: display-ready values. */
 export interface ClassRow extends Record<string, unknown> {
   classId: number;
+  /** 'Yes' / 'No': does the class run in the viewed year (shown with "All classes"). */
+  offeredLabel?: string;
   className: string;
   classCode: string;
   sequenceOrder: number;

@@ -57,6 +57,8 @@ export class SectionFormModalComponent implements OnInit {
 
   /** The section being edited, or null to create. */
   readonly section = input<Section | null>(null);
+  /** The academic year being set up: a NEW section is offered in this year, so only the classes offered there can be chosen. */
+  readonly academicYearId = input<number | null>(null);
   readonly saved = output<Section>();
   readonly closed = output<void>();
 
@@ -79,7 +81,7 @@ export class SectionFormModalComponent implements OnInit {
     // Only active classes (of my own school: the endpoint guarantees that) — plus the section's current class when
     // editing, so an inactive class it already belongs to stays selectable.
     this.classes
-      .list()
+      .list(s ? undefined : (this.academicYearId() ?? undefined))   // creating: only the classes offered in the year being set up; editing: every class
       .pipe(catchError(() => of([]))) // already toasted by the interceptor
       .subscribe((list) =>
         this.classOptions.set(
@@ -112,9 +114,11 @@ export class SectionFormModalComponent implements OnInit {
       maxStrength: v.maxStrength.trim() === '' ? null : Number(v.maxStrength),
     };
     const editing = this.section();
+    const year = this.academicYearId();
+    if (!editing && year === null) return; // no year to offer the section in: the page keeps "Add" disabled, this is only a guard
 
     this.saving.set(true);
-    (editing ? this.service.update(editing.sectionId, body) : this.service.create(body))
+    (editing ? this.service.update(editing.sectionId, body) : this.service.create({ ...body, academicYearId: year! }))
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (saved) => {

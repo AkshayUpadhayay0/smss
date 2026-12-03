@@ -5,6 +5,15 @@
   [breadcrumbs]="breadcrumbs"
 />
 
+@if (years.viewingYearName()) {
+  <p class="year-note" data-year="viewing">Classes you import (with their section "A") are offered in <b>{{ years.viewingYearName() }}</b>; change the year in the top bar.</p>
+}
+@if (classesBlocked()) {
+  <p class="year-note warn" role="alert" data-year="blocked">
+    @if (yearClosed()) { {{ years.viewingYearName() }} is closed, so classes cannot be imported into it. Reopen it under Academic Years, or untick the classes. } @else { There is no academic year to import classes into. Add one under Academic Years first, or untick the classes. }
+  </p>
+}
+
 @if (result(); as r) {
   <app-card>
     <div class="result" role="status">
@@ -122,7 +131,7 @@
     </span>
     <span class="bar-actions">
       <app-button variant="secondary" [block]="narrow()" [disabled]="totalSelected() === 0 || importing()" (click)="clearAll()">Clear selection</app-button>
-      <app-button [block]="narrow()" [disabled]="totalSelected() === 0 || importing()" (click)="runImport()">
+      <app-button [block]="narrow()" [disabled]="totalSelected() === 0 || importing() || classesBlocked()" (click)="runImport()">
         <app-icon name="upload" [size]="16" />{{ importing() ? 'Importing…' : 'Import selected' }}
       </app-button>
     </span>
