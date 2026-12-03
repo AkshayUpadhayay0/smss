@@ -7,6 +7,12 @@
 } @else {
   <app-card title="Rule">
     <form [formGroup]="form" class="form" (ngSubmit)="save()" novalidate aria-label="Late fee rule">
+      @if (readOnly) {
+        <p class="hint" role="status" data-read-only>You can read these settings. Only a School Admin can change them.</p>
+      }
+      @for (f of futureVersions(); track f.versionId) {
+        <p class="off-note" role="status" data-future>From {{ day(f.effectiveFrom) }} a different rule applies: {{ ruleWords(f) }}.</p>
+      }
       <label class="check master">
         <input type="checkbox" data-enabled formControlName="enabled" />
         <span><strong>Charge a late fee</strong><small>Off by default. While it is off, nothing is charged, whatever is set below.</small></span>
@@ -78,19 +84,19 @@
           <span><strong>The tax chosen at payment also applies to the late fee</strong><small>Off by default. A concession never reduces a late fee.</small></span>
         </label>
 
-        <fieldset class="types" data-types [disabled]="!enabled()" [attr.aria-describedby]="'late-types-hint'">
+        <fieldset class="types" data-types [disabled]="readOnly || !enabled()" [attr.aria-describedby]="'late-types-hint'">
           <legend>Fee types that charge a late fee</legend>
           <div class="types-bar">
             <p class="hint" id="late-types-hint">A late fee is charged only on installments of the fee types you tick here.</p>
             <span class="bulk">
-              <button type="button" class="link" data-select-all [disabled]="!enabled() || allTypesOn()" (click)="selectAllTypes()">Select all</button>
-              <button type="button" class="link" data-clear [disabled]="!enabled() || flagged().size === 0" (click)="clearTypes()">Clear</button>
+              <button type="button" class="link" data-select-all [disabled]="readOnly || !enabled() || allTypesOn()" (click)="selectAllTypes()">Select all</button>
+              <button type="button" class="link" data-clear [disabled]="readOnly || !enabled() || flagged().size === 0" (click)="clearTypes()">Clear</button>
             </span>
           </div>
           <div class="type-grid">
             @for (f of saved()!.feeTypes; track f.feeTypeId) {
               <label class="check">
-                <input type="checkbox" [attr.data-type-id]="f.feeTypeId" [checked]="flagged().has(f.feeTypeId)" [disabled]="!enabled()" (change)="toggleType(f.feeTypeId, $any($event.target).checked)" />
+                <input type="checkbox" [attr.data-type-id]="f.feeTypeId" [checked]="flagged().has(f.feeTypeId)" [disabled]="readOnly || !enabled()" (change)="toggleType(f.feeTypeId, $any($event.target).checked)" />
                 <span>{{ f.name }}{{ f.isActive ? '' : ' (inactive)' }}</span>
               </label>
             } @empty {
@@ -105,12 +111,56 @@
 
       <p class="example" role="status" aria-live="polite" data-example><strong>Example</strong> {{ example() }}</p>
 
-      <p class="hint" data-note>A new rule applies from the next payment. Receipts already issued keep the rule they were taken under. A late fee is not a due: installments and their statuses are not changed.</p>
+      @if (!readOnly) {
+        <app-input
+          label="Applies to installments due on or after"
+          type="date"
+          [required]="true"
+          formControlName="effectiveFrom"
+          data-effective
+          helpText="Today unless you pick another date. A past date can charge installments that are already overdue; you are shown how many before it is saved."
+          [errorText]="fieldErrors().effectiveFrom"
+        />
+      }
+
+      <p class="hint" data-note>Each installment is charged under the rule in force on its due date. Saving adds a new version; earlier versions are kept. Late fees already charged and receipts already issued never change.</p>
       @if (saved()!.updatedAt) { <p class="hint" data-audit>Last saved {{ saved()!.updatedAt }}{{ saved()!.updatedBy ? ' by ' + saved()!.updatedBy : '' }}.</p> }
-      <div class="footer">
-        @if (changed()) { <span class="unsaved" role="status" data-unsaved>You have unsaved changes</span> }
-        <app-button data-save [disabled]="saving() || !changed()" (click)="save()">{{ saving() ? 'Saving…' : 'Save' }}</app-button>
-      </div>
+      @if (!readOnly) {
+        <div class="footer">
+          @if (changed()) { <span class="unsaved" role="status" data-unsaved>You have unsaved changes</span> }
+          <app-button data-save [disabled]="saving() || !changed()" (click)="save()">{{ saving() ? 'Saving…' : 'Save as new version' }}</app-button>
+        </div>
+      }
     </form>
+  </app-card>
+
+  <app-card title="Version history">
+    @if (saved()!.versions.length === 0) {
+      <p class="hint" data-no-history>No rule has been saved yet.</p>
+    } @else {
+      <div class="history-scroll">
+        <table class="history" data-history>
+          <thead>
+            <tr><th scope="col">Due on or after</th><th scope="col">Rule</th><th scope="col">Fee types</th><th scope="col">Status</th><th scope="col">Saved</th>@if (!readOnly) { <th scope="col"><span class="sr-only">Actions</span></th> }</tr>
+          </thead>
+          <tbody>
+            @for (v of saved()!.versions; track v.versionId) {
+              <tr [attr.data-version]="v.versionId" [class.muted]="v.state === 'REPLACED'">
+                <td>{{ v.fromBeginning ? 'From the beginning' : day(v.effectiveFrom) }}</td>
+                <td>{{ ruleWords(v) }}</td>
+                <td>{{ v.enabled ? v.feeTypes.join(', ') || 'None' : '—' }}</td>
+                <td>{{ stateLabels[v.state] }}</td>
+                <td>{{ v.createdAt | date: 'dd MMM yyyy' }}{{ v.createdBy ? ' by ' + v.createdBy : '' }}</td>
+                @if (!readOnly) {
+                  <td>
+                    @if (v.canDelete) { <button type="button" class="link" data-delete [disabled]="deleting()" (click)="remove(v)">Delete</button> }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   </app-card>
 }

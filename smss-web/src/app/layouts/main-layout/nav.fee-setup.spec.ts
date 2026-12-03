@@ -11,8 +11,12 @@ describe('nav: Fee Setup', () => {
     expect(feeSetup(['School Admin'])?.children?.find((c) => c.label === 'Tax Types')?.route).toBe('/fee-setup/tax-types');
   });
 
-  it('nobody else sees Fee Setup or Tax Types (School Admin only)', () => {
-    for (const role of ['Accountant', 'Principal', 'Teacher', 'Student', 'Guardian', 'Admission Staff', 'Super Admin']) {
+  it('the Accountant sees only Late Fee there (read only)', () => {
+    expect(feeSetup(['Accountant'])?.children?.map((c) => c.label)).toEqual(['Late Fee']);
+  });
+
+  it('nobody else sees Fee Setup or Tax Types', () => {
+    for (const role of ['Principal', 'Teacher', 'Student', 'Guardian', 'Admission Staff', 'Super Admin']) {
       expect(feeSetup([role])).toBeUndefined();
     }
   });

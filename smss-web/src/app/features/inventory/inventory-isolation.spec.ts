@@ -20,6 +20,8 @@ const AFTER_INVENTORY_ITEMS = ['Inventory', 'Promotion', 'Student Leaving', 'Cha
 const PARENT_MOVED_ROUTES = ['/calendar', '/notices/my', '/school-profile'];
 const PARENT_MOVED_LABELS = ['Calendar', 'My Notices', 'School Profile', 'School profile'];
 const forGuardian = <T extends { route: string | null; label: string }>(name: string, items: T[]) => (name === ROLES.GUARDIAN ? items.filter((i) => !PARENT_MOVED_ROUTES.includes(i.route ?? '') && !PARENT_MOVED_LABELS.includes(i.label)) : items);
+/** A group that exists for a role only because of a later page (the Accountant's Fee Setup holds just the read-only Late Fee): set aside like the page itself. */
+const onlyLater = (i: ReturnType<typeof visibleNav>[number]) => !!i.children?.length && i.children.every((c) => ADDED_AFTER_INVENTORY.includes(c.route ?? ''));
 const shape = (items: ReturnType<typeof visibleNav>) => items.map((i) => ({ label: i.label, route: i.route ?? null, children: i.children?.filter((c) => !ADDED_AFTER_INVENTORY.includes(c.route ?? '')).map((c) => `${c.label}|${c.route}`) ?? null }));
 
 describe('Inventory leaves every other role exactly as it was', () => {
@@ -33,8 +35,8 @@ describe('Inventory leaves every other role exactly as it was', () => {
       const golden = PRE_INVENTORY_GOLDEN[name];
 
       it('sees the same menu, apart from the new Inventory group', () => {
-        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
-        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label)).map((i) => i.label)).toEqual(name === ROLES.GUARDIAN ? golden.menuNoEmployeeRecord.filter((l: string) => !PARENT_MOVED_LABELS.includes(l)) : golden.menuNoEmployeeRecord);
+        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
+        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(name === ROLES.GUARDIAN ? golden.menuNoEmployeeRecord.filter((l: string) => !PARENT_MOVED_LABELS.includes(l)) : golden.menuNoEmployeeRecord);
       });
 
       it('can open exactly the same routes, apart from the /inventory ones', () => {

@@ -175,6 +175,41 @@
   color: #93370d;
 }
 
+app-card + app-card {
+  display: block;
+  margin-top: var(--space-5);
+}
+
+.history-scroll {
+  overflow-x: auto;
+}
+
+.history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  th,
+  td {
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  tr.muted td {
+    color: var(--color-text-muted);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 // Phone width: one column everywhere, the buttons use the full width.
 @media (max-width: 640px) {
   .grid,

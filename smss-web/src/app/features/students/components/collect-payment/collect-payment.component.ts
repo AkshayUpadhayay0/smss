@@ -199,7 +199,7 @@ export class CollectPaymentDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.lateFeeApi.getRule().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (r) => this.lateFeeOn.set(r.enabled && r.feeTypes.some((f) => f.appliesLateFee)),
+      next: (r) => this.lateFeeOn.set(r.charging),   // any version already effective: an old installment can be chargeable while today's rule is off
       error: () => this.lateFeeOn.set(false),   // no preview, the payment screen works exactly as before
     });
     const meta: Record<number, { dueDate: string; status: string }> = {};

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { LateFeePreview, LateFeePreviewRequest, LateFeeRule, SaveLateFeeRuleRequest } from '../models/late-fee.model';
+import { LateFeeImpact, LateFeePreview, LateFeePreviewRequest, LateFeeRule, SaveLateFeeRuleRequest } from '../models/late-fee.model';
 
 const BASE = '/api/LateFee';
 
@@ -15,9 +15,19 @@ export class LateFeeService {
     return this.api.get<LateFeeRule>(`${BASE}/rule`, undefined, { skipErrorToast: true });
   }
 
-  /** School Admin only. A new rule applies from the next payment. */
+  /** School Admin only. Adds a version of the rule from request.effectiveFrom; older versions are kept. */
   saveRule(request: SaveLateFeeRuleRequest): Observable<LateFeeRule> {
     return this.api.put<LateFeeRule>(`${BASE}/rule`, request);
+  }
+
+  /** What saving this version would change for installments already overdue (saves nothing). */
+  previewRule(request: SaveLateFeeRuleRequest): Observable<LateFeeImpact> {
+    return this.api.post<LateFeeImpact>(`${BASE}/rule/preview`, request);
+  }
+
+  /** Only a version that has not taken effect yet. */
+  deleteVersion(versionId: number): Observable<LateFeeRule> {
+    return this.api.delete<LateFeeRule>(`${BASE}/rule/versions/${versionId}`);
   }
 
   /** What late fee a payment like this WOULD be charged (read-only). The payment screen shows it; the client never sends an amount. */

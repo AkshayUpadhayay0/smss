@@ -7,14 +7,15 @@ import { canAccess } from '../../../../core/config/route-roles';
 import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { LateFeeRule } from '../../models/late-fee.model';
+import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
+import { LateFeeRule, LateFeeVersion } from '../../models/late-fee.model';
 import { LateFeeComponent } from './late-fee.component';
 
 const API = environment.apiUrl;
 const env = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data });
 const TYPES = [{ feeTypeId: 1, name: 'Tuition', isActive: true, appliesLateFee: false }, { feeTypeId: 2, name: 'Bus', isActive: true, appliesLateFee: false }];
 const RULE = (over: Partial<LateFeeRule> = {}): LateFeeRule => ({
-  enabled: false, ruleType: null, amount: null, percent: null, graceDays: 0, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: TYPES, ...over,
+  enabled: false, ruleType: null, amount: null, percent: null, graceDays: 0, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: TYPES, charging: false, today: '2026-12-03', earliestEffectiveFrom: '2026-04-01', versions: [], ...over,
 });
 const ON_FLAT = (over: Partial<LateFeeRule> = {}) => RULE({ enabled: true, ruleType: 'FLAT', amount: 50, feeTypes: [{ ...TYPES[0], appliesLateFee: true }, TYPES[1]], ...over });
 
@@ -26,7 +27,14 @@ describe('LateFeeComponent', () => {
   const text = (sel: string) => (root().querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ');
   const URL = `${API}/api/LateFee/rule`;
 
-  function open(r: LateFeeRule | 'fail') {
+  const version = (over: Partial<LateFeeVersion> = {}): LateFeeVersion => ({
+    versionId: 1, effectiveFrom: '1900-01-01', fromBeginning: true, enabled: true, ruleType: 'FLAT', amount: 50, percent: null, graceDays: 0, capPerDue: null, taxApplies: false,
+    feeTypes: ['Tuition'], createdAt: '2026-11-25T10:00:00Z', createdBy: 'SCH1', state: 'CURRENT', canDelete: false, ...over,
+  });
+
+  function open(r: LateFeeRule | 'fail', role = 'School Admin') {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', roles: [role] }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LateFeeComponent);
@@ -53,13 +61,21 @@ describe('LateFeeComponent', () => {
     cmp()['save']();
     fixture.detectChanges();
   };
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    clearSessions();
+  });
+  /** Lets the awaited dry run and dialog answers run. */
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    fixture.detectChanges();
+  };
 
   it('starts everything off for a school that never set a rule, and says a new rule applies from the next payment', () => {
     open(RULE());
     expect((root().querySelector('[data-enabled]') as HTMLInputElement).checked).toBe(false);
     expect(root().querySelectorAll('[data-types] input:checked').length).toBe(0);
-    expect(text('[data-note]')).toContain('next payment');
+    expect(text('[data-note]')).toContain('rule in force on its due date');
   });
 
   it('uses the shared input and select, not the browser default look', () => {
@@ -223,10 +239,10 @@ describe('LateFeeComponent', () => {
       save();
       const req = http.expectOne(URL);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ enabled: true, ruleType: 'PERCENT', amount: null, percent: 10, graceDays: 5, capPerDue: 100, taxApplies: true, feeTypeIds: [1] });
+      expect(req.request.body).toEqual({ enabled: true, ruleType: 'PERCENT', amount: null, percent: 10, graceDays: 5, capPerDue: 100, taxApplies: true, feeTypeIds: [1], effectiveFrom: '2026-12-03' });
       req.flush(env(RULE({ enabled: true, ruleType: 'PERCENT', percent: 10, graceDays: 5, capPerDue: 100, taxApplies: true, updatedAt: '2026-11-25T10:00:00Z', updatedBy: 'SCH1', feeTypes: [{ ...TYPES[0], appliesLateFee: true }, TYPES[1]] })));
       fixture.detectChanges();
-      expect(toast).toHaveBeenCalledWith(expect.stringContaining('Late fee settings saved'));
+      expect(toast).toHaveBeenCalledWith(expect.stringContaining('Late fee rule saved'));
       expect(text('[data-audit]')).toContain('SCH1');
       expect((root().querySelector('[data-type-id="1"]') as HTMLInputElement).checked).toBe(true);
       expect(saveButton().disabled).toBe(true);                             // nothing unsaved any more
@@ -238,6 +254,80 @@ describe('LateFeeComponent', () => {
       tick('[data-enabled]');
       save();
       expect(http.expectOne(URL).request.body.enabled).toBe(false);
+    });
+  });
+
+  describe('versions', () => {
+    const impact = { effectiveFrom: '2026-05-01', newlyChargeableCount: 3, newlyChargeableStudents: 2, newlyChargeableTotal: 150, changedCount: 0, changedDifference: 0, noLongerCount: 0, noLongerTotal: 0 };
+
+    it('the date is today by default, stays editable while the late fee is off, and a today save asks nothing', () => {
+      open(ON_FLAT({ enabled: false }));
+      expect(control('[data-effective]').value).toBe('2026-12-03');
+      expect(control('[data-effective]').disabled).toBe(false);
+      expect(saveButton().textContent).toContain('Save as new version');
+    });
+
+    it('a past date shows what would become chargeable and saves only when confirmed', async () => {
+      open(ON_FLAT());
+      const confirm = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(false);
+      type('[data-effective]', '2026-05-01');
+      save();
+      let dry = http.expectOne(`${URL}/preview`);
+      expect(dry.request.body.effectiveFrom).toBe('2026-05-01');
+      dry.flush(env(impact));
+      await settle();
+      expect(confirm.mock.calls[0][0].message).toContain('3 installments of 2 students already overdue will become chargeable');
+      expect(confirm.mock.calls[0][0].message).toContain('₹150.00');
+      http.expectNone(URL);                                                  // "Go back": nothing saved
+      confirm.mockResolvedValue(true);
+      save();
+      http.expectOne(`${URL}/preview`).flush(env(impact));
+      await settle();
+      const put = http.expectOne(URL);
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body.effectiveFrom).toBe('2026-05-01');
+      put.flush(env(ON_FLAT()));
+    });
+
+    it('refuses a date before the oldest open year before anything is sent', () => {
+      open(ON_FLAT());
+      type('[data-effective]', '2026-03-31');
+      save();
+      expect(text('app-input[data-effective]')).toContain('oldest open academic year');
+      http.expectNone(`${URL}/preview`);
+      http.expectNone(URL);
+    });
+
+    it('lists the history, announces a future rule and deletes only a future version', async () => {
+      const future = version({ versionId: 2, effectiveFrom: '2027-01-01', fromBeginning: false, amount: 80, state: 'FUTURE', canDelete: true });
+      open(ON_FLAT({ versions: [future, version()] }));
+      expect(text('[data-version="1"]')).toContain('From the beginning');
+      expect(text('[data-version="2"]')).toContain('₹80.00 per late installment');
+      expect(text('[data-future]')).toContain('01 Jan 2027');
+      expect(root().querySelectorAll('[data-delete]').length).toBe(1);
+      vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(true);
+      (root().querySelector('[data-delete]') as HTMLButtonElement).click();
+      await settle();
+      const del = http.expectOne(`${URL}/versions/2`);
+      expect(del.request.method).toBe('DELETE');
+      del.flush(env(ON_FLAT({ versions: [version()] })));
+      fixture.detectChanges();
+      expect(root().querySelector('[data-version="2"]')).toBeNull();
+      expect(root().querySelector('[data-future]')).toBeNull();
+    });
+
+    it('the Accountant reads the rule and the history and can change nothing', () => {
+      open(ON_FLAT({ versions: [version({ versionId: 2, state: 'FUTURE', canDelete: true }), version()] }), 'Accountant');
+      expect(root().querySelector('[data-read-only]')).not.toBeNull();
+      expect(root().querySelector('[data-history]')).not.toBeNull();
+      expect(root().querySelector('[data-save]')).toBeNull();
+      expect(root().querySelector('[data-delete]')).toBeNull();
+      expect(root().querySelector('[data-effective]')).toBeNull();
+      expect((root().querySelector('[data-enabled]') as HTMLInputElement).disabled).toBe(true);
+      for (const sel of ['[data-type]', '[data-amount]', '[data-grace]', '[data-cap]']) expect(control(sel).disabled).toBe(true);
+      save();
+      http.expectNone(URL);
+      expect(cmp()['hasUnsavedChanges']()).toBe(false);
     });
   });
 
@@ -284,10 +374,11 @@ describe('LateFeeComponent', () => {
     });
   });
 
-  it('a failed load shows a calm message, and only the School Admin opens the page', () => {
+  it('a failed load shows a calm message, and only the School Admin and the Accountant open the page', () => {
     open('fail');
     expect(root().querySelector('[data-failed]')).not.toBeNull();
     expect(canAccess('/fee-setup/late-fee', ['School Admin'])).toBe(true);
-    for (const r of ['Principal', 'Accountant', 'Teacher', 'Admission Staff', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/fee-setup/late-fee', [r])).toBe(false);
+    expect(canAccess('/fee-setup/late-fee', ['Accountant'])).toBe(true);
+    for (const r of ['Principal', 'Teacher', 'Admission Staff', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/fee-setup/late-fee', [r])).toBe(false);
   });
 });

@@ -65,7 +65,7 @@ describe('CollectPaymentDialogComponent', () => {
     fixture.detectChanges();
     http.expectOne((r) => r.method === 'GET' && r.url === `${API}/api/TaxType`).flush(env(opts.taxes ?? []));
     http.expectOne((r) => r.method === 'GET' && r.url === `${API}/api/FeePayment/concessions`).flush(env(opts.concessions ?? []));
-    http.expectOne((r) => r.method === 'GET' && r.url === `${API}/api/LateFee/rule`).flush(env(opts.lateRule ?? { enabled: false, ruleType: null, amount: null, percent: null, graceDays: 0, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: [] }));
+    http.expectOne((r) => r.method === 'GET' && r.url === `${API}/api/LateFee/rule`).flush(env(opts.lateRule ?? { enabled: false, ruleType: null, amount: null, percent: null, graceDays: 0, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: [], charging: false }));
     tick();
   }
   afterEach(() => { http.verify(); clearSessions(); vi.restoreAllMocks(); });
@@ -456,7 +456,7 @@ describe('CollectPaymentDialogComponent', () => {
   });
 
   describe('late fee at payment (5b)', () => {
-    const RULE_ON = { enabled: true, ruleType: 'FLAT', amount: 50, percent: null, graceDays: 5, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: [{ feeTypeId: 1, name: 'Tuition Fee', isActive: true, appliesLateFee: true }] };
+    const RULE_ON = { charging: true, enabled: true, ruleType: 'FLAT', amount: 50, percent: null, graceDays: 5, capPerDue: null, taxApplies: false, updatedAt: null, updatedBy: null, feeTypes: [{ feeTypeId: 1, name: 'Tuition Fee', isActive: true, appliesLateFee: true }] };
     const PREVIEW = { today: '2026-11-25', ruleEnabled: true, ruleType: 'FLAT', graceDays: 5, total: 50, taxName: null, taxAmount: 0, note: null,
       lines: [{ feeDueId: 3, feeType: 'Tuition Fee', dueDate: '2026-06-10', daysLate: 168, daysCharged: 163, baseAmount: 2500, computedTotal: 50, alreadyCollected: 0, amount: 50 }] };
     const wait = () => new Promise((r) => setTimeout(r, 300));
