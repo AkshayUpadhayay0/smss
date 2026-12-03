@@ -9,7 +9,7 @@ using Xunit;
 
 namespace smss_api_tests
 {
-    /// <summary>Stage 5: a fee structure belongs to one academic year. It can't be created in a closed year, and assignment always reads the structure of the year being enrolled into.</summary>
+    /// <summary>Stage 5: a fee structure belongs to one academic year. It can't be created, edited or switched on or off in a closed year, and assignment always reads the structure of the year being enrolled into.</summary>
     public class FeeStructureYearTests
     {
         private static CreateFeeStructureRequest Req() => new() { AcademicYearId = 7, ClassId = 3, StructureName = "Class 3 fees", Details = new() };
@@ -25,6 +25,24 @@ namespace smss_api_tests
             var calls = ((Fake.Proxy)(object)repo).Calls;
             Assert.DoesNotContain("AddAsync", calls);
             Assert.DoesNotContain("SaveChangesAsync", calls);
+        }
+
+        [Fact]
+        public async Task EditingOrToggling_AStructureOfAClosedYear_Is409_AndNothingIsWritten()
+        {
+            var entity = new smss_api_db_layer.entity.TbFeeStructures { FeeStructureId = 5, SchoolId = "SCH1", AcademicYearId = 7, StructureName = "Old", IsActive = true };
+            var repo = Fake.Of<IFeeStructureRepository>(new() { ["GetByIdAsync"] = entity, ["GetWithDetailsForUpdateAsync"] = entity, ["IsYearClosedAsync"] = true });
+            var svc = new FeeStructureService(repo, Fake.Of<IStudentFeeBillingService>(), NullLogger<FeeStructureService>.Instance);
+
+            var edit = await svc.UpdateAsync("SCH1", 5, new UpdateFeeStructureRequest { StructureName = "New", Details = new() });
+            var toggle = await svc.ToggleStatusAsync("SCH1", 5);
+
+            Assert.Equal((409, ClosedYear.Message), (edit.StatusCode, edit.Message));
+            Assert.Equal((409, ClosedYear.Message), (toggle.StatusCode, toggle.Message));
+            Assert.Equal(("Old", true), (entity.StructureName, entity.IsActive));
+            var calls = ((Fake.Proxy)(object)repo).Calls;
+            Assert.DoesNotContain("SaveChangesAsync", calls);
+            Assert.DoesNotContain("RemoveDetails", calls);
         }
 
         [DbFact]

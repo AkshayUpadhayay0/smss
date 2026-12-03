@@ -112,6 +112,7 @@ namespace smss_api_service_layer.service
 
                 var entity = await _repo.GetWithDetailsForUpdateAsync(schoolId, id);
                 if (entity == null) return Fail(404, "Fee structure not found");
+                if (await _repo.IsYearClosedAsync(schoolId, entity.AcademicYearId)) return Fail(409, ClosedYear.Message);   // the header and every line
 
                 var range = await _repo.GetYearRangeAsync(schoolId, entity.AcademicYearId);
                 // A line already on the structure may keep an inactive fee type; only NEW lines need an active one
@@ -259,6 +260,7 @@ namespace smss_api_service_layer.service
             {
                 var entity = await _repo.GetByIdAsync(schoolId, id, track: true);
                 if (entity == null) return Fail(404, "Fee structure not found");
+                if (await _repo.IsYearClosedAsync(schoolId, entity.AcademicYearId)) return Fail(409, ClosedYear.Message);
 
                 entity.IsActive = !entity.IsActive;
                 entity.UpdatedAt = DateTime.UtcNow;

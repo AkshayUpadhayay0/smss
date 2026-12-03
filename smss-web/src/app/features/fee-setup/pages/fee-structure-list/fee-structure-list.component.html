@@ -5,7 +5,7 @@
 @if (noYear()) {
   <p class="year-note warn" role="status" data-year="none">There is no academic year to show. Add one under School Setup, Academic Years first: a fee structure belongs to an academic year.</p>
 } @else if (yearClosed()) {
-  <p class="year-note warn" role="status" data-year="closed">{{ years.viewingYearName() }} is closed, so fee structures cannot be added to it.</p>
+  <p class="year-note warn" role="status" data-year="closed">{{ years.viewingYearName() }} is closed, so its fee structures cannot be added, changed or deactivated.</p>
 } @else if (years.viewingYearName()) {
   <p class="year-note" data-year="viewing">Fee structures of <b>{{ years.viewingYearName() }}</b> (change the year in the top bar).</p>
 }
@@ -41,11 +41,11 @@
         <app-icon name="pencil" [size]="14" />
       </app-button>
       @if (row.isActive) {
-        <app-button variant="danger-ghost" size="sm" [disabled]="busyId() === row.feeStructureId" (click)="toggleStatus(row)">
+        <app-button variant="danger-ghost" size="sm" [disabled]="busyId() === row.feeStructureId || yearClosed()" (click)="toggleStatus(row)">
           <app-icon name="toggle-left" [size]="14" />Deactivate
         </app-button>
       } @else {
-        <app-button variant="secondary" size="sm" [disabled]="busyId() === row.feeStructureId" (click)="toggleStatus(row)">
+        <app-button variant="secondary" size="sm" [disabled]="busyId() === row.feeStructureId || yearClosed()" (click)="toggleStatus(row)">
           <app-icon name="toggle-right" [size]="14" />Activate
         </app-button>
       }

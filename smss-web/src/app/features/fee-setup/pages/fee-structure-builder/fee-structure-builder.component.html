@@ -40,6 +40,9 @@
       } @else if (followsViewingYear()) {
         <p class="hint" data-year="viewing">The new structure belongs to the academic year chosen in the top bar.</p>
       }
+      @if (ownYearClosed()) {
+        <p class="hint" role="alert" data-year="own-closed">This structure belongs to a closed academic year, so it cannot be changed.</p>
+      }
       @if (isEdit()) {
         <p class="hint">The academic year and class of a fee structure can't be changed. Add a new structure for a different class or year.</p>
       }
@@ -153,7 +156,7 @@
 
     <div class="actions">
       <app-button variant="secondary" [disabled]="saving()" (click)="cancel()">Cancel</app-button>
-      <app-button type="submit" [disabled]="saving() || viewedYearClosed()">{{ saving() ? 'Saving…' : isEdit() ? 'Update Fee Structure' : 'Save Fee Structure' }}</app-button>
+      <app-button type="submit" [disabled]="saving() || viewedYearClosed() || ownYearClosed()">{{ saving() ? 'Saving…' : isEdit() ? 'Update Fee Structure' : 'Save Fee Structure' }}</app-button>
     </div>
   </form>
 

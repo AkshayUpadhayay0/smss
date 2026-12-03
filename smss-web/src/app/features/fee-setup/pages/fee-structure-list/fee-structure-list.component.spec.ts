@@ -73,6 +73,8 @@ describe('FeeStructureListComponent: the viewed academic year', () => {
     expect(addButton().disabled).toBe(true);
     expect(el().querySelector('[data-year="closed"]')!.textContent).toContain('2025-26 is closed');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const toggle = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('Deactivate'))!;
+    expect(toggle.disabled).toBe(true);
     addButton().click();
     expect(navigate).not.toHaveBeenCalled();
   });

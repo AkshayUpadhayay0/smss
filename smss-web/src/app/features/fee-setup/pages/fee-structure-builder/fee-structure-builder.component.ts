@@ -115,6 +115,11 @@ export class FeeStructureBuilderComponent implements OnInit {
   /** A NEW structure is for the viewed year (the year box is then fixed); an existing one keeps its own year. */
   protected readonly followsViewingYear = computed(() => !this.isEdit() && this.viewingYears.viewingYearId() !== null);
   protected readonly viewedYearClosed = computed(() => !this.isEdit() && this.viewingYears.viewingYear()?.isClosed === true);
+  /** An existing structure of a closed year can be read but not changed (its own year decides, not the viewed one). */
+  protected readonly ownYearClosed = computed(() => {
+    const own = this.loaded()?.academicYearId;
+    return this.isEdit() && own != null && this.viewingYears.allYears().some((y) => y.academicYearId === own && y.isClosed);
+  });
 
   protected readonly breadcrumbs = computed(() => [
     { label: 'Fee Setup' },
@@ -350,7 +355,7 @@ export class FeeStructureBuilderComponent implements OnInit {
   }
 
   protected save(): void {
-    if (this.saving() || this.viewedYearClosed()) return;
+    if (this.saving() || this.viewedYearClosed() || this.ownYearClosed()) return;
     this.submitted.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
