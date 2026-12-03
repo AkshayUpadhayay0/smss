@@ -1,6 +1,22 @@
 <app-page-header title="Fee Structures" subtitle="The fees each class pays in an academic year" icon="file-text" [breadcrumbs]="breadcrumbs">
-  <app-button (click)="add()"><app-icon name="plus" [size]="16" />Add Fee Structure</app-button>
+  <app-button [disabled]="!canAdd()" (click)="add()"><app-icon name="plus" [size]="16" />Add Fee Structure</app-button>
 </app-page-header>
+
+@if (noYear()) {
+  <p class="year-note warn" role="status" data-year="none">There is no academic year to show. Add one under School Setup, Academic Years first: a fee structure belongs to an academic year.</p>
+} @else if (yearClosed()) {
+  <p class="year-note warn" role="status" data-year="closed">{{ years.viewingYearName() }} is closed, so fee structures cannot be added to it.</p>
+} @else if (years.viewingYearName()) {
+  <p class="year-note" data-year="viewing">Fee structures of <b>{{ years.viewingYearName() }}</b> (change the year in the top bar).</p>
+}
+
+@if (!loading() && !loadFailed() && yearId() !== null && total() === 0 && !search()) {
+  <app-year-empty-state area="feeStructures" [yearId]="yearId()" (copied)="load()">
+    @if (canAdd()) {
+      <app-button data-action="add" (click)="add()"><app-icon name="plus" [size]="16" />Add Fee Structure</app-button>
+    }
+  </app-year-empty-state>
+}
 
 <app-card [noPadding]="true">
   <div class="toolbar">
@@ -17,7 +33,7 @@
     [hasActions]="true"
     [sortKey]="sortKey()"
     [sortDirection]="sortDirection()"
-    [emptyMessage]="loadFailed() ? 'Could not load fee structures.' : search() ? 'Nothing matches your search.' : 'No fee structures yet. Add the first one to get started.'"
+    [emptyMessage]="loadFailed() ? 'Could not load fee structures.' : search() ? 'Nothing matches your search.' : 'No fee structures in this year yet.'"
     (sortChange)="onSort($event)"
   >
     <ng-template #rowActions let-row>

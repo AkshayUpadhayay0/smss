@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { YearContextService } from '../../../../core/services/year-context.service';
+import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
+import { YearEmptyStateComponent } from '../../../school-setup/components/year-empty-state/year-empty-state.component';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
@@ -31,13 +34,20 @@ const byText = (a: unknown, b: unknown) => String(a ?? '').localeCompare(String(
 /** The signed-in school's fee structures (one per class per academic year). Building one happens on its own page. */
 @Component({
   selector: 'app-fee-structure-list',
-  imports: [ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, TableComponent],
+  imports: [YearEmptyStateComponent, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, TableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './fee-structure-list.component.scss',
   templateUrl: './fee-structure-list.component.html',
 })
-export class FeeStructureListComponent implements OnInit {
+export class FeeStructureListComponent {
   private readonly service = inject(FeeStructureService);
+  protected readonly years = inject(YearContextService);
+  /** The viewed year (the top-bar selector); null while it is not known or there is none. */
+  protected readonly yearId = signal<number | null>(null);
+  protected readonly yearClosed = computed(() => this.years.viewingYear()?.isClosed === true);
+  /** A new structure belongs to the viewed year, so adding needs a year that is known and open. */
+  protected readonly canAdd = computed(() => this.yearId() !== null && !this.yearClosed());
+  protected readonly noYear = computed(() => this.yearId() === null && this.years.state() !== 'loading');
   private readonly router = inject(Router);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
@@ -84,15 +94,19 @@ export class FeeStructureListComponent implements OnInit {
     return this.filtered().slice(start, start + this.pageSize());
   });
 
-  ngOnInit(): void {
-    this.load();
+  constructor() {
+    followViewingYear((id) => this.load(id));
   }
 
-  protected load(): void {
+  private lastYear: number | undefined;
+
+  protected load(year: number | undefined = this.lastYear): void {
+    this.lastYear = year;
+    this.yearId.set(year ?? null);
     this.loading.set(true);
     this.loadFailed.set(false);
     this.service
-      .list()
+      .list(year != null ? { academicYearId: year } : {})
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (items) => this.items.set(items),
@@ -117,6 +131,7 @@ export class FeeStructureListComponent implements OnInit {
   }
 
   protected add(): void {
+    if (!this.canAdd()) return;
     void this.router.navigate(['/fee-setup/fee-structures/new']);
   }
 

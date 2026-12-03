@@ -69,6 +69,7 @@ namespace smss_api_service_layer.service
                 // Ids come from the client: every school-owned one must belong to THIS school
                 if (await _repo.GetAcademicYearNameAsync(schoolId, req.AcademicYearId!.Value) == null)
                     return Fail(400, "The selected academic year was not found for your school.");
+                if (await _repo.IsYearClosedAsync(schoolId, req.AcademicYearId.Value)) return Fail(409, ClosedYear.Message);
                 if (await _repo.GetClassNameAsync(schoolId, req.ClassId!.Value) == null)
                     return Fail(400, "The selected class was not found for your school.");
                 if (await _repo.StructureExistsAsync(schoolId, req.AcademicYearId.Value, req.ClassId.Value))

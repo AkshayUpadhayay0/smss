@@ -63,6 +63,9 @@ namespace smss_api_db_layer.repository
             }).ToList();
         }
 
+        public Task<bool> IsYearClosedAsync(string schoolId, long academicYearId) =>
+            _db.AcademicYears.AsNoTracking().AnyAsync(a => a.SchoolId == schoolId && a.AcademicYearId == academicYearId && a.ClosedAt != null);
+
         public async Task<(DateOnly Start, DateOnly End, bool IsCurrent)?> GetYearRangeAsync(string schoolId, long academicYearId)
         {
             var y = await _db.AcademicYears.AsNoTracking().Where(a => a.SchoolId == schoolId && a.AcademicYearId == academicYearId)

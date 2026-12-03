@@ -35,6 +35,11 @@
           [errorText]="error(form.controls.structureName)"
         />
       </div>
+      @if (viewedYearClosed()) {
+        <p class="hint" role="alert" data-year="closed">The academic year you are viewing is closed, so a fee structure cannot be added to it. Choose another year in the top bar.</p>
+      } @else if (followsViewingYear()) {
+        <p class="hint" data-year="viewing">The new structure belongs to the academic year chosen in the top bar.</p>
+      }
       @if (isEdit()) {
         <p class="hint">The academic year and class of a fee structure can't be changed. Add a new structure for a different class or year.</p>
       }
@@ -148,7 +153,7 @@
 
     <div class="actions">
       <app-button variant="secondary" [disabled]="saving()" (click)="cancel()">Cancel</app-button>
-      <app-button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : isEdit() ? 'Update Fee Structure' : 'Save Fee Structure' }}</app-button>
+      <app-button type="submit" [disabled]="saving() || viewedYearClosed()">{{ saving() ? 'Saving…' : isEdit() ? 'Update Fee Structure' : 'Save Fee Structure' }}</app-button>
     </div>
   </form>
 

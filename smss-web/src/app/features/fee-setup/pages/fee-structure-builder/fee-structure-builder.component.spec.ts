@@ -43,7 +43,8 @@ describe('FeeStructureBuilderComponent', () => {
     if (feeStructureId) fixture.componentRef.setInput('feeStructureId', feeStructureId);
     fixture.detectChanges();
 
-    http.expectOne(`${API}/api/AcademicYear`).flush(env(YEARS));
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env(YEARS)));   // the page's own list and the app's viewing year both ask
+    TestBed.tick();
     http.expectOne(`${API}/api/Classes`).flush(env(CLASSES));
     http.expectOne(`${API}/api/FeeType`).flush(env(FEE_TYPES));
     http.expectOne(`${API}/api/FeeStructure/frequencies`).flush(env(FREQUENCIES));
@@ -186,7 +187,8 @@ describe('FeeStructureBuilderComponent', () => {
     fixture = TestBed.createComponent(FeeStructureBuilderComponent);
     fixture.componentRef.setInput('feeStructureId', '7');
     fixture.detectChanges();
-    http.expectOne(`${API}/api/AcademicYear`).flush(env(YEARS));
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env(YEARS)));
+    TestBed.tick();
     http.expectOne(`${API}/api/Classes`).flush(env(CLASSES));
     http.expectOne(`${API}/api/FeeType`).flush(env(FEE_TYPES));
     http.expectOne(`${API}/api/FeeStructure/frequencies`).flush(env(FREQUENCIES));
@@ -219,7 +221,8 @@ describe('FeeStructureBuilderComponent', () => {
     fixture = TestBed.createComponent(FeeStructureBuilderComponent);
     fixture.componentRef.setInput('feeStructureId', '7');
     fixture.detectChanges();
-    http.expectOne(`${API}/api/AcademicYear`).flush(env(YEARS));
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env(YEARS)));
+    TestBed.tick();
     http.expectOne(`${API}/api/Classes`).flush(env(CLASSES));
     http.expectOne(`${API}/api/FeeType`).flush(env(FEE_TYPES));
     http.expectOne(`${API}/api/FeeStructure/frequencies`).flush(env(FREQUENCIES));
@@ -371,5 +374,53 @@ describe('FeeStructureBuilderComponent', () => {
     await Promise.resolve();
     http.expectNone(`${API}/api/FeeStructure/7`);
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('FeeStructureBuilderComponent: the viewed academic year', () => {
+  let fixture: ComponentFixture<FeeStructureBuilderComponent>;
+  let http: HttpTestingController;
+  const cmp = () => fixture.componentInstance as unknown as Record<string, any>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const YEARS2 = [
+    { academicYearId: 5, yearName: '2025-26', isCurrent: false, isClosed: true, statusName: 'Active', startDate: '2025-04-01', endDate: '2026-03-31' },
+    { academicYearId: 6, yearName: '2026-27', isCurrent: true, isClosed: false, statusName: 'Active', startDate: '2026-04-01', endDate: '2027-03-31' },
+  ];
+
+  function create(pick?: number) {
+    clearSessions();
+    sessionStorage.removeItem('smss.viewingYear');
+    seedSession({ user: makeUser({ schoolId: 'S', roles: ['School Admin'] }) });
+    if (pick) sessionStorage.setItem('smss.viewingYear', String(pick));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(FeeStructureBuilderComponent);
+    fixture.detectChanges();
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env(YEARS2)));
+    TestBed.tick();
+    http.expectOne(`${API}/api/Classes`).flush(env(CLASSES));
+    http.expectOne(`${API}/api/FeeType`).flush(env(FEE_TYPES));
+    http.expectOne(`${API}/api/FeeStructure/frequencies`).flush(env(FREQUENCIES));
+    fixture.detectChanges();
+  }
+  afterEach(() => {
+    http.verify();
+    clearSessions();
+    sessionStorage.removeItem('smss.viewingYear');
+  });
+
+  it('a new structure is for the viewed year, which can not be changed on the page', () => {
+    create();
+    expect(cmp()['form'].controls.academicYearId.disabled).toBe(true);
+    expect(cmp()['form'].getRawValue().academicYearId).toBe('6');
+    expect(el().querySelector('[data-year="viewing"]')).not.toBeNull();
+  });
+
+  it('a closed viewed year blocks saving', () => {
+    create(5);
+    expect(el().querySelector('[data-year="closed"]')).not.toBeNull();
+    expect((el().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    cmp()['save']();
+    http.expectNone(`${API}/api/FeeStructure`);
   });
 });

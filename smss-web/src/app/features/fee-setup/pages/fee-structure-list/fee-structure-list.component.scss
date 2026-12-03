@@ -22,3 +22,15 @@
   justify-content: center;
   padding-bottom: var(--space-6);
 }
+
+.year-note {
+  margin: 0 0 var(--space-4);
+  font-size: 14px;
+  &.warn {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #f2d58a;
+    background: #fff8e6;
+    color: #6b4a00;
+  }
+}

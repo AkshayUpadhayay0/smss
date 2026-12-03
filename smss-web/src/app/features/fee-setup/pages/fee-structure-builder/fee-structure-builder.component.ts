@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { YearContextService } from '../../../../core/services/year-context.service';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal, effect, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -110,6 +111,11 @@ export class FeeStructureBuilderComponent implements OnInit {
     requireSync: true,
   });
 
+  private readonly viewingYears = inject(YearContextService);
+  /** A NEW structure is for the viewed year (the year box is then fixed); an existing one keeps its own year. */
+  protected readonly followsViewingYear = computed(() => !this.isEdit() && this.viewingYears.viewingYearId() !== null);
+  protected readonly viewedYearClosed = computed(() => !this.isEdit() && this.viewingYears.viewingYear()?.isClosed === true);
+
   protected readonly breadcrumbs = computed(() => [
     { label: 'Fee Setup' },
     { label: 'Fee Structures', link: '/fee-setup/fee-structures' },
@@ -197,6 +203,16 @@ export class FeeStructureBuilderComponent implements OnInit {
   protected readonly hasNoFeeTypes = computed(() => !this.loading() && this.feeTypes().filter((t) => t.isActive).length === 0);
 
   constructor() {
+    effect(() => {
+      const id = this.viewingYears.viewingYearId();
+      const editing = this.isEdit();
+      untracked(() => {
+        if (editing || id === null) return;
+        const control = this.form.controls.academicYearId;
+        control.setValue(String(id));
+        control.disable({ emitEvent: false });
+      });
+    });
     // Suggest a name once year and class are chosen — until the user types their own
     const maybeSuggest = () => {
       const name = this.form.controls.structureName;
@@ -334,7 +350,7 @@ export class FeeStructureBuilderComponent implements OnInit {
   }
 
   protected save(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.viewedYearClosed()) return;
     this.submitted.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
