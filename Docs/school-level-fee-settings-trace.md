@@ -2,7 +2,7 @@
 
 Decision 5 of `year-scoped-masters-design.md`: the transport area fee and the late-fee rule stay school-level. Question: can a change to either alter dues, fee items, late-fee rows or payments already generated for older years, or already paid?
 
-Read-only trace. No behaviour was changed. Tests: `smss-api-tests/SchoolLevelFeeSettingsTraceTests.cs`.
+Read-only trace. No behaviour was changed by the trace itself. **Update, same day:** the late-fee part is now built as rule versions (`late-fee-rule-versions-design.md`): an installment is charged under the version in force on its due date, so the "Altered by a change" list below describes the old behaviour. Tests: `smss-api-tests/SchoolLevelFeeSettingsTraceTests.cs`.
 
 ## Transport area fee: no
 

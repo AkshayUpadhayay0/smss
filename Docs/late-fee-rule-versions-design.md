@@ -1,10 +1,10 @@
-# Design: late-fee rule versions (3 Dec 2026, not built)
+# Design: late-fee rule versions (3 Dec 2026, approved and built)
 
-Today one rule per school is applied as it stands on the payment day (`school-level-fee-settings-trace.md`). Decided: each installment uses the rule version in force **on its due date**; a change adds a version from a date the admin picks (default today); old versions are kept; late-fee rows already charged never change.
+Before this change one rule per school was applied as it stands on the payment day (`school-level-fee-settings-trace.md`). Decided: each installment uses the rule version in force **on its due date**; a change adds a version from a date the admin picks (default today); old versions are kept; late-fee rows already charged never change.
 
 ## 1. Tables
 
-`tb_school_late_fee_rule_versions` (append only: no update, no delete)
+`tb_school_late_fee_rule_versions` (no update; only a version whose date is still in the future can be deleted, with a row in `tb_school_late_fee_rule_version_audit`)
 
 | Column | Notes |
 |---|---|
@@ -60,15 +60,13 @@ An installment whose due date is moved (due-day change on unpaid future installm
 
 ## 7. Migration (`smss-late-fee-versions-RUN-ME.sql`, script 32)
 
-One transaction, safe to re-run ("ALREADY MIGRATED").
+One transaction, safe to re-run ("ALREADY MIGRATED"). Take a pg_dump first.
 
-- Creates the two tables and the column.
-- Each existing rule row becomes version 1: `effective_from` = its `created_at` date in India time, with the fee types flagged now. A variable at the top of the file can set an explicit date instead.
-- Verifies payments, late-fee rows and dues are unchanged.
+- Creates the three tables and the column.
+- Each existing rule row becomes version 1, effective from the beginning (stored as 1900-01-01), with the fee types flagged now. Nothing changes for existing data.
+- Verifies payments, late-fee rows, dues, rules and fee types are unchanged.
 - `tb_school_late_fee_rules` and `tb_fee_types.applies_late_fee` stay, unused by the new build, so a rollback is possible.
-- Run before the new API build. Changes saved on the old build after the script has run are not carried over.
-
-Effect to accept: an installment due **before** version 1's date, still unpaid, is chargeable today but will not be after migration. Earlier edits of the rule were never kept, so version 1 holds only the latest figures.
+- Run before the new API build. A rule saved on the old build after the script has run is not carried over.
 
 ## 8. Tests
 
@@ -81,10 +79,13 @@ Effect to accept: an installment due **before** version 1's date, still unpaid, 
 - Another school's versions and fee types are never read; roles.
 - Web: default date, past-date confirmation, history list, unsaved warning.
 
-## 9. Questions
+## 9. Decisions (3 Dec 2026)
 
-1. Should the fee-type ticks be versioned with the rule (proposed: yes)?
-2. Migration date: is the rule's creation date right, or should it reach back (for example to the current year's start) so that currently overdue installments stay chargeable?
-3. A version entered by mistake with a future date: correct it by adding another version for the same date (proposed), or allow deleting one that has not taken effect?
-4. May the effective date be arbitrarily far in the past, or no earlier than the oldest open year's start?
-5. May the Accountant see the version history (proposed: yes, read only, as for the rule today)?
+1. The fee-type ticks are versioned with the rule.
+2. The existing rule is version 1 from the beginning of time. A rule turned on from scratch picks its own date (default today).
+3. A version can be deleted only while its date is still in the future (School Admin, audited). Once effective it can only be superseded.
+4. A date may be in the past but not earlier than the start of the oldest open year, and never inside a closed year. The page shows what would become chargeable before saving.
+5. The Accountant reads the history; only the School Admin changes anything. (The API also lets the Principal read it, as before; they have no screen.)
+
+API: `GET api/LateFee/rule` (current version, history), `PUT api/LateFee/rule` (adds a version; `effectiveFrom`), `POST api/LateFee/rule/preview` (dry run), `DELETE api/LateFee/rule/versions/{id}`.
+Tests: `LateFeeVersionsTests`, `LateFee5aTests`, `late-fee.component.spec.ts`.
