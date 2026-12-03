@@ -64,8 +64,9 @@ logo remove, enquiry status change) use `POST` instead, by convention, on this p
   school + contacts + login user + role assignment in one transaction.
   `school_code` immutable after creation. `school_status_id` is NEVER
   client-settable — server defaults new schools to Active (resolved by
-  name). `POST /schools/{id}/toggle-status` flips Active/Inactive and
-  cascades the flip to the school's login user's status too.
+  name). `POST /schools/{id}/toggle-status` flips the SCHOOL's status
+  Active/Inactive and does not change any login user's status (the
+  school's status alone gates sign-in for its users).
   `GET /schools`, `GET /schools/{id}`, `PUT /schools/{id}`.
 - **Logo upload**: `POST /schools/{id}/logo` (multipart, field "file"),
   `POST /schools/{id}/logo/remove`. Stored at
