@@ -78,6 +78,10 @@ describe('school admin dashboard formatting', () => {
     });
   });
 
+  it('attendance of a year that does not contain today is said so, not "not marked"', () => {
+    expect(attendanceView(dashboard({ monthClamped: true, attendanceMarkedToday: 0, attendancePresentToday: 0 })).value).toBe('Not for this year');
+  });
+
   it('attendance reads "X present out of Y" or "Not marked yet", never 0 of 0', () => {
     expect(attendanceView(dashboard())).toEqual({ marked: true, value: '2 present', note: 'out of 3 students marked today' });
     const none = attendanceView(dashboard({ attendanceMarkedToday: 0, attendancePresentToday: 0 }));

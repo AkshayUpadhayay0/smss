@@ -80,7 +80,9 @@ namespace smss_api_service_layer.service
                 dto.ExpensesSetUp = false;
                 dto.OtherIncomeSetUp = false;
 
-                var att = (await _attendance.GetAttendanceByDayAsync(schoolId, today, today, PresentCode, ct)).FirstOrDefault();
+                // today's marks belong to the viewed year only when today is inside it
+                var att = year != null && (today < year.StartDate || today > year.EndDate) ? null
+                    : (await _attendance.GetAttendanceByDayAsync(schoolId, today, today, PresentCode, ct)).FirstOrDefault();
                 dto.AttendanceMarkedToday = att?.Marked ?? 0;
                 dto.AttendancePresentToday = att?.Present ?? 0;
 

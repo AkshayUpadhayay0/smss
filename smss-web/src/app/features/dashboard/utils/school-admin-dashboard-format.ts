@@ -110,6 +110,7 @@ export interface AttendanceView {
 }
 
 export function attendanceView(d: SchoolAdminDashboard): AttendanceView {
+  if (d.monthClamped) return { marked: false, value: 'Not for this year', note: 'Today is outside the academic year you are viewing' };
   if (d.attendanceMarkedToday <= 0) return { marked: false, value: 'Not marked yet', note: 'No attendance has been marked today' };
   return { marked: true, value: `${d.attendancePresentToday} present`, note: `out of ${d.attendanceMarkedToday} students marked today` };
 }

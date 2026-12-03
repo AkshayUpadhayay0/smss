@@ -65,7 +65,7 @@ namespace smss_api_service_layer.service
                 var staff = await Part(() => _employees.ListAsync(schoolId, null, null, null, null, null, StatusNames.Active, 1, 1, ct), PrincipalDashboardParts.Staff, dto);
                 dto.Stats.TotalStaff = staff?.Total;
 
-                await FillAttendanceAsync(schoolId, today, dto, ct);
+                await FillAttendanceAsync(schoolId, today, year, dto, ct);
 
                 if (yearId == null) dto.PartsUnavailable.Add(PrincipalDashboardParts.Fees);   // the fee dashboard is per academic year
                 else
@@ -139,11 +139,13 @@ namespace smss_api_service_layer.service
                    Version = p.Version, Status = p.Status, PublishedAt = p.PublishedAt, StudentCount = p.StudentCount
                }).ToList();
 
-        private async Task FillAttendanceAsync(string schoolId, DateOnly today, PrincipalDashboardDto dto, CancellationToken ct)
+        private async Task FillAttendanceAsync(string schoolId, DateOnly today, DashboardYearRow? year, PrincipalDashboardDto dto, CancellationToken ct)
         {
             try
             {
                 var rows = await _repo.GetAttendanceByDayAsync(schoolId, today.AddDays(-(AttendanceTrendDays - 1)), today, PresentCode, ct);
+                // only days of the VIEWED year: attendance of another year must not appear beside this year's figures
+                if (year != null) rows = rows.Where(r => r.Date >= year.StartDate && r.Date <= year.EndDate).ToList();
                 dto.AttendanceTrend = DashboardTrends.AttendanceTrend(today, rows);
                 var last = dto.AttendanceTrend[^1];   // today, from the very same query, so the card and the chart can never disagree
                 dto.Stats.AttendanceMarkedToday = last.Marked;
