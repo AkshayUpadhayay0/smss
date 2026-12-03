@@ -17,7 +17,11 @@ export const PART_CHOICES: PartChoice[] = [
   { part: 'SCHEDULES', label: 'Bell schedule assignments', hint: 'Which schedule each class follows on each day.' },
   { part: 'CLASS_TEACHERS', label: 'Class teachers', hint: 'Only teachers who are still active; they start on the first day of the year.' },
   { part: 'TIMETABLE', label: 'Timetables', hint: 'Copied as drafts, never activated. A teacher who is no longer active leaves the slot open.' },
+  { part: 'HOLIDAYS_EVENTS', label: 'Calendar events and holidays', hint: 'Dates move by the year difference. Check festival and other moving holidays afterwards.' },
 ];
+
+/** Never ticked unless asked for: money, and dates that usually change from year to year. */
+const OPT_IN: CopyPart[] = ['FEE_STRUCTURES', 'HOLIDAYS_EVENTS'];
 
 /** The year the copy most likely comes from: the latest one that starts before the target. */
 export function defaultSource(target: AcademicYear, years: AcademicYear[]): AcademicYear | undefined {
@@ -59,7 +63,7 @@ export class YearCopyWizardComponent {
   protected readonly busy = signal(false);
   protected readonly sourceId = signal<string>('');
   private readonly pickedOverride = signal<CopyPart[] | null>(null);
-  protected readonly picked = computed<CopyPart[]>(() => this.pickedOverride() ?? this.initialParts() ?? PART_CHOICES.map((c) => c.part).filter((p) => p !== 'FEE_STRUCTURES'));
+  protected readonly picked = computed<CopyPart[]>(() => this.pickedOverride() ?? this.initialParts() ?? PART_CHOICES.map((c) => c.part).filter((p) => !OPT_IN.includes(p)));
   /** Whole percent added to every copied fee amount (0 = same amounts). */
   protected readonly percent = signal(0);
   protected readonly percentValid = computed(() => Number.isFinite(this.percent()) && this.percent() >= 0 && this.percent() <= 100);

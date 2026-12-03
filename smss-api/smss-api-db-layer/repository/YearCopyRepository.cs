@@ -15,7 +15,7 @@ namespace smss_api_db_layer.repository
     /// </summary>
     public class YearCopyRepository : IYearCopyRepository
     {
-        public const string PartClassesSections = "CLASSES_SECTIONS", PartSubjects = "SUBJECTS", PartSchedules = "SCHEDULES", PartClassTeachers = "CLASS_TEACHERS", PartTimetable = "TIMETABLE", PartFeeStructures = "FEE_STRUCTURES", PartReportSchemes = "REPORT_SCHEMES";
+        public const string PartClassesSections = "CLASSES_SECTIONS", PartSubjects = "SUBJECTS", PartSchedules = "SCHEDULES", PartClassTeachers = "CLASS_TEACHERS", PartTimetable = "TIMETABLE", PartFeeStructures = "FEE_STRUCTURES", PartReportSchemes = "REPORT_SCHEMES", PartHolidaysEvents = "HOLIDAYS_EVENTS";
 
         private const string Act = "(SELECT sid FROM public.lut_status WHERE sname = 'Active' AND stype = 'general status')";
         private const string Exists = "EXISTS";
@@ -107,6 +107,9 @@ namespace smss_api_db_layer.repository
                 case PartFeeStructures:
                     await FeesAsync(o, schoolId, source, target, userId, feeIncreasePercent, ct);
                     break;
+                case PartHolidaysEvents:
+                    await EventsAsync(o, schoolId, source, target, userId, ct);
+                    break;
                 default: throw new ArgumentException("Unknown part " + part);
             }
             return o;
@@ -174,6 +177,39 @@ SELECT (SELECT count(*) FROM ins_s)::int AS ""Structures"", (SELECT count(*) FRO
         }
 
         private sealed class FeeCounts { public int Structures { get; set; } public int Lines { get; set; } }
+
+        // ================================================================== calendar events and holidays
+        // Active events of the source year, moved by the whole number of years between the two year starts (15 August stays 15 August). Never overwrites: an event of the same title, category and
+        // start date already in the target (even a deleted one, so what was removed stays removed) is skipped. An event that would not fit inside the target year is left out, not squeezed in.
+        private const string Shift = "make_interval(years => extract(year FROM ty.start_date)::int - extract(year FROM sy.start_date)::int)";
+
+        private const string EventsCand = $@"
+SELECT x.*, x.event_title AS label,
+       CASE WHEN NOT x.category_active THEN 'The event category is inactive'
+            WHEN x.new_start < x.year_start OR x.new_end > x.year_end THEN 'The shifted date falls outside the target year'
+            WHEN NOT x.is_all_day AND x.new_start = x.new_end AND x.end_time <= x.start_time THEN 'The shifted dates would leave the times in the wrong order'
+            WHEN EXISTS (SELECT 1 FROM public.tb_school_events t WHERE t.school_id = @school AND t.academic_year_id = @tgt AND lower(btrim(t.event_title)) = lower(btrim(x.event_title))
+                         AND t.start_date = x.new_start AND t.event_category_id = x.event_category_id) THEN 'EXISTS' END AS reason
+FROM (SELECT e.event_id, e.event_title, e.start_date, e.is_all_day, e.start_time, e.end_time, e.event_category_id, e.description, e.created_by, cat.category_name, cat.is_active AS category_active,
+             (e.start_date + {Shift})::date AS new_start, (e.end_date + {Shift})::date AS new_end, ty.start_date AS year_start, ty.end_date AS year_end
+      FROM public.tb_school_events e
+      JOIN public.lut_event_category cat ON cat.event_category_id = e.event_category_id
+      JOIN public.tb_academic_years sy ON sy.academic_year_id = @src AND sy.school_id = @school
+      JOIN public.tb_academic_years ty ON ty.academic_year_id = @tgt AND ty.school_id = @school
+      WHERE e.school_id = @school AND e.academic_year_id = @src AND e.status_id = {Act}) x";
+
+        private async Task EventsAsync(CopyPartOutcome o, string school, CopyYear src, CopyYear tgt, long? user, CancellationToken ct)
+        {
+            Func<NpgsqlParameter[]> ps = () => Ps(school, src, tgt, user);
+            // what would be added, with the old and the new date (listed before the insert, which would turn them into "already there")
+            var samples = await _db.Database.SqlQueryRaw<Cand>($@"SELECT c.event_title || ' (' || c.category_name || '): ' || to_char(c.start_date, 'DD Mon YYYY') || ' -> ' || to_char(c.new_start, 'DD Mon YYYY')
+                    || CASE WHEN c.new_end > c.new_start THEN ' to ' || to_char(c.new_end, 'DD Mon YYYY') ELSE '' END AS ""Label"", NULL::text AS ""Reason""
+                FROM ({EventsCand}) c WHERE c.reason IS NULL ORDER BY c.new_start, c.event_title", ps()).ToListAsync(ct);
+            o.Samples.AddRange(samples.Select(s => s.Label ?? ""));
+            await StepAsync(o, "events and holidays", EventsCand,
+                "public.tb_school_events (school_id, academic_year_id, event_title, start_date, end_date, is_all_day, start_time, end_time, event_category_id, description, created_by, status_id)",
+                $"@school, @tgt, c.event_title, c.new_start, c.new_end, c.is_all_day, c.start_time, c.end_time, c.event_category_id, c.description, coalesce(@usr, c.created_by), {Act}", ps, ct);
+        }
 
         // ---- candidate queries: columns the INSERT needs, a label for the screen, and the Reason (null = create)
         private const string ClassesCand = $@"

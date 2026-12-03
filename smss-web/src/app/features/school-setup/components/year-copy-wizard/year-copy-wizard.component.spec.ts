@@ -32,7 +32,7 @@ describe('helpers', () => {
     expect(rowsLabel(5)).toBe('5 rows');
   });
   it('lists the parts in dependency order', () => {
-    expect(PART_CHOICES.map((c) => c.part)).toEqual(['CLASSES_SECTIONS', 'FEE_STRUCTURES', 'SUBJECTS', 'REPORT_SCHEMES', 'SCHEDULES', 'CLASS_TEACHERS', 'TIMETABLE']);
+    expect(PART_CHOICES.map((c) => c.part)).toEqual(['CLASSES_SECTIONS', 'FEE_STRUCTURES', 'SUBJECTS', 'REPORT_SCHEMES', 'SCHEDULES', 'CLASS_TEACHERS', 'TIMETABLE', 'HOLIDAYS_EVENTS']);
   });
 });
 
@@ -61,6 +61,7 @@ describe('YearCopyWizardComponent', () => {
     expect(Array.from(sel.options).map((o) => o.value)).toEqual(['5', '6']);
     expect(root().querySelectorAll('[data-part]:checked').length).toBe(6);
     expect((root().querySelector('[data-part="FEE_STRUCTURES"]') as HTMLInputElement).checked).toBe(false);   // fees are opt-in
+    expect((root().querySelector('[data-part="HOLIDAYS_EVENTS"]') as HTMLInputElement).checked).toBe(false);   // so is the calendar
   });
 
   it('Preview sends the ticked parts only and nothing is written until Copy now', () => {
@@ -110,7 +111,7 @@ describe('YearCopyWizardComponent', () => {
 
   it('with no part ticked Preview is disabled', () => {
     open();
-    for (const c of PART_CHOICES.filter((x) => x.part !== 'FEE_STRUCTURES')) (root().querySelector(`[data-part="${c.part}"]`) as HTMLInputElement).click();
+    for (const c of PART_CHOICES.filter((x) => x.part !== 'FEE_STRUCTURES' && x.part !== 'HOLIDAYS_EVENTS')) (root().querySelector(`[data-part="${c.part}"]`) as HTMLInputElement).click();
     fixture.detectChanges();
     expect(button('Preview').disabled).toBe(true);
   });

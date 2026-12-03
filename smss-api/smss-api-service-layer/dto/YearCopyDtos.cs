@@ -5,7 +5,7 @@ namespace smss_api_service_layer.dto
     // S7: copy configuration from one academic year to another. No school id: it comes from the token.
     public class YearCopyRequest
     {
-        /// <summary>CLASSES_SECTIONS, FEE_STRUCTURES, SUBJECTS, REPORT_SCHEMES, SCHEDULES, CLASS_TEACHERS, TIMETABLE (any of them, run in this order).</summary>
+        /// <summary>CLASSES_SECTIONS, FEE_STRUCTURES, SUBJECTS, REPORT_SCHEMES, SCHEDULES, CLASS_TEACHERS, TIMETABLE, HOLIDAYS_EVENTS (any of them, run in this order).</summary>
         [Required(ErrorMessage = "Choose at least one part to copy."), MinLength(1, ErrorMessage = "Choose at least one part to copy.")] public List<string>? Parts { get; set; }
         /// <summary>A real run needs this to be true. A preview ignores it and never writes.</summary>
         public bool Confirm { get; set; }

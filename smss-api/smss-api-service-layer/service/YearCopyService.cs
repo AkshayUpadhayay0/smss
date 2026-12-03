@@ -16,7 +16,7 @@ namespace smss_api_service_layer.service
     /// </summary>
     public class YearCopyService : IYearCopyService
     {
-        public static readonly string[] Order = { YearCopyRepository.PartClassesSections, YearCopyRepository.PartFeeStructures, YearCopyRepository.PartSubjects, YearCopyRepository.PartReportSchemes, YearCopyRepository.PartSchedules, YearCopyRepository.PartClassTeachers, YearCopyRepository.PartTimetable };
+        public static readonly string[] Order = { YearCopyRepository.PartClassesSections, YearCopyRepository.PartFeeStructures, YearCopyRepository.PartSubjects, YearCopyRepository.PartReportSchemes, YearCopyRepository.PartSchedules, YearCopyRepository.PartClassTeachers, YearCopyRepository.PartTimetable, YearCopyRepository.PartHolidaysEvents };
         private static readonly Dictionary<string, string> Labels = new()
         {
             [YearCopyRepository.PartClassesSections] = "Classes and sections (with capacity)",
@@ -26,6 +26,7 @@ namespace smss_api_service_layer.service
             [YearCopyRepository.PartSchedules] = "Bell schedule assignments",
             [YearCopyRepository.PartClassTeachers] = "Class teachers",
             [YearCopyRepository.PartTimetable] = "Timetables (as drafts)",
+            [YearCopyRepository.PartHolidaysEvents] = "Calendar events and holidays (dates moved by the year difference; check festival dates)",
         };
         private const int MaxExamples = 200;
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
