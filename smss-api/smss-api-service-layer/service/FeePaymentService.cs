@@ -216,8 +216,8 @@ namespace smss_api_service_layer.service
 
                         await _repo.AddPaymentAsync(payment, ct);
                         await _repo.SaveChangesAsync(ct);
-                        if (late.Rows.Count > 0 && late.Rule != null)
-                            await _lateFees!.InsertPaymentLateFeesAsync(schoolId, payment.PaymentId, late.Rule.RuleType!, late.Rule.Amount, late.Rule.Percent, late.Rule.GraceDays, late.Rule.CapPerDue, late.Rows, ct);
+                        if (late.Rows.Count > 0)
+                            await _lateFees!.InsertPaymentLateFeesAsync(schoolId, payment.PaymentId, late.Rows, ct);
                         // the receipt as it is NOW (after this payment moved the installments), kept so that a reprint never changes: written in the same transaction as the money
                         var receipt = await BuildReceiptAsync(schoolId, payment.PaymentId, ct);
                         if (receipt != null)
@@ -461,53 +461,69 @@ namespace smss_api_service_layer.service
         }
 
         // ================================================================== late fee at payment (5b)
-        private sealed record LateDecision(string? Decision, decimal Amount, decimal TaxAmount, string? Note, string? Snapshot, List<LateFeeRowWrite> Rows, LateFeeRuleRow? Rule, int ErrorCode = 0, string? Error = null);
+        private sealed record LateDecision(string? Decision, decimal Amount, decimal TaxAmount, string? Note, string? Snapshot, List<LateFeeRowWrite> Rows, int ErrorCode = 0, string? Error = null);
 
         /// <summary>
-        /// Works out the late fee of THIS payment from the dues it pays: only fee types flagged "applies late fee", late beyond the grace days (the school's date in India), minus what non-voided payments already
+        /// Works out the late fee of THIS payment from the dues it pays: each installment under the rule version in force on its due date, only fee types that version ticks, late beyond the grace days (the school's date in India), minus what non-voided payments already
         /// collected on that due. Nothing is charged when the rule is off or nothing is late. When the cashier waives it, a note of at least 5 characters is needed and who decided is recorded. Must be called
         /// inside the payment's transaction, after the receipt lock.
         /// </summary>
         private async Task<LateDecision> DecideLateFeeAsync(string schoolId, string studentId, List<(TbStudentFeeDue Due, decimal Amount)> plan, RecordPaymentRequest req, TbTaxType? taxType, CancellationToken ct)
         {
-            var none = new LateDecision(null, 0m, 0m, null, null, new List<LateFeeRowWrite>(), null);
+            var none = new LateDecision(null, 0m, 0m, null, null, new List<LateFeeRowWrite>());
             if (_lateFees == null || plan.Count == 0) return none;
-            var rule = await _lateFees.GetRuleAsync(schoolId, ct);
-            if (rule is not { IsEnabled: true } || string.IsNullOrEmpty(rule.RuleType)) return none;
+            var versions = await _lateFees.GetVersionsAsync(schoolId, ct);
+            if (versions.Count == 0) return none;
             var today = SchoolClock.Today();
-            var flagged = (await _lateFees.GetDuesAsync(schoolId, studentId, plan.Select(p => p.Due.FeeDueId).ToList(), ct)).Where(d => d.AppliesLateFee).ToDictionary(d => d.FeeDueId);
+            // each installment under the version in force on ITS due date (and only if that version ticks its fee type)
+            var flagged = new Dictionary<long, (LateFeeDueRow Due, LateFeeVersionRow Version)>();
+            foreach (var d in await _lateFees.GetDuesAsync(schoolId, studentId, plan.Select(p => p.Due.FeeDueId).ToList(), ct))
+                if (LateFeeVersions.Charging(versions, d.DueDate, d.FeeTypeId) is { } found) flagged[d.FeeDueId] = (d, found);
             if (flagged.Count == 0) return none;
             var collected = (await _lateFees.GetCollectedAsync(schoolId, flagged.Keys.ToList(), ct)).ToDictionary(c => c.FeeDueId, c => c.Amount);
-            var values = new LateFeeRuleValues(rule.RuleType, rule.Amount, rule.Percent, rule.GraceDays, rule.CapPerDue);
 
             var rows = new List<LateFeeRowWrite>();
             var snapLines = new List<LateFeeSnapshotLine>();
+            var taxable = 0m;
+            LateFeeVersionRow? first = null;
             foreach (var (due, applied) in plan)
             {
-                if (!flagged.TryGetValue(due.FeeDueId, out var d)) continue;
-                var c = LateFeeMath.Charge(values, d.DueDate, today, applied, collected.GetValueOrDefault(due.FeeDueId));
+                if (!flagged.TryGetValue(due.FeeDueId, out var f)) continue;
+                var (d, v) = f;
+                var c = LateFeeMath.Charge(LateFeeVersions.Values(v), d.DueDate, today, applied, collected.GetValueOrDefault(due.FeeDueId));
                 if (c == null) continue;
-                rows.Add(new LateFeeRowWrite { FeeDueId = due.FeeDueId, Amount = c.Amount, DaysLate = c.DaysLate, DaysCharged = c.DaysCharged, BaseAmount = c.BaseAmount, ComputedTotal = c.ComputedTotal, AlreadyCollected = c.AlreadyCollected });
-                snapLines.Add(new LateFeeSnapshotLine { FeeDueId = due.FeeDueId, FeeType = d.FeeTypeName, DueDate = d.DueDate.ToString("yyyy-MM-dd"), DaysLate = c.DaysLate, DaysCharged = c.DaysCharged, BaseAmount = c.BaseAmount, ComputedTotal = c.ComputedTotal, AlreadyCollected = c.AlreadyCollected, Amount = c.Amount });
+                first ??= v;
+                if (v.TaxApplies) taxable += c.Amount;
+                rows.Add(new LateFeeRowWrite
+                {
+                    FeeDueId = due.FeeDueId, Amount = c.Amount, DaysLate = c.DaysLate, DaysCharged = c.DaysCharged, BaseAmount = c.BaseAmount, ComputedTotal = c.ComputedTotal, AlreadyCollected = c.AlreadyCollected,
+                    RuleVersionId = v.VersionId, RuleType = v.RuleType!, RuleAmount = v.Amount, RulePercent = v.Percent, GraceDays = v.GraceDays, CapPerDue = v.CapPerDue,
+                });
+                snapLines.Add(new LateFeeSnapshotLine
+                {
+                    FeeDueId = due.FeeDueId, FeeType = d.FeeTypeName, DueDate = d.DueDate.ToString("yyyy-MM-dd"), DaysLate = c.DaysLate, DaysCharged = c.DaysCharged, BaseAmount = c.BaseAmount, ComputedTotal = c.ComputedTotal, AlreadyCollected = c.AlreadyCollected, Amount = c.Amount,
+                    Rule = new LateFeeSnapshotRule { VersionId = v.VersionId, RuleType = v.RuleType!, Amount = v.Amount, Percent = v.Percent, GraceDays = v.GraceDays, CapPerDue = v.CapPerDue, TaxApplies = v.TaxApplies },
+                });
             }
-            if (rows.Count == 0) return none;   // nothing is late: nothing is recorded and nothing is required
+            if (first == null) return none;   // nothing is late: nothing is recorded and nothing is required
             var total = rows.Sum(r => r.Amount);
+            // the top figures are the first line's rule; each line carries its own (one payment can use several versions)
             var snapshot = PaymentLateFee.Serialize(new LateFeeSnapshot
             {
-                RuleType = rule.RuleType, Amount = rule.Amount, Percent = rule.Percent, GraceDays = rule.GraceDays, CapPerDue = rule.CapPerDue, TaxApplies = rule.TaxApplies,
+                RuleType = first.RuleType!, Amount = first.Amount, Percent = first.Percent, GraceDays = first.GraceDays, CapPerDue = first.CapPerDue, TaxApplies = taxable > 0,
                 AsOf = today.ToString("yyyy-MM-dd"), Total = total, Lines = snapLines,
             });
 
             if (req.ApplyLateFee)
             {
-                // tax on the late fee only when the school's setting says so, with the tax type the cashier chose for this payment (its rate is already snapshotted on the payment)
-                var tax = rule.TaxApplies && taxType != null ? TaxMath.TaxOn(total, taxType.RatePercent) : 0m;
-                return new LateDecision("APPLIED", total, tax, null, snapshot, rows, rule);
+                // tax only on the late fee of the installments whose version says so, with the tax type the cashier chose for this payment (its rate is already snapshotted on the payment)
+                var tax = taxable > 0 && taxType != null ? TaxMath.TaxOn(taxable, taxType.RatePercent) : 0m;
+                return new LateDecision("APPLIED", total, tax, null, snapshot, rows);
             }
             var note = req.LateFeeNote?.Trim();
             if (string.IsNullOrEmpty(note) || note.Length < 5)
-                return new LateDecision(null, 0m, 0m, null, null, new List<LateFeeRowWrite>(), rule, 400, $"A late fee of {total:0.00} would be charged. To waive it, write a note of at least 5 characters saying why.");
-            return new LateDecision("WAIVED", 0m, 0m, note, snapshot, new List<LateFeeRowWrite>(), rule);
+                return new LateDecision(null, 0m, 0m, null, null, new List<LateFeeRowWrite>(), 400, $"A late fee of {total:0.00} would be charged. To waive it, write a note of at least 5 characters saying why.");
+            return new LateDecision("WAIVED", 0m, 0m, note, snapshot, new List<LateFeeRowWrite>());
         }
 
         private async Task<PaymentLateFeeDto?> LateFeeOfAsync(string schoolId, TbFeePayment payment, bool staffView, CancellationToken ct)

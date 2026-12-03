@@ -30,6 +30,19 @@ namespace smss_api_service_layer.helper
         public decimal ComputedTotal { get; set; }
         public decimal AlreadyCollected { get; set; }
         public decimal Amount { get; set; }
+        /// <summary>The rule version this installment was charged under (null on payments taken before versions).</summary>
+        public LateFeeSnapshotRule? Rule { get; set; }
+    }
+
+    public sealed class LateFeeSnapshotRule
+    {
+        public long VersionId { get; set; }
+        public string RuleType { get; set; } = "";
+        public decimal? Amount { get; set; }
+        public decimal? Percent { get; set; }
+        public int GraceDays { get; set; }
+        public decimal? CapPerDue { get; set; }
+        public bool TaxApplies { get; set; }
     }
 
     /// <summary>Builds the late fee part of a receipt, the history and My fees from what was SAVED with the payment (never from today's rule).</summary>
@@ -42,18 +55,24 @@ namespace smss_api_service_layer.helper
 
         private static string Money(decimal v) => v == decimal.Truncate(v) ? $"₹{v:0}" : $"₹{v:0.00}";
 
-        /// <summary>The rule in words, as it was when the payment was taken.</summary>
+        /// <summary>The rule in words, as it was when the payment was taken: each different rule once, when installments used different versions.</summary>
         public static string RuleText(LateFeeSnapshot s)
         {
-            var core = s.RuleType switch
+            var perLine = s.Lines.Where(l => l.Rule != null).Select(l => Words(l.Rule!.RuleType, l.Rule.Amount, l.Rule.Percent, l.Rule.GraceDays, l.Rule.CapPerDue)).Distinct().ToList();
+            return perLine.Count > 0 ? string.Join("; ", perLine) : Words(s.RuleType, s.Amount, s.Percent, s.GraceDays, s.CapPerDue);
+        }
+
+        private static string Words(string ruleType, decimal? amount, decimal? percent, int graceDays, decimal? capPerDue)
+        {
+            var core = ruleType switch
             {
-                LateFeeRuleTypes.Flat => $"{Money(s.Amount ?? 0)} for each late installment",
-                LateFeeRuleTypes.PerDay => $"{Money(s.Amount ?? 0)} for each day late",
-                LateFeeRuleTypes.Percent => $"{s.Percent:0.##}% of the amount paid against the installment",
+                LateFeeRuleTypes.Flat => $"{Money(amount ?? 0)} for each late installment",
+                LateFeeRuleTypes.PerDay => $"{Money(amount ?? 0)} for each day late",
+                LateFeeRuleTypes.Percent => $"{percent:0.##}% of the amount paid against the installment",
                 _ => "Late fee",
             };
-            var grace = s.GraceDays > 0 ? $", after {s.GraceDays} grace day{(s.GraceDays == 1 ? "" : "s")}" : "";
-            var cap = s.CapPerDue is { } c ? $", at most {Money(c)} per installment" : "";
+            var grace = graceDays > 0 ? $", after {graceDays} grace day{(graceDays == 1 ? "" : "s")}" : "";
+            var cap = capPerDue is { } c ? $", at most {Money(c)} per installment" : "";
             return core + grace + cap;
         }
 

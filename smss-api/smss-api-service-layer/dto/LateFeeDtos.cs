@@ -11,7 +11,9 @@ namespace smss_api_service_layer.dto
         public bool AppliesLateFee { get; set; }
     }
 
-    /// <summary>The school's late fee rule and which fee types it applies to. A school that never set one has the defaults: off.</summary>
+    /// <summary>
+    /// The late fee settings. The top figures are the VERSION in force today (a school with none: off); <see cref="Versions"/> is the whole history. Each installment is charged under the version in force on its due date.
+    /// </summary>
     public class LateFeeRuleDto
     {
         public bool Enabled { get; set; }
@@ -26,12 +28,43 @@ namespace smss_api_service_layer.dto
         public decimal? CapPerDue { get; set; }
         /// <summary>Whether the tax chosen at payment is also charged on the late fee.</summary>
         public bool TaxApplies { get; set; }
+        /// <summary>When the newest version was added, and by whom.</summary>
         public DateTime? UpdatedAt { get; set; }
         public string? UpdatedBy { get; set; }
         public List<LateFeeTypeDto> FeeTypes { get; set; } = new();
+        /// <summary>True when some version already effective charges a late fee: an installment can be charged even if today's version is off.</summary>
+        public bool Charging { get; set; }
+        /// <summary>The school's date in India.</summary>
+        public DateOnly Today { get; set; }
+        /// <summary>The earliest date in the past a new version may start from (null: no past date is allowed).</summary>
+        public DateOnly? EarliestEffectiveFrom { get; set; }
+        /// <summary>Newest effective date first.</summary>
+        public List<LateFeeVersionDto> Versions { get; set; } = new();
     }
 
-    /// <summary>The whole rule is saved at once. The school comes from the token; nothing here names one.</summary>
+    public class LateFeeVersionDto
+    {
+        public long VersionId { get; set; }
+        public DateOnly EffectiveFrom { get; set; }
+        /// <summary>The rule that existed before versions: it covers every due date.</summary>
+        public bool FromBeginning { get; set; }
+        public bool Enabled { get; set; }
+        public string? RuleType { get; set; }
+        public decimal? Amount { get; set; }
+        public decimal? Percent { get; set; }
+        public int GraceDays { get; set; }
+        public decimal? CapPerDue { get; set; }
+        public bool TaxApplies { get; set; }
+        public List<string> FeeTypes { get; set; } = new();
+        public DateTime? CreatedAt { get; set; }
+        public string? CreatedBy { get; set; }
+        /// <summary>CURRENT (applies to an installment due today), FUTURE, EARLIER (still applies to older due dates) or REPLACED (a later entry for the same date).</summary>
+        public string State { get; set; } = "";
+        /// <summary>Only a version whose effective date is still in the future can be deleted.</summary>
+        public bool CanDelete { get; set; }
+    }
+
+    /// <summary>A new version of the rule. The school comes from the token; nothing here names one.</summary>
     public class SaveLateFeeRuleRequest
     {
         public bool Enabled { get; set; }
@@ -41,8 +74,26 @@ namespace smss_api_service_layer.dto
         [Range(0, 365)] public int GraceDays { get; set; }
         [Range(0.01, 9999999999.99)] public decimal? CapPerDue { get; set; }
         public bool TaxApplies { get; set; }
-        /// <summary>The fee types that charge a late fee: exactly these are on, every other fee type of the school is turned off.</summary>
+        /// <summary>The fee types that charge a late fee under this version: exactly these.</summary>
         [MaxLength(500)] public List<long>? FeeTypeIds { get; set; }
+        /// <summary>Applies to installments due on or after this date (left out = today).</summary>
+        public DateOnly? EffectiveFrom { get; set; }
+    }
+
+    /// <summary>What saving a version would change for installments already overdue, as if each were paid in full today (before tax). Nothing is saved.</summary>
+    public class LateFeeImpactDto
+    {
+        public DateOnly EffectiveFrom { get; set; }
+        /// <summary>Installments with no late fee now that would get one.</summary>
+        public int NewlyChargeableCount { get; set; }
+        public int NewlyChargeableStudents { get; set; }
+        public decimal NewlyChargeableTotal { get; set; }
+        /// <summary>Installments chargeable now whose amount would change, and by how much in all.</summary>
+        public int ChangedCount { get; set; }
+        public decimal ChangedDifference { get; set; }
+        /// <summary>Installments chargeable now that would no longer be.</summary>
+        public int NoLongerCount { get; set; }
+        public decimal NoLongerTotal { get; set; }
     }
 
     public class LateFeeAllocationInput

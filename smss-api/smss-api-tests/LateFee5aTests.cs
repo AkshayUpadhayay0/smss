@@ -78,8 +78,10 @@ namespace smss_api_tests
             db.Exec($"insert into tb_fee_types (school_id, fee_type_name, fee_type_code, is_optional, isactive) values ('{id}', 'Bus', 'BUS', true, true)");   // Build makes Tuition; late fee tests need a second fee type
             return w;
         }
-        internal static SaveLateFeeRuleRequest Save(bool enabled = true, string? type = "FLAT", decimal? amount = 50, decimal? percent = null, int grace = 5, decimal? cap = 100, bool tax = false, long[]? types = null) =>
-            new() { Enabled = enabled, RuleType = type, Amount = amount, Percent = percent, GraceDays = grace, CapPerDue = cap, TaxApplies = tax, FeeTypeIds = (types ?? Array.Empty<long>()).ToList() };
+        /// <summary>The start of the fixture's open academic year: a version from this date covers every installment the fixtures create.</summary>
+        internal static readonly DateOnly YearStart = new(2026, 4, 1);
+        internal static SaveLateFeeRuleRequest Save(bool enabled = true, string? type = "FLAT", decimal? amount = 50, decimal? percent = null, int grace = 5, decimal? cap = 100, bool tax = false, long[]? types = null, DateOnly? from = null) =>
+            new() { Enabled = enabled, RuleType = type, Amount = amount, Percent = percent, GraceDays = grace, CapPerDue = cap, TaxApplies = tax, FeeTypeIds = (types ?? Array.Empty<long>()).ToList(), EffectiveFrom = from ?? YearStart };
         internal static long Type(TaxDb db, string school, string code) => db.Scalar<long>($"select fee_type_id from tb_fee_types where school_id='{school}' and fee_type_code='{code}'");
 
         [DbFact]
@@ -90,9 +92,9 @@ namespace smss_api_tests
             var r = (await Svc(db).GetRuleAsync(w.School, default)).Data!;
             Assert.False(r.Enabled); Assert.Null(r.RuleType); Assert.False(r.TaxApplies); Assert.Equal(0, r.GraceDays);
             Assert.Equal(2, r.FeeTypes.Count); Assert.All(r.FeeTypes, f => Assert.False(f.AppliesLateFee));
-            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rules where school_id='{w.School}'"));     // reading never creates a row
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rule_versions where school_id='{w.School}'"));     // reading never creates a row
             Assert.Equal(0, db.Scalar<int>("select count(*) from tb_fee_payments where late_fee_amount <> 0 or late_fee_decision is not null"));   // no existing payment has a late fee
-            Assert.Equal(0, db.Scalar<int>("select count(*) from tb_fee_types where applies_late_fee"));
+            Assert.Empty(r.Versions); Assert.False(r.Charging); Assert.Equal(YearStart, r.EarliestEffectiveFrom);
         }
 
         [DbFact]
@@ -105,12 +107,13 @@ namespace smss_api_tests
             var r = saved.Data!;
             Assert.Equal((true, "FLAT", 50m, null, 5, 100m, true), (r.Enabled, r.RuleType, r.Amount, r.Percent, r.GraceDays, r.CapPerDue, r.TaxApplies));
             Assert.Equal(new[] { true, false }, r.FeeTypes.OrderBy(f => f.Name == "Tuition" ? 0 : 1).Select(f => f.AppliesLateFee).ToArray());
-            Assert.Equal(TaxDb.UserA, db.Scalar<long>($"select updated_by from tb_school_late_fee_rules where school_id='{w.School}'"));
-            // a second save replaces everything: another type, another flag set
+            Assert.Equal(TaxDb.UserA, db.Scalar<long>($"select created_by from tb_school_late_fee_rule_versions where school_id='{w.School}'"));
+            // a second save from the same date wins: another type, another flag set; the first version is kept as it was
             var again = (await Svc(db).SaveRuleAsync(w.School, TaxDb.UserA, Save(type: "PERCENT", amount: null, percent: 7.5m, grace: 0, cap: null, types: new[] { Type(db, w.School, "BUS") }), default)).Data!;
             Assert.Equal(("PERCENT", null, 7.5m, null), (again.RuleType, again.Amount, again.Percent, again.CapPerDue));
             Assert.Equal(new[] { "Bus" }, again.FeeTypes.Where(f => f.AppliesLateFee).Select(f => f.Name).ToArray());
-            Assert.Equal(1, db.Scalar<int>($"select count(*) from tb_school_late_fee_rules where school_id='{w.School}'"));
+            Assert.Equal(2, db.Scalar<int>($"select count(*) from tb_school_late_fee_rule_versions where school_id='{w.School}'"));
+            Assert.Equal(new[] { "CURRENT", "REPLACED" }, again.Versions.Select(v => v.State).ToArray());
             // switching it off keeps the rest but charges nothing
             Assert.False((await Svc(db).SaveRuleAsync(w.School, TaxDb.UserA, Save(enabled: false, type: "PERCENT", amount: null, percent: 7.5m), default)).Data!.Enabled);
         }
@@ -122,7 +125,7 @@ namespace smss_api_tests
             var w = World(db, "ZLC");
             var svc = Svc(db);
             await svc.SaveRuleAsync(w.School, TaxDb.UserA, Save(types: new[] { Type(db, w.School, "TUI") }), default);
-            var before = db.Scalar<string>($"select md5(r::text) from tb_school_late_fee_rules r where school_id='{w.School}'") + db.Scalar<string>($"select string_agg(applies_late_fee::text, ',' order by fee_type_id) from tb_fee_types where school_id='{w.School}'");
+            var before = Versions(db, w.School);
             var bad = new[]
             {
                 Save(type: null), Save(type: "FLAT", amount: null), Save(type: "PER_DAY", amount: 0), Save(type: "PERCENT", amount: null, percent: null), Save(type: "PERCENT", amount: null, percent: 0), Save(type: "PERCENT", amount: null, percent: 101),
@@ -130,7 +133,7 @@ namespace smss_api_tests
             };
             foreach (var b in bad) Assert.Equal(400, (await svc.SaveRuleAsync(w.School, TaxDb.UserA, b, default)).StatusCode);
             Assert.Equal(400, (await svc.SaveRuleAsync(null, TaxDb.UserA, Save(), default)).StatusCode);
-            Assert.Equal(before, db.Scalar<string>($"select md5(r::text) from tb_school_late_fee_rules r where school_id='{w.School}'") + db.Scalar<string>($"select string_agg(applies_late_fee::text, ',' order by fee_type_id) from tb_fee_types where school_id='{w.School}'"));
+            Assert.Equal(before, Versions(db, w.School));
         }
 
         [DbFact]
@@ -141,12 +144,15 @@ namespace smss_api_tests
             var other = Type(db, b.School, "TUI");
             var x = await Svc(db).SaveRuleAsync(a.School, TaxDb.UserA, Save(types: new[] { other }), default);
             Assert.Equal(404, x.StatusCode);
-            Assert.False(db.Scalar<bool>($"select applies_late_fee from tb_fee_types where fee_type_id={other}"));
-            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rules where school_id='{a.School}'"));
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rule_version_types where fee_type_id={other}"));
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rule_versions where school_id='{a.School}'"));
             await Svc(db).SaveRuleAsync(a.School, TaxDb.UserA, Save(types: new[] { Type(db, a.School, "TUI") }), default);
-            Assert.False(db.Scalar<bool>($"select applies_late_fee from tb_fee_types where fee_type_id={other}"));       // saving school A never touches school B
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_school_late_fee_rule_version_types where fee_type_id={other}"));       // saving school A never touches school B
             Assert.Empty((await Svc(db).GetRuleAsync(b.School, default)).Data!.FeeTypes.Where(f => f.AppliesLateFee));
         }
+
+        private static string Versions(TaxDb db, string school) => db.Scalar<string>($@"select md5(coalesce(string_agg(x, '|' order by x), '')) from (
+            select v::text x from tb_school_late_fee_rule_versions v where school_id='{school}' union all select t::text from tb_school_late_fee_rule_version_types t where school_id='{school}') q");
 
         public static IEnumerable<object[]> RoleCases() => Fake.AllRoles.Concat(new[] { "Driver" }).Select(r => new object[] { r });
 
@@ -157,6 +163,11 @@ namespace smss_api_tests
             var c = Fake.WithUser(new LateFeeController(svc, Fake.Of<ILateFeeReportService>()), Fake.User("S", 5, role));
             var read = Fake.Code(await c.GetRule(default));
             var write = Fake.Code(await c.SaveRule(Save(), default));
+            var dryRun = Fake.Code(await c.PreviewRule(Save(), default));
+            var delete = Fake.Code(await c.DeleteVersion(1, default));
+            Assert.Equal(role != "School Admin", dryRun == 403);
+            Assert.Equal(role != "School Admin", delete == 403);
+            Assert.Equal(role == "School Admin", Fake.ProxyOf(svc).Calls.Contains("DeleteVersionAsync"));
             var preview = Fake.Code(await c.Preview("ST1", new LateFeePreviewRequest { Amount = 100 }, default));
             Assert.Equal(role is not ("School Admin" or "Accountant" or "Principal"), read == 403);
             Assert.Equal(role != "School Admin", write == 403);
@@ -319,8 +330,8 @@ namespace smss_api_tests
             Assert.Contains("chk_tb_fee_payment_late_fees_days", Try(Row(p, tui + 1, vals: "20, 3, 5, 100, 20, 0, 'FLAT', 5")));                       // days charged cannot exceed days late (a different due so the key is not the first failure)
             var (_, s2, tui2, _) = Student(db, "ZLN");
             Assert.Contains("fk_tb_fee_payment_late_fees_due", Try(Row(p, tui2)));                                                                     // another school's due can never be pointed at
-            Assert.Contains("chk_tb_school_late_fee_rules_value", Try($"insert into tb_school_late_fee_rules (school_id, is_enabled, rule_type) values ('{w.School}', true, 'FLAT')"));
-            Assert.Equal("ok", Try($"insert into tb_school_late_fee_rules (school_id, is_enabled) values ('{w.School}', false)"));
+            Assert.Contains("chk_tb_late_fee_rule_versions_value", Try($"insert into tb_school_late_fee_rule_versions (school_id, effective_from, is_enabled, rule_type) values ('{w.School}', '2026-04-01', true, 'FLAT')"));
+            Assert.Equal("ok", Try($"insert into tb_school_late_fee_rule_versions (school_id, effective_from, is_enabled) values ('{w.School}', '2026-04-01', false)"));
         }
     }
 }

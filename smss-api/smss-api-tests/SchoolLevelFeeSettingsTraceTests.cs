@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using smss_api_db_layer.repository;
 using smss_api_service_layer.dto;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.service;
 using Xunit;
 using L = smss_api_tests.LateFee5aTests;
@@ -11,7 +12,7 @@ namespace smss_api_tests
 {
     /// <summary>
     /// Decision 5 trace (Docs/school-level-fee-settings-trace.md): the transport area fee and the late-fee rule are school-level, not per year. What a change to either can and cannot touch.
-    /// The last test records CURRENT behaviour that is open for a decision: an unpaid overdue installment is charged under the rule in force on the day it is paid.
+    /// The last test is the decided behaviour: an installment is charged under the rule version in force on its due date (Docs/late-fee-rule-versions-design.md).
     /// </summary>
     public class SchoolLevelFeeSettingsTraceTests
     {
@@ -70,11 +71,10 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task CurrentBehaviour_AnUnpaidOldInstallmentIsChargedUnderTheRuleInForceOnTheDayItIsPaid()
+        public async Task AnUnpaidOldInstallmentKeepsTheRuleOfItsDueDate_WhateverIsSavedLater()
         {
             using var db = new TaxDb();
-            var (w, s, tui, _) = await B.World(db, "ZYC");                     // FLAT 50; the installment belongs to a year that is then no longer current
-            db.Exec($"update tb_academic_years set is_current=false where school_id='{w.School}' and academic_year_id={w.S}");
+            var (w, s, tui, _) = await B.World(db, "ZYC");                     // FLAT 50 from the year start; the installment is due 1 Sep
             async Task<decimal> WouldCharge()
             {
                 var p = await L.Svc(db).PreviewAsync(w.School, s, new LateFeePreviewRequest { Allocations = new() { new() { FeeDueId = tui, Amount = 400 } } }, default);
@@ -82,19 +82,16 @@ namespace smss_api_tests
                 return p.Data!.Total;
             }
             Assert.Equal(50m, await WouldCharge());
-            await Change(db, w.School, true, "FLAT", 200, null);
-            Assert.Equal(200m, await WouldCharge());
-
-            // a partial payment, then a higher flat fee: the difference is charged on the same installment with the next payment
+            var raised = await L.Svc(db).SaveRuleAsync(w.School, TaxDb.UserA, L.Save(type: "FLAT", amount: 200, grace: 0, cap: null, types: new[] { L.Type(db, w.School, "TUI") }, from: SchoolClock.Today()), default);
+            Assert.True(raised.Status, raised.Message);
+            Assert.Equal(50m, await WouldCharge());
             var first = await B.Rec(db, w.School, s, B.Pay(tui, 400));
-            Assert.Equal(200m, first.LateFee!.Amount);
-            await Change(db, w.School, true, "FLAT", 300, null);
-            Assert.Equal(100m, await WouldCharge());
+            Assert.Equal(50m, first.LateFee!.Amount);
 
-            // a voided payment is unpaid again, so paying it again uses today's rule, not the one on the voided receipt
+            // a voided payment is unpaid again: paying it again uses the version of the installment's own due date
             var voided = await db.Payments().VoidPaymentAsync(w.School, first.PaymentId, TaxDb.UserA, new VoidPaymentRequest { VoidReason = "entered twice" }, default);
             Assert.True(voided.Status, voided.Message);
-            Assert.Equal(300m, await WouldCharge());
+            Assert.Equal(50m, await WouldCharge());
         }
     }
 }

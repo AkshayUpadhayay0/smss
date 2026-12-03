@@ -37,13 +37,32 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
-        // PUT api/LateFee/rule   body { enabled, ruleType, amount, percent, graceDays, capPerDue, taxApplies, feeTypeIds }
+        // PUT api/LateFee/rule   body { enabled, ruleType, amount, percent, graceDays, capPerDue, taxApplies, feeTypeIds, effectiveFrom }   (adds a version; nothing is overwritten)
         [HttpPut("rule")]
         public async Task<IActionResult> SaveRule([FromBody] SaveLateFeeRuleRequest request, CancellationToken ct)
         {
             if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             var response = await _service.SaveRuleAsync(User.GetSchoolId(), userId, request, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        // POST api/LateFee/rule/preview   same body as the save; says what it would change for installments already overdue. Saves nothing.
+        [HttpPost("rule/preview")]
+        public async Task<IActionResult> PreviewRule([FromBody] SaveLateFeeRuleRequest request, CancellationToken ct)
+        {
+            if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
+            var response = await _service.ImpactAsync(User.GetSchoolId(), request, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        // DELETE api/LateFee/rule/versions/{versionId}   only a version that has not taken effect yet
+        [HttpDelete("rule/versions/{versionId:long}")]
+        public async Task<IActionResult> DeleteVersion(long versionId, CancellationToken ct)
+        {
+            if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            var response = await _service.DeleteVersionAsync(User.GetSchoolId(), userId, versionId, ct);
             return StatusCode(response.StatusCode, response);
         }
 
