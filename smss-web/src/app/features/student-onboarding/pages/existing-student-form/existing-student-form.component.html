@@ -71,8 +71,8 @@
           [errorText]="err('chargeFrom')"
         />
       </div>
-      @if (sectionOptions().length === 0) {
-        <p class="hint">No active sections yet. Add classes and sections under School Setup first.</p>
+      @if (sectionsYear() && sectionOptions().length === 0) {
+        <p class="hint" data-field="no-sections">No sections are offered in {{ sectionsYear() }} yet. A School Admin offers them under School Setup → Academic Setup.</p>
       }
     </app-card>
 

@@ -78,3 +78,23 @@ describe('AdmissionActionsComponent: who sees which action', () => {
     post.flush(env(app('CANCELLED')));
   });
 });
+
+describe('AdmissionActionsComponent: the sections offered for confirming', () => {
+  it("asks only for the application year's sections and says when that year offers none for the class", () => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', userType: 'Employee', roles: ['Admission Staff'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(AdmissionActionsComponent);
+    fixture.componentRef.setInput('admission', app('APPLICATION_SUBMITTED'));
+    fixture.detectChanges();
+    (fixture.componentInstance as unknown as Record<string, any>)['run']('confirm');
+    const req = http.expectOne((r) => r.url === `${API}/api/Sections`);
+    expect(req.request.params.get('academicYearId')).toBe('6');
+    req.flush(env([]));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No section of Class 1 is offered in 2026-27 yet');
+    for (const other of http.match(() => true)) other.flush(env([]));
+    clearSessions();
+  });
+});

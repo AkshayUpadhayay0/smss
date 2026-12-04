@@ -77,6 +77,8 @@ describe('ExistingStudentFormComponent charge-fees-from', () => {
     }
   }
   afterEach(() => {
+    // choosing a year asks for the sections that year offers
+    for (const req of http.match((r) => r.url === `${environment.apiUrl}/api/Sections`)) req.flush(env([]));
     http?.verify();
     clearSessions();
   });
@@ -146,5 +148,44 @@ describe('ExistingStudentFormComponent charge-fees-from', () => {
     cmp()['onBackdating']({ isBackdated: true, allowed: false, message: 'Earlier dates are only possible in the current academic year.', count: 0, amount: 0 });
     cmp()['submit']();
     expect(post()).toHaveLength(0);
+  });
+});
+
+describe('ExistingStudentFormComponent sections of the chosen year', () => {
+  const url = `${environment.apiUrl}/api/Sections`;
+  const years = [
+    { academicYearId: 2, yearName: '2027-28', isCurrent: true, statusName: 'Active' },
+    { academicYearId: 1, yearName: '2026-27', isCurrent: false, statusName: 'Active' },
+  ];
+
+  it('asks only for what the year offers, says so when nothing is offered, and drops a section the new year does not offer', () => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', roles: ['Admission Staff'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ExistingStudentFormComponent);
+    fixture.detectChanges();
+    const form = (fixture.componentInstance as unknown as Record<string, any>)['form'];
+    const el = fixture.nativeElement as HTMLElement;
+    for (const req of http.match((r) => r.url.endsWith('/api/AcademicYear'))) req.flush(env(years));
+
+    const empty = http.expectOne((r) => r.url === url && r.params.has('academicYearId'));
+    expect(empty.request.params.get('academicYearId')).toBe('2');
+    empty.flush(env([]));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-field="no-sections"]')?.textContent).toContain('No sections are offered in 2027-28 yet');
+
+    form.controls.academicYearId.setValue('1');
+    const old = http.expectOne((r) => r.url === url && r.params.has('academicYearId'));
+    expect(old.request.params.get('academicYearId')).toBe('1');
+    old.flush(env([{ sectionId: 5, classId: 3, className: 'Class 1', sectionName: 'A', statusName: 'Active' }]));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-field="no-sections"]')).toBeNull();
+    form.controls.classSectionId.setValue('5');
+
+    form.controls.academicYearId.setValue('2');
+    http.expectOne((r) => r.url === url && r.params.has('academicYearId')).flush(env([]));
+    expect(form.controls.classSectionId.value).toBe('');
+    clearSessions();
   });
 });

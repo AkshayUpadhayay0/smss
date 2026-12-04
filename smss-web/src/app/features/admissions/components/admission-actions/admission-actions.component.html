@@ -22,7 +22,7 @@
           [errorText]="sectionError()"
         />
         @if (!sectionsLoading() && sectionOptions().length === 0) {
-          <p class="warn">No active sections for {{ admission().appliedClassName }} yet. Add one under School Setup → Section first.</p>
+          <p class="warn">No section of {{ admission().appliedClassName }} is offered in {{ admission().academicYearName || 'the application\'s year' }} yet. A School Admin offers it under School Setup → Academic Setup.</p>
         }
         <app-input label="Roll number" placeholder="Optional" [formControl]="rollNumber" />
         <app-fee-configuration

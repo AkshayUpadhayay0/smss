@@ -2,7 +2,7 @@ import { ViewingYearBannerComponent } from '../../../../shared/components/viewin
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -109,6 +109,8 @@ export class ExistingStudentFormComponent implements OnInit {
   protected readonly studentCategoryOptions = toSignal(this.safe(this.master.getStudentCategoryOptions()), { initialValue: [] });
   protected readonly yearOptions = signal<SelectOption[]>([]);
   protected readonly sectionOptions = signal<SelectOption[]>([]);
+  /** The chosen year's name once its sections are loaded (for the "nothing offered" hint). */
+  protected readonly sectionsYear = signal<string | null>(null);
 
   // ── Fee configuration (needs the academic year and the class of the chosen section) ──
   private readonly sectionClass = signal<Record<string, number>>({});
@@ -150,7 +152,34 @@ export class ExistingStudentFormComponent implements OnInit {
     this.form.controls.academicYearId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncFeePlacement());
     this.form.controls.classSectionId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncFeePlacement());
     this.form.controls.chargeFrom.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncFeePlacement());
+    this.loadSectionsOfChosenYear();
     this.loadSchoolOptions();
+  }
+
+  /** Only the sections OFFERED in the chosen year: the server refuses any other, so they are never offered here. */
+  private loadSectionsOfChosenYear(): void {
+    const year = this.form.controls.academicYearId;
+    year.valueChanges
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.sectionsYear.set(null);
+          this.sectionOptions.set([]);
+          return id ? this.sections.list(Number(id)).pipe(map((list) => ({ id, list })), catchError(() => of(null))) : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((loaded) => {
+        if (!loaded) return;
+        // The API returns sections ordered by class, then name
+        const active = loaded.list.filter((s) => s.statusName === 'Active');
+        this.sectionClass.set(Object.fromEntries(active.map((s) => [String(s.sectionId), s.classId])));
+        this.sectionOptions.set(active.map((s) => ({ label: `${s.className} – ${s.sectionName}`, value: String(s.sectionId) })));
+        const chosen = this.form.controls.classSectionId;
+        if (chosen.value && !active.some((s) => String(s.sectionId) === chosen.value)) chosen.setValue('');
+        this.sectionsYear.set(this.yearOptions().find((y) => y.value === loaded.id)?.label.replace(' (current)', '') ?? 'this year');
+        this.syncFeePlacement();
+      });
   }
 
   private loadSchoolOptions(): void {
@@ -160,14 +189,6 @@ export class ExistingStudentFormComponent implements OnInit {
       this.yearOptions.set(active(list).map((y) => ({ label: y.isCurrent ? `${y.yearName} (current)` : y.yearName, value: String(y.academicYearId) })));
       const current = active(list).find((y) => y.isCurrent);
       if (current && !this.form.controls.academicYearId.value) this.form.controls.academicYearId.setValue(String(current.academicYearId));
-      this.syncFeePlacement();
-    });
-
-    // The API returns sections ordered by class, then name
-    this.sections.list().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe((list) => {
-      const active = list.filter((s) => s.statusName === 'Active');
-      this.sectionClass.set(Object.fromEntries(active.map((s) => [String(s.sectionId), s.classId])));
-      this.sectionOptions.set(active.map((s) => ({ label: `${s.className} – ${s.sectionName}`, value: String(s.sectionId) })));
       this.syncFeePlacement();
     });
 

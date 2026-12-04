@@ -91,7 +91,7 @@ export class AdmissionActionsComponent {
     this.dialog.set(action);
   }
 
-  /** Sections of the class the student applied for (active only), loaded when the dialog opens. */
+  /** Sections of the class applied for that are offered in the application's year (active only), loaded when the dialog opens. */
   private openConfirm(): void {
     this.sectionControl.reset('');
     this.rollNumber.reset('');
@@ -101,7 +101,7 @@ export class AdmissionActionsComponent {
     this.sectionsLoading.set(true);
     const classId = this.admission().appliedClassId;
     this.sections
-      .list()
+      .list(this.admission().academicYearId)
       .pipe(
         catchError(() => of([])), // already toasted by the interceptor
         finalize(() => this.sectionsLoading.set(false)),
