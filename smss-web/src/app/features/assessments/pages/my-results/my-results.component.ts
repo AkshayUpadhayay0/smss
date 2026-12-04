@@ -1,3 +1,4 @@
+import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -27,10 +28,11 @@ const COLUMNS: TableColumn<ResultRow>[] = [
 /** A student's own test results, most recent first. Read-only, and only ever their own marks: no class average, no rank. */
 @Component({
   selector: 'app-my-results',
-  imports: [CardComponent, PageHeaderComponent, TableComponent],
+  imports: [CardComponent, PageHeaderComponent, TableComponent, StudentYearBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="My Results" subtitle="Your marks in class tests, most recent first" icon="file-text" [breadcrumbs]="breadcrumbs" />
+    <app-student-year-banner #year />
 
     <app-card [noPadding]="true">
       <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [emptyMessage]="loadFailed() ? 'Your results could not be loaded.' : 'No test results yet.'" />

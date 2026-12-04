@@ -11,7 +11,7 @@ namespace smss_api_db_layer.@interface
 
     /// <summary>A student's enrollment joined to its year, class and section.</summary>
     public record StudentEnrollmentRow(long EnrollmentId, string? RollNumber, int StatusId, long AcademicYearId, string AcademicYearName,
-        DateOnly AcademicYearStart, bool AcademicYearIsCurrent, string ClassName, string SectionName, bool AcademicYearIsClosed = false);
+        DateOnly AcademicYearStart, bool AcademicYearIsCurrent, string ClassName, string SectionName, bool AcademicYearIsClosed = false, DateOnly? AcademicYearEnd = null, long? ClassSectionId = null);
 
     /// <summary>One instalment of a student (tb_student_fee_dues): when it falls due, what it is for and what the payment allocations have applied to it so far.</summary>
     public record StudentDueRow(string StudentId, DateOnly DueDate, decimal AmountDue, decimal AmountPaid);
@@ -46,6 +46,8 @@ namespace smss_api_db_layer.@interface
         Task<(bool Exists, string? Stored)> GetPhotoKeyAsync(string schoolId, string studentId, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
         Task<List<StudentEnrollmentRow>> GetEnrollmentsAsync(string schoolId, string studentId, CancellationToken ct);
+        /// <summary>The name of the school's current academic year, or null when none is marked current.</summary>
+        Task<string?> GetCurrentYearNameAsync(string schoolId, CancellationToken ct);
         Task<List<StudentGuardianRow>> GetGuardiansAsync(string schoolId, string studentId, CancellationToken ct);
 
         // display names

@@ -35,6 +35,11 @@ export function classLabel(c: Pick<FamilyChild, 'className' | 'sectionName'>): s
   return c.className ? (c.sectionName ? `${c.className} – ${c.sectionName}` : c.className) : 'Not in a class';
 }
 
+/** Homework and the timetable only make sense in the current year: outside it the tab shows this message and asks for nothing. */
+export function tabNotice(tab: ChildTab, c: Pick<FamilyChild, 'yearNotice'>): string | null {
+  return (tab === 'homework' || tab === 'timetable') && c.yearNotice ? c.yearNotice : null;
+}
+
 /** The chip on a card: the read-only state, else today's attendance. */
 export function cardChip(c: FamilyChild): { label: string; tone: 'neutral' | 'success' | 'danger' | 'warning' } {
   if (c.chipState) return { label: chipLabel(c.chipState), tone: 'warning' };

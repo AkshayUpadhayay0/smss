@@ -16,7 +16,8 @@ import { classLabel } from '../../lib/format';
 import { diffDays, formatShort, formatTime } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
 import { useDashboard, useHomework, useMyBus, useUnreadCount } from './queries';
-import { DueChip, LeaveStatusChip, SectionHeader } from './parts';
+import { DueChip, LeaveStatusChip, SectionHeader } from './parts';
+import { YearBanner } from './YearBanner';
 
 function Bell({ count, onPress }: { count: number; onPress: () => void }) {
   return (
@@ -72,6 +73,7 @@ export function StudentHome() {
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <HomeHeader subtitle={classText} classText={classText} trailing={<Bell count={unreadCount} onPress={() => go('/(student)/(tabs)/notices')} />} />
+      <YearBanner />
 
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {d && today ? (

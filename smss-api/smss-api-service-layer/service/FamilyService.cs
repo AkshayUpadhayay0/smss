@@ -18,6 +18,9 @@ namespace smss_api_service_layer.service
             _accounts = accounts; _students = students; _guardians = guardians;
         }
 
+        public async Task<StudentYear> YearAsync(string schoolId, string studentId, CancellationToken ct) =>
+            StudentYearRule.Describe(await _students.GetEnrollmentsAsync(schoolId, studentId, ct), await _students.GetCurrentYearNameAsync(schoolId, ct));
+
         public async Task<AccessDecision> ResolveAsync(AccessCaller caller, string? requestedStudentId, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(caller.SchoolId)) return new(null, 400, TenantMessages.NoSchool);
@@ -99,13 +102,14 @@ namespace smss_api_service_layer.service
 
                 var statuses = await _students.GetGeneralStatusNamesAsync(ct);
                 var today = SchoolClock.Today();
+                var currentYearName = await _students.GetCurrentYearNameAsync(caller.SchoolId, ct);
                 var result = new FamilyChildrenDto();
                 var starts = new List<(string StudentId, DateOnly Start)>();
                 foreach (var c in await _accounts.ListLinkedChildrenAsync(caller.SchoolId, info.GuardianId, ct))
                 {
                     var enrollments = await _students.GetEnrollmentsAsync(caller.SchoolId, c.StudentId, ct);
-                    // the child's OWN enrolment: the current-year one, else an Active one, else the latest (a passed-out or not-yet-promoted child stays visible, read-only)
-                    var chosen = enrollments.OrderByDescending(e => e.AcademicYearIsCurrent).ThenByDescending(e => e.StatusId == activeId).ThenByDescending(e => e.AcademicYearStart).ThenByDescending(e => e.EnrollmentId).FirstOrDefault();
+                    // the child's OWN enrolment, by the one year rule (a passed-out or not-yet-promoted child stays visible, read-only)
+                    var chosen = StudentYearRule.Pick(enrollments);
                     var outcome = await _accounts.GetLatestOutcomeAsync(caller.SchoolId, c.StudentId, ct);
                     var studentActive = c.StatusId == activeId;
                     string? chip = outcome is "PASSED_OUT" or "LEFT" or "TRANSFERRED_OUT" ? outcome : !studentActive ? "LEFT" : chosen != null && !chosen.AcademicYearIsCurrent ? "PENDING_PROMOTION" : null;
@@ -115,6 +119,7 @@ namespace smss_api_service_layer.service
                         StudentId = c.StudentId, FullName = FullName(c.FirstName, c.MiddleName, c.LastName), AdmissionNumber = c.AdmissionNumber, StatusName = statuses.GetValueOrDefault(c.StatusId, "Unknown"),
                         ProfilePhotoUrl = FamilyPhoto(StudentPhotos.ApiPath(c.StudentId, c.ProfilePhotoStored)), AcademicYearName = chosen?.AcademicYearName, ClassName = chosen?.ClassName, SectionName = chosen?.SectionName,
                         RollNumber = chosen?.RollNumber, ChipState = chip, ReadOnly = chip != null,
+                        YearNotice = StudentYearRule.Describe(enrollments, currentYearName).Message,
                     };
                     if (chip == null)
                     {
@@ -192,7 +197,7 @@ namespace smss_api_service_layer.service
             ForChildAsync(caller, studentId, async a =>
             {
                 var enrollments = await _students.GetEnrollmentsAsync(a.SchoolId, a.StudentId, ct);
-                var current = enrollments.OrderByDescending(e => e.AcademicYearIsCurrent).ThenByDescending(e => e.AcademicYearStart).ThenByDescending(e => e.EnrollmentId).FirstOrDefault();
+                var current = StudentYearRule.Pick(enrollments);
                 if (current == null) return Ok(new List<FamilyExamScheduleDto>());
                 var all = await _schedule.GetAsync(a.SchoolId, current.AcademicYearId, ct);
                 if (!all.Status || all.Data == null) return new ApiResponse<List<FamilyExamScheduleDto>> { Status = false, StatusCode = all.StatusCode, Message = all.Message };

@@ -8,6 +8,7 @@ import { formatFull } from '../../lib/dates';
 import { formatMarks } from '../../lib/format';
 import { colors } from '../../theme/tokens';
 import { useMarks } from './queries';
+import { YearBanner } from './YearBanner';
 
 /** A student's own results, newest first. Deliberately NO average, rank, percentage or comparison anywhere (the API sends none either). */
 export function StudentMarks() {
@@ -15,6 +16,7 @@ export function StudentMarks() {
   const list = [...(marks.data ?? [])].sort((a, b) => b.testDate.localeCompare(a.testDate) || b.assessmentId - a.assessmentId);
   return (
     <Screen title="Marks" onRefresh={() => void marks.refetch()} refreshing={marks.isRefetching}>
+      <YearBanner />
       <QueryState
         loading={marks.isPending}
         error={marks.error}

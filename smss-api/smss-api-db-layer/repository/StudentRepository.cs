@@ -108,12 +108,15 @@ namespace smss_api_db_layer.repository
                 select new
                 {
                     e.EnrollmentId, e.RollNumber, e.StatusId, e.AcademicYearId, y.YearName, y.StartDate, y.IsCurrent,
-                    c.ClassName, sec.SectionName, Closed = y.ClosedAt != null
+                    c.ClassName, sec.SectionName, Closed = y.ClosedAt != null, y.EndDate, e.ClassSectionId
                 }).ToListAsync(ct);
 
             return rows.Select(r => new StudentEnrollmentRow(r.EnrollmentId, r.RollNumber, r.StatusId, r.AcademicYearId, r.YearName,
-                r.StartDate, r.IsCurrent, r.ClassName, r.SectionName, r.Closed)).ToList();
+                r.StartDate, r.IsCurrent, r.ClassName, r.SectionName, r.Closed, r.EndDate, r.ClassSectionId)).ToList();
         }
+
+        public Task<string?> GetCurrentYearNameAsync(string schoolId, CancellationToken ct) =>
+            _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (string?)y.YearName).FirstOrDefaultAsync(ct);
 
         public async Task<List<StudentGuardianRow>> GetGuardiansAsync(string schoolId, string studentId, CancellationToken ct)
         {

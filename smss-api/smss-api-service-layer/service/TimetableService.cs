@@ -18,9 +18,11 @@ namespace smss_api_service_layer.service
         private readonly ITimetableRepository _repo;
         private readonly ILogger<TimetableService> _logger;
         private readonly TimetableVersionService _versions;
+        private readonly IStudentAccessService? _access;   // only the student grid needs it
 
-        public TimetableService(ITimetableRepository repo, ILogger<TimetableService> logger, TimetableVersionService versions)
+        public TimetableService(ITimetableRepository repo, ILogger<TimetableService> logger, TimetableVersionService versions, IStudentAccessService? access = null)
         {
+            _access = access;
             _repo = repo;
             _logger = logger;
             _versions = versions;
@@ -209,7 +211,9 @@ namespace smss_api_service_layer.service
             {
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<TimetableGridDto>();
-                var (year, error) = await YearAsync(schoolId, null, ct);
+                var shown = await _access!.YearAsync(schoolId, loginId, ct);
+                if (!shown.IsCurrent) return Result<TimetableGridDto>(404, shown.Message!, null);   // a timetable belongs to the current year only
+                var (year, error) = await YearAsync(schoolId, shown.AcademicYearId, ct);
                 if (year == null) return Result<TimetableGridDto>(error!.Value.Code, error.Value.Message, null);
                 var sectionId = await _repo.GetStudentSectionAsync(schoolId, loginId, year.AcademicYearId, activeId.Value, ct);
                 if (sectionId == null) return Result<TimetableGridDto>(404, "You are not enrolled in a class for the current academic year.", null);

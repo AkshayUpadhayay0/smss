@@ -1,3 +1,4 @@
+import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -24,7 +25,7 @@ function initialsOf(name?: string | null): string {
  */
 @Component({
   selector: 'app-my-student-profile',
-  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, SecureImageComponent, StudentMyLeaveComponent, StudentMyFeesComponent],
+  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, SecureImageComponent, StudentMyLeaveComponent, StudentMyFeesComponent, StudentYearBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './my-student-profile.component.scss',
   templateUrl: './my-student-profile.component.html',

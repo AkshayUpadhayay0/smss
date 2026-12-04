@@ -36,6 +36,7 @@ describe('MyStudentProfileComponent', () => {
     fixture.detectChanges();
   }
   afterEach(() => {
+    http.match(`${environment.apiUrl}/api/Student/me/year`).forEach((r) => r.flush({ status: true, statusCode: 200, message: 'ok', data: { isCurrent: true, academicYearName: '2026-27' } }));
     http.verify();
     clearSessions();
   });
@@ -119,5 +120,14 @@ describe('MyStudentProfileComponent', () => {
     (el().querySelectorAll('button[role="tab"]')[0] as HTMLButtonElement).click();
     (el().querySelectorAll('button[role="tab"]')[1] as HTMLButtonElement).click();
     http.expectNone(`${API}/api/StudentDashboard`);
+  });
+
+  it('names the year and says when the student is not in the current one', () => {
+    open((r) => r.flush({ status: true, statusCode: 200, message: 'ok', data: null }));
+    http.expectOne(`${environment.apiUrl}/api/Student/me/year`).flush({ status: true, statusCode: 200, message: 'ok', data: { isCurrent: false, academicYearName: '2026-27', currentYearName: '2027-28', message: 'Not enrolled in 2027-28 yet; showing 2026-27.' } });
+    TestBed.tick();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-banner="student-year"]')?.textContent).toContain('Not enrolled in 2027-28 yet; showing 2026-27.');
   });
 });

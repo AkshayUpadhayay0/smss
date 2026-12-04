@@ -17,8 +17,11 @@ namespace smss_api_service_layer.service
         private readonly ITimetableService _timetable;
         private readonly ILogger<AssessmentService> _logger;
 
-        public AssessmentService(IAssessmentRepository repo, ITimetableService timetable, ILogger<AssessmentService> logger)
+        private readonly IStudentAccessService _access;
+
+        public AssessmentService(IAssessmentRepository repo, ITimetableService timetable, ILogger<AssessmentService> logger, IStudentAccessService access)
         {
+            _access = access;
             _repo = repo;
             _timetable = timetable;
             _logger = logger;
@@ -265,10 +268,12 @@ namespace smss_api_service_layer.service
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<List<StudentAssessmentResultDto>>();
                 var (loginId, _) = await _repo.GetUserAsync(schoolId, caller.UserId, ct);
-                var year = await _repo.GetYearContainingAsync(schoolId, SchoolClock.Today(), ct);
-                var sectionId = string.IsNullOrEmpty(loginId) || year == null ? null : await _repo.GetStudentSectionAsync(schoolId, loginId, year.AcademicYearId, activeId.Value, ct);
-                if (sectionId == null) return Result(200, "Successfully fetched", new List<StudentAssessmentResultDto>());   // not enrolled in the current year: nothing to show
-                var rows = await _repo.GetStudentResultsAsync(schoolId, loginId!, year!.AcademicYearId, sectionId.Value, activeId.Value, from, to, ct);
+                var shown = string.IsNullOrEmpty(loginId) ? null : await _access.YearAsync(schoolId, loginId, ct);
+                // results of the year shown (an earlier year's are labelled by the banner on the screen)
+                var sectionId = shown?.AcademicYearId == null ? null
+                    : shown.IsCurrent ? await _repo.GetStudentSectionAsync(schoolId, loginId!, shown.AcademicYearId.Value, activeId.Value, ct) : shown.ClassSectionId;
+                if (sectionId == null) return Result(200, "Successfully fetched", new List<StudentAssessmentResultDto>());
+                var rows = await _repo.GetStudentResultsAsync(schoolId, loginId!, shown!.AcademicYearId!.Value, sectionId.Value, activeId.Value, from, to, ct);
                 return Result(200, "Successfully fetched", rows.Select(r => new StudentAssessmentResultDto
                 {
                     AssessmentId = r.AssessmentId, Title = r.Title, AssessmentTypeName = r.TypeName, SubjectName = r.SubjectName, TestDate = r.TestDate, MaxMarks = r.MaxMarks,

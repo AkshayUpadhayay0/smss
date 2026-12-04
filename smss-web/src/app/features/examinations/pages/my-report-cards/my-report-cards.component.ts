@@ -1,3 +1,4 @@
+import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -9,11 +10,12 @@ import { ResultsService } from '../../services/results.service';
 /** A Student's own published report cards: the current version of each, as a PDF and as a simple on-screen summary. Drafts and older versions are never shown. */
 @Component({
   selector: 'app-my-report-cards',
-  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent],
+  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, StudentYearBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../../styles/exam-common.scss'],
   template: `
     <app-page-header title="My Report Cards" subtitle="Your published report cards" icon="file-text" [breadcrumbs]="breadcrumbs" />
+    <app-student-year-banner #year />
 
     @if (loading()) {
       <app-card><p class="note" role="status">Loading your report cards…</p></app-card>

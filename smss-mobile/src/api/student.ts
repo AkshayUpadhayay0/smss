@@ -67,6 +67,16 @@ export interface StudentDashboard {
   recentLeave: StudentLeave[];
 }
 
+export interface StudentYear {
+  academicYearName: string | null;
+  currentYearName: string | null;
+  /** True when the student is enrolled in the school's current year. */
+  isCurrent: boolean;
+  /** The banner; null when isCurrent. */
+  message: string | null;
+}
+
+export const getStudentYear = () => api.request<StudentYear>('/api/Student/me/year');
 export const getDashboard = () => api.request<StudentDashboard>('/api/StudentDashboard');
 
 export interface Homework {

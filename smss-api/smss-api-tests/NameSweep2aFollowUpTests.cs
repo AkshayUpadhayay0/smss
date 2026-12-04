@@ -56,7 +56,7 @@ namespace smss_api_tests
 
             var c = db.Ctx();
             var svc = new StudentDashboardService(new StudentRepository(c), Fake.Of<IAttendanceService>(), Fake.Of<ISchoolEventService>(), Fake.Of<INoticeService>(), Fake.Of<ITimetableService>(),
-                Fake.Of<IAssessmentService>(), Fake.Of<IStudentLeaveService>(), new SchoolDashboardRepository(c), NullLogger<StudentDashboardService>.Instance);
+                Fake.Of<IAssessmentService>(), Fake.Of<IStudentLeaveService>(), new StudentAccessService(null!, new StudentRepository(c), null!), NullLogger<StudentDashboardService>.Instance);
             var userId = db.Scalar<long>($"select user_id from tb_users where org_user_id='{S}' and school_id='{A}'");
             Clean((await svc.GetAsync(A, userId, default)).Data!.Profile.FullName, want);
         }

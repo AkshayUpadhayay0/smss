@@ -8,13 +8,16 @@ import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
 import { diffDays, formatShort } from '../../lib/dates';
 import { AttachmentButton, DueChip } from './parts';
-import { useHomework, useServerToday } from './queries';
+import { useHomework, useServerToday, useStudentYear } from './queries';
+import { isBlocked } from './year';
+import { YearBanner } from './YearBanner';
 
 type Tab = 'upcoming' | 'past';
 
 export function StudentHomework() {
   const [tab, setTab] = useState<Tab>('upcoming');
   const homework = useHomework();
+  const year = useStudentYear().data;
   const { today, query: dashboard } = useServerToday();
 
   const all = homework.data ?? [];
@@ -32,6 +35,9 @@ export function StudentHomework() {
 
   return (
     <Screen title="Homework" onRefresh={refresh} refreshing={homework.isRefetching}>
+      <YearBanner />
+      {isBlocked('homework', year) ? null : (
+      <>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -63,6 +69,8 @@ export function StudentHomework() {
             ))
           : null}
       </QueryState>
+      </>
+      )}
     </Screen>
   );
 }

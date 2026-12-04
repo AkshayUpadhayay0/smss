@@ -9,6 +9,7 @@ import { Text } from '../../components/Text';
 import { daysInMonth, formatDayLong, formatMonthYear, monthKey, monthRange, parts, shiftMonth, WEEKDAYS_SHORT, weekdayMonFirst, ymd } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
 import { useDashboard, useOwnAttendance } from './queries';
+import { YearBanner } from './YearBanner';
 
 const PRESENT = 'PRESENT';
 const ABSENT = 'ABSENT';
@@ -94,6 +95,7 @@ export function AttendanceScreen() {
 
   return (
     <Screen title="Attendance" onBack={() => router.back()} edges={['top', 'left', 'right', 'bottom']} onRefresh={retry} refreshing={attendance.isRefetching}>
+      <YearBanner />
       <QueryState loading={loading} error={error} onRetry={retry}>
         {shown && today ? (
           <>

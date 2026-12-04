@@ -226,7 +226,7 @@ namespace smss_api_tests
         [Fact]
         public void The_family_responses_have_exactly_the_agreed_fields_and_none_that_could_carry_another_guardian_or_an_internal_remark()
         {
-            Assert.Equal(new[] { "AdmissionNumber", "AcademicYearName", "AttendanceToday", "ChipState", "ClassName", "FeeDueNow", "FeeEarlierYears", "FullName", "ProfilePhotoUrl", "ReadOnly", "RollNumber", "SectionName", "StatusName", "StudentId" }.OrderBy(x => x), Names<FamilyChildCardDto>());
+            Assert.Equal(new[] { "AdmissionNumber", "AcademicYearName", "AttendanceToday", "ChipState", "ClassName", "FeeDueNow", "FeeEarlierYears", "FullName", "ProfilePhotoUrl", "ReadOnly", "RollNumber", "SectionName", "StatusName", "StudentId", "YearNotice" }.OrderBy(x => x), Names<FamilyChildCardDto>());
             Assert.Equal(new[] { "Children", "FeeTile" }, Names<FamilyChildrenDto>());
             Assert.Equal(new[] { "AllPaid", "Children", "TotalDueNow", "TotalEarlierYears" }, Names<FamilyFeeTileDto>());
             Assert.Equal(new[] { "DueNow", "EarlierYears", "FullName", "StudentId" }, Names<FamilyFeeChildDto>());

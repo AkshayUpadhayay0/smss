@@ -36,7 +36,7 @@ describe('MyReportCardsComponent', () => {
     http.expectOne(`${API}/api/Student/me/report-cards`).flush(env(cards));
     fixture.detectChanges();
   }
-  afterEach(() => { http.verify(); clearSessions(); vi.restoreAllMocks(); });
+  afterEach(() => { http.match(`${environment.apiUrl}/api/Student/me/year`).forEach((r) => r.flush({ status: true, statusCode: 200, message: 'ok', data: { isCurrent: true, academicYearName: '2026-27' } })); http.verify(); clearSessions(); vi.restoreAllMocks(); });
 
   it('says so plainly when nothing has been published', () => {
     open([]);
@@ -85,5 +85,14 @@ describe('MyReportCardsComponent', () => {
     fixture.detectChanges();
     expect(text()).toContain('could not be loaded');
     expect(button('Try again')).toBeTruthy();
+  });
+
+  it('names the year and says when the student is not in the current one', () => {
+    open([]);
+    http.expectOne(`${environment.apiUrl}/api/Student/me/year`).flush({ status: true, statusCode: 200, message: 'ok', data: { isCurrent: false, academicYearName: '2026-27', currentYearName: '2027-28', message: 'Not enrolled in 2027-28 yet; showing 2026-27.' } });
+    TestBed.tick();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-banner="student-year"]')?.textContent).toContain('Not enrolled in 2027-28 yet; showing 2026-27.');
   });
 });

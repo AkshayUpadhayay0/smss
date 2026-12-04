@@ -369,6 +369,7 @@ StudentController.GetMyClassStudent(String,CancellationToken) => Teacher
 StudentController.GetMyFees(CancellationToken) => Student
 StudentController.GetMyIdCard(CancellationToken) => Student
 StudentController.GetMyIdCardPreview(CancellationToken) => Student
+StudentController.GetMyYear(IStudentAccessService,CancellationToken) => Student
 StudentController.GetPhoto(String,CancellationToken) => Student|Teacher|Accountant|Admission Staff|Store Keeper|Principal|School Admin
 StudentController.GetStudentProfile(String,String,CancellationToken) => Accountant|Admission Staff|Store Keeper|Principal|School Admin
 StudentController.GetStudents(String,Nullable`1,Nullable`1,String,CancellationToken) => Accountant|Admission Staff|Store Keeper|Principal|School Admin

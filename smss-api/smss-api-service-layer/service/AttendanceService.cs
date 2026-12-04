@@ -20,8 +20,11 @@ namespace smss_api_service_layer.service
         private readonly IClassTeacherService _classTeachers;
         private readonly ILogger<AttendanceService> _logger;
 
-        public AttendanceService(IAttendanceRepository repo, IClassTeacherService classTeachers, ILogger<AttendanceService> logger)
+        private readonly IStudentAccessService? _access;   // only the student's own year needs it
+
+        public AttendanceService(IAttendanceRepository repo, IClassTeacherService classTeachers, ILogger<AttendanceService> logger, IStudentAccessService? access = null)
         {
+            _access = access;
             _repo = repo;
             _classTeachers = classTeachers;
             _logger = logger;
@@ -334,11 +337,12 @@ namespace smss_api_service_layer.service
                 if (student == null) return Result<StudentAttendanceHistoryDto>(403, "Your account is not linked to a student record.", null);
 
                 var today = SchoolClock.Today();
-                var year = await _repo.GetYearSpanContainingAsync(schoolId, today, ct);
-                if (year == null) return Result<StudentAttendanceHistoryDto>(409, "No academic year covers today's date.", null);
+                var shown = await _access!.YearAsync(schoolId, student.StudentId, ct);
+                if (shown.StartDate is not { } start || shown.EndDate is not { } end || start > today)
+                    return Result<StudentAttendanceHistoryDto>(409, shown.Message ?? "This academic year has not started yet.", null);
 
-                var to = today < year.EndDate ? today : year.EndDate;   // nothing is marked in the future
-                var from = year.StartDate;
+                var to = today < end ? today : end;   // nothing is marked in the future
+                var from = start;
                 if (to.DayNumber - from.DayNumber + 1 > MaxRangeDays) from = to.AddDays(1 - MaxRangeDays);   // a year longer than the range cap keeps its latest days
                 return Result(200, "Successfully fetched", await BuildHistoryAsync(schoolId, student, from, to, ct));
             }

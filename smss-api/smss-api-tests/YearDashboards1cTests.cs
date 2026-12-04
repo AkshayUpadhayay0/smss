@@ -173,7 +173,7 @@ namespace smss_api_tests
         {
             var c = db.Ctx();
             return new StudentDashboardService(new StudentRepository(c), Fake.Of<IAttendanceService>(), Fake.Of<ISchoolEventService>(), Fake.Of<INoticeService>(), Fake.Of<ITimetableService>(),
-                Fake.Of<IAssessmentService>(), Fake.Of<IStudentLeaveService>(), new SchoolDashboardRepository(c), NullLogger<StudentDashboardService>.Instance);
+                Fake.Of<IAssessmentService>(), Fake.Of<IStudentLeaveService>(), new StudentAccessService(null!, new StudentRepository(c), null!), NullLogger<StudentDashboardService>.Instance);
         }
 
         [DbFact]
@@ -205,8 +205,8 @@ namespace smss_api_tests
             var d = r.Data!;
             Assert.True(d.IsReadOnlyYear);
             Assert.Equal("2027-28", d.AcademicYearName);
-            Assert.Contains("not enrolled in 2026-27", d.ViewingNote);
-            Assert.Contains("Showing 2027-28", d.ViewingNote);
+            Assert.Contains("Not enrolled in 2026-27", d.ViewingNote);
+            Assert.Contains("showing 2027-28", d.ViewingNote);
             Assert.Equal(c2, d.Profile.ClassName);                        // the class of the year shown
             Assert.Empty(d.TodayClasses);
             Assert.Null(d.Attendance);

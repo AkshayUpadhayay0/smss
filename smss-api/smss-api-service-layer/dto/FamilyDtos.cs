@@ -11,6 +11,8 @@ namespace smss_api_service_layer.dto
         public string StatusName { get; set; } = null!;
         public string? ProfilePhotoUrl { get; set; }
         public string? AcademicYearName { get; set; }
+        /// <summary>The banner when the year shown is not the school's current year; null when it is.</summary>
+        public string? YearNotice { get; set; }
         public string? ClassName { get; set; }
         public string? SectionName { get; set; }
         public string? RollNumber { get; set; }

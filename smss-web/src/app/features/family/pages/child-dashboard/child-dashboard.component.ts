@@ -31,7 +31,7 @@ export type ChildTab = (typeof CHILD_TABS)[number]['key'];
         <div class="photo"><app-secure-img [src]="c.profilePhotoUrl" [alt]="c.fullName"><span class="initials">{{ initials(c.fullName) }}</span></app-secure-img></div>
         <div class="who">
           <strong data-field="name">{{ c.fullName }}</strong>
-          <span class="meta">{{ c.studentId }} · {{ c.className ? c.className + (c.sectionName ? ' – ' + c.sectionName : '') : 'Not in a class' }}</span>
+          <span class="meta">{{ c.studentId }} · {{ c.className ? c.className + (c.sectionName ? ' – ' + c.sectionName : '') : 'Not in a class' }}@if (c.academicYearName) { · {{ c.academicYearName }} }</span>
         </div>
         @if (siblings().length > 1) {
           <label class="switch">Child
@@ -42,6 +42,7 @@ export type ChildTab = (typeof CHILD_TABS)[number]['key'];
         }
       </header>
       @if (banner(); as b) { <p class="banner" role="status" data-banner="read-only">{{ b }}</p> }
+      @if (c.yearNotice; as n) { <p class="banner" role="status" data-banner="student-year">{{ n }}</p> }
 
       <div class="tabs" role="tablist">
         @for (t of tabs; track t.key) {
@@ -52,8 +53,12 @@ export type ChildTab = (typeof CHILD_TABS)[number]['key'];
       @switch (tab()) {
         @case ('profile') { <app-child-profile-tab [studentId]="c.studentId" /> }
         @case ('attendance') { <app-child-attendance-tab [studentId]="c.studentId" /> }
-        @case ('homework') { <app-child-homework-tab [studentId]="c.studentId" /> }
-        @case ('timetable') { <app-child-timetable-tab [studentId]="c.studentId" /> }
+        @case ('homework') {
+          @if (c.yearNotice) { <p class="banner" data-state="not-current">{{ c.yearNotice }}</p> } @else { <app-child-homework-tab [studentId]="c.studentId" /> }
+        }
+        @case ('timetable') {
+          @if (c.yearNotice) { <p class="banner" data-state="not-current">{{ c.yearNotice }}</p> } @else { <app-child-timetable-tab [studentId]="c.studentId" /> }
+        }
         @case ('exams') { <app-child-exams-tab [studentId]="c.studentId" /> }
         @case ('reports') { <app-child-reports-tab [studentId]="c.studentId" /> }
         @case ('fees') { <app-child-fees-tab [studentId]="c.studentId" /> }

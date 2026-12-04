@@ -1,3 +1,5 @@
+using smss_api_service_layer.dto;
+using smss_api_service_layer.@interface;
 using Microsoft.Extensions.Logging.Abstractions;
 using smss_api_db_layer.@interface;
 using smss_api_service_layer.service;
@@ -19,7 +21,9 @@ namespace smss_api_tests
                 ["GetSectionAsync"] = new SectionRef(5, 3, "A", "Class 3", 1, 1, 1),
                 ["GetTeacherAsync"] = new TtTeacherRow("E1", "Asha", null, "Rao", "Teaching", 1, false, "Teacher"),
             });
-            return (new TimetableService(repo, NullLogger<TimetableService>.Instance), (Fake.Proxy)(object)repo);
+            var versions = new TimetableVersionService(repo, NullLogger<TimetableVersionService>.Instance);
+            var access = Fake.Of<IStudentAccessService>(new() { ["YearAsync"] = new StudentYear { AcademicYearId = 9, AcademicYearName = "2026-27", IsCurrent = true } });
+            return (new TimetableService(repo, NullLogger<TimetableService>.Instance, versions, access), (Fake.Proxy)(object)repo);
         }
 
         [Fact]
@@ -60,8 +64,9 @@ namespace smss_api_tests
         public async Task SelfService_AStudentsOwnGrid_StillResolvesTheYearItself()
         {
             var (svc, calls) = Timetable(ownLogin: "S1");
-            await svc.GetStudentMyGridAsync("SCH1", 1, default);                         // GET api/Timetable/student/my
-            Assert.Contains("GetYearContainingAsync", calls.Calls);
+            await svc.GetStudentMyGridAsync("SCH1", 1, default);                         // GET api/Timetable/student/my (no year parameter)
+            Assert.Contains("GetYearAsync", calls.Calls);                                // the year the one student rule named
+            Assert.DoesNotContain("GetYearContainingAsync", calls.Calls);
         }
 
         [Fact]

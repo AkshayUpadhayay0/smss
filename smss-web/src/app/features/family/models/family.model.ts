@@ -9,6 +9,8 @@ export interface FamilyChildCard {
   statusName: string;
   profilePhotoUrl?: string | null;
   academicYearName?: string | null;
+  /** Set when the year shown is not the school's current year. */
+  yearNotice?: string | null;
   className?: string | null;
   sectionName?: string | null;
   rollNumber?: string | null;

@@ -61,7 +61,8 @@ export function FamilyHome() {
                     <Avatar name={c.fullName} size={52} />
                     <View style={styles.who}>
                       <Text variant="heading" weight="bold" color={colors.ink}>{c.fullName}</Text>
-                      <Text variant="small">{c.studentId} · {classLabel(c)}</Text>
+                      <Text variant="small">{c.studentId} · {classLabel(c)}{c.academicYearName ? ` · ${c.academicYearName}` : ''}</Text>
+                      {c.yearNotice ? <Text variant="small" color={colors.warningText}>{c.yearNotice}</Text> : null}
                       <View style={styles.chips}>
                         <Chip label={chip.label} tone={chip.tone} />
                         {c.feeDueNow > 0 ? <Chip label={`Fee due ${rupees(c.feeDueNow)}`} tone="danger" /> : null}

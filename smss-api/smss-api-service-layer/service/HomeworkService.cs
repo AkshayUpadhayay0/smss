@@ -16,8 +16,11 @@ namespace smss_api_service_layer.service
         private readonly IFileStorageService _storage;
         private readonly ILogger<HomeworkService> _logger;
 
-        public HomeworkService(IHomeworkRepository repo, ITimetableService timetable, IFileStorageService storage, ILogger<HomeworkService> logger)
+        private readonly IStudentAccessService _access;
+
+        public HomeworkService(IHomeworkRepository repo, ITimetableService timetable, IFileStorageService storage, ILogger<HomeworkService> logger, IStudentAccessService access)
         {
+            _access = access;
             _repo = repo;
             _timetable = timetable;
             _storage = storage;
@@ -203,8 +206,10 @@ namespace smss_api_service_layer.service
                 if (rangeError != null) return Result<List<HomeworkDto>>(400, rangeError, null);
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<List<HomeworkDto>>();
+                var shown = await _access.YearAsync(schoolId, studentId, ct);
+                if (!shown.IsCurrent) return Result(200, shown.Message!, new List<HomeworkDto>());   // homework due belongs to the current year only: the banner, never old work
                 var (sectionId, yearId) = await CurrentSectionOfStudentAsync(schoolId, studentId, activeId.Value, ct);
-                if (sectionId == null || yearId == null) return Result(200, "Successfully fetched", new List<HomeworkDto>());   // not enrolled in the current year: nothing to show
+                if (sectionId == null || yearId == null) return Result(200, "Successfully fetched", new List<HomeworkDto>());
                 var rows = await _repo.ListAsync(schoolId, new HomeworkFilter(yearId, sectionId, null, null, from, to), activeId.Value, ct);
                 return Result(200, "Successfully fetched", rows.OrderBy(r => r.DueDate).ThenBy(r => r.HomeworkId).Select(r => ToDto(r, "Active")).ToList());
             }
@@ -332,9 +337,9 @@ namespace smss_api_service_layer.service
         private async Task<(long? SectionId, long? YearId)> CurrentSectionOfStudentAsync(string schoolId, string? loginId, int activeId, CancellationToken ct)
         {
             if (string.IsNullOrEmpty(loginId)) return (null, null);
-            var year = await _repo.GetYearContainingAsync(schoolId, SchoolClock.Today(), ct);
-            if (year == null) return (null, null);
-            return (await _repo.GetStudentSectionAsync(schoolId, loginId, year.AcademicYearId, activeId, ct), year.AcademicYearId);
+            var shown = await _access.YearAsync(schoolId, loginId, ct);
+            if (!shown.IsCurrent) return (null, null);
+            return (await _repo.GetStudentSectionAsync(schoolId, loginId, shown.AcademicYearId!.Value, activeId, ct), shown.AcademicYearId);
         }
 
         // ---------------------------------------------------------------- helpers

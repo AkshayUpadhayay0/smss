@@ -3,6 +3,7 @@ import * as student from '../../api/student';
 
 // One place for the student app's query keys and hooks. The cache is cleared on sign-in / sign-out (src/auth/session.tsx), so keys need no user id.
 export const studentKeys = {
+  year: ['student', 'year'] as const,
   dashboard: ['student', 'dashboard'] as const,
   homework: ['student', 'homework'] as const,
   marks: ['student', 'marks'] as const,
@@ -13,6 +14,7 @@ export const studentKeys = {
   attendance: (from: string, to: string) => ['student', 'attendance', from, to] as const,
 };
 
+export const useStudentYear = () => useQuery({ queryKey: studentKeys.year, queryFn: student.getStudentYear });
 export const useDashboard = () => useQuery({ queryKey: studentKeys.dashboard, queryFn: student.getDashboard });
 export const useHomework = () => useQuery({ queryKey: studentKeys.homework, queryFn: student.getHomework });
 export const useMarks = () => useQuery({ queryKey: studentKeys.marks, queryFn: student.getMarks });

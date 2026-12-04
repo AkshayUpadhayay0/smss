@@ -1,3 +1,4 @@
+import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -14,13 +15,16 @@ interface HomeworkCard extends Homework {
 /** A student's read-only list: their own current section's homework, every subject, soonest due first. Nothing can be submitted from here. */
 @Component({
   selector: 'app-my-homework',
-  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent],
+  imports: [ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, StudentYearBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './my-homework.component.scss',
   template: `
     <app-page-header title="My Homework" subtitle="Homework for your class, soonest due first" icon="graduation-cap" [breadcrumbs]="breadcrumbs" />
+    <app-student-year-banner #year />
 
-    @if (loading()) {
+    @if (year.outdated()) {
+      <!-- homework due belongs to the current year only: the banner above is the whole answer -->
+    } @else if (loading()) {
       <app-card><p class="note" role="status">Loading homework…</p></app-card>
     } @else if (loadFailed()) {
       <app-card><p class="note" role="alert">Your homework could not be loaded.</p></app-card>

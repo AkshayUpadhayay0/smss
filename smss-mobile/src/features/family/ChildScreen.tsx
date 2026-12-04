@@ -15,7 +15,7 @@ import { formatFull, formatShort } from '../../lib/dates';
 import { openReportCardPdf } from '../../lib/attachments';
 import { colors, MIN_TOUCH } from '../../theme/tokens';
 import { useAttendance, useChildren, useExams, useFees, useHomework, useLeave, useProfile, useReceipt, useReportCards, useTimetable } from './queries';
-import { CHILD_TABS, classLabel, lastThirtyDays, readOnlyBanner, rupees, type ChildTab } from './rules';
+import { CHILD_TABS, classLabel, lastThirtyDays, readOnlyBanner, rupees, tabNotice, type ChildTab } from './rules';
 
 /** One child's read-only dashboard: a header with a child switcher, the read-only banner, and a tab per area. A tab asks the server only while it is open. */
 export function ChildDashboard({ studentId, initialTab }: { studentId: string; initialTab?: string }) {
@@ -35,7 +35,7 @@ export function ChildDashboard({ studentId, initialTab }: { studentId: string; i
               <Avatar name={child.fullName} size={48} />
               <View style={{ flex: 1 }}>
                 <Text variant="heading" weight="bold" color={colors.ink}>{child.fullName}</Text>
-                <Text variant="small">{child.studentId} · {classLabel(child)}</Text>
+                <Text variant="small">{child.studentId} · {classLabel(child)}{child.academicYearName ? ` · ${child.academicYearName}` : ''}</Text>
               </View>
             </Card>
             {list.length > 1 ? <Switcher list={list} current={child.studentId} onPick={(id) => router.replace({ pathname: '/(family)/child/[studentId]', params: { studentId: id, tab } } as unknown as Href)} /> : null}
@@ -45,6 +45,12 @@ export function ChildDashboard({ studentId, initialTab }: { studentId: string; i
                 <Text variant="small" color={colors.warningText} style={{ flex: 1 }}>{banner}</Text>
               </Card>
             ) : null}
+            {child.yearNotice ? (
+              <Card style={styles.banner} accessibilityRole="alert">
+                <Icon name="info" size={18} color={colors.warningText} />
+                <Text variant="small" color={colors.warningText} style={{ flex: 1 }}>{child.yearNotice}</Text>
+              </Card>
+            ) : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
               {CHILD_TABS.map((t) => (
                 <Pressable key={t.value} onPress={() => setTab(t.value)} accessibilityRole="tab" accessibilityState={{ selected: tab === t.value }} style={[styles.tab, tab === t.value && styles.tabOn]}>
@@ -52,7 +58,7 @@ export function ChildDashboard({ studentId, initialTab }: { studentId: string; i
                 </Pressable>
               ))}
             </ScrollView>
-            <TabBody tab={tab} id={child.studentId} />
+            {tabNotice(tab, child) ? <Text variant="small">{tabNotice(tab, child)}</Text> : <TabBody tab={tab} id={child.studentId} />}
           </>
         ) : null}
       </QueryState>

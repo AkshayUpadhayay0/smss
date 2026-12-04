@@ -90,6 +90,17 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
+        // GET api/Student/me/year   (a Student login: which academic year their screens show, and the banner when it is not the current one)
+        [HttpGet("me/year")]
+        public async Task<IActionResult> GetMyYear([FromServices] IStudentAccessService access, CancellationToken ct)
+        {
+            if (!User.IsStudent()) return Respond(403, "Only a Student can see their own year here.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            var d = await access.ResolveAsync(new AccessCaller(User.GetSchoolId(), userId, true, false), null, ct);
+            if (d.Access == null) return Respond(d.StatusCode, d.Message);
+            return Ok(new ApiResponse<StudentYear> { Status = true, StatusCode = 200, Message = "Successfully fetched", Data = await access.YearAsync(d.Access.SchoolId, d.Access.StudentId, ct) });
+        }
+
         // GET api/Student/me/fees   (a Student login's OWN fees: items, instalments with status, totals, payment history; read-only)
         // Same pattern as /me: school and student come from the token, nothing in the request selects a student. The staff fee endpoints stay closed to Student logins.
         [HttpGet("me/fees")]

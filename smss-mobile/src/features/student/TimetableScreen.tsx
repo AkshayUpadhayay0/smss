@@ -6,12 +6,15 @@ import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { apiDayOfWeek, formatTime, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
-import { useServerToday, useTimetable } from './queries';
+import { useServerToday, useStudentYear, useTimetable } from './queries';
+import { isBlocked } from './year';
+import { YearBanner } from './YearBanner';
 
 const DAYS = [1, 2, 3, 4, 5, 6]; // Monday .. Saturday, as the API numbers them
 
 export function StudentTimetable() {
   const timetable = useTimetable();
+  const year = useStudentYear().data;
   const { today, query: dashboard } = useServerToday();
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -29,6 +32,9 @@ export function StudentTimetable() {
 
   return (
     <Screen title="Timetable" onRefresh={refresh} refreshing={timetable.isRefetching}>
+      <YearBanner />
+      {isBlocked('timetable', year) ? null : (
+      <>
       <View style={styles.days} accessibilityRole="tablist">
         {DAYS.map((d) => {
           const isSel = d === selected;
@@ -88,6 +94,8 @@ export function StudentTimetable() {
           ))}
         </Card>
       </QueryState>
+      </>
+      )}
     </Screen>
   );
 }

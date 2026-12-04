@@ -43,7 +43,8 @@ import { FamilyService } from '../../services/family.service';
               <div class="who">
                 <strong>{{ c.fullName }}</strong>
                 <span class="meta" data-field="student-id">{{ c.studentId }}</span>
-                <span class="meta" data-field="class">{{ c.className ? c.className + (c.sectionName ? ' – ' + c.sectionName : '') : 'Not in a class' }}</span>
+                <span class="meta" data-field="class">{{ c.className ? c.className + (c.sectionName ? ' – ' + c.sectionName : '') : 'Not in a class' }}@if (c.academicYearName) { · {{ c.academicYearName }} }</span>
+                @if (c.yearNotice) { <span class="meta" data-field="year-notice">{{ c.yearNotice }}</span> }
                 <div class="chips">
                   @if (c.chipState; as chip) { <span class="chip warn" [attr.data-chip]="chip">{{ chipLabel(chip) }}</span> }
                   @else if (c.attendanceToday) { <span class="chip" [class.bad]="c.attendanceToday === 'Absent'" data-chip="attendance">Today: {{ c.attendanceToday }}</span> }

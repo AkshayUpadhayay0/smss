@@ -1,3 +1,4 @@
+import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { PageHeaderComponent } from '../../../../shared/components';
 import { StudentMyFeesComponent } from '../../components/student-my-fees/student-my-fees.component';
@@ -5,10 +6,11 @@ import { StudentMyFeesComponent } from '../../components/student-my-fees/student
 /** "My Fees" in the Student sidebar: the shared read-only fees component under a page header. */
 @Component({
   selector: 'app-my-fees-page',
-  imports: [PageHeaderComponent, StudentMyFeesComponent],
+  imports: [PageHeaderComponent, StudentMyFeesComponent, StudentYearBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="My Fees" subtitle="What is due, what you have paid, and the balance" icon="file-text" [breadcrumbs]="breadcrumbs" />
+    <app-student-year-banner #year />
     <app-student-my-fees />
   `,
 })

@@ -14,9 +14,11 @@ import { Skeleton } from '../../../components/Skeleton';
 import { Text } from '../../../components/Text';
 import { MAP_CONFIG } from '../../../config/map';
 import { colors, radii, spacing } from '../../../theme/tokens';
-import { useMyBus } from '../queries';
+import { useMyBus, useStudentYear } from '../queries';
 import { buildUpdateScript, deriveBusState, mapPoints, type BusCard, type ScheduledCard } from './busView';
-import { buildMapPage } from './mapPage';
+import { buildMapPage } from './mapPage';
+import { isBlocked } from '../year';
+import { YearBanner } from '../YearBanner';
 
 // react-native-webview's class typing does not line up with React 19's JSX types: give it the plain component shape it really has.
 const WebView = NativeWebView as unknown as ComponentType<WebViewProps & RefAttributes<NativeWebView>>;
@@ -109,6 +111,16 @@ export function MyBusScreen() {
   };
 
   const showMap = state?.kind === 'BUSES' && points.length > 0;
+  const year = useStudentYear().data;
+
+  // a bus belongs to the current year's assignment: outside it, only the message
+  if (isBlocked('bus', year)) {
+    return (
+      <Screen title="Where is my bus" onBack={() => router.back()}>
+        <YearBanner />
+      </Screen>
+    );
+  }
 
   return (
     <Screen title="Where is my bus" subtitle={state && state.kind !== 'NOT_ASSIGNED' ? state.areaName : undefined} onBack={() => router.back()} onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>

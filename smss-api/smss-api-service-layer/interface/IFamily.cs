@@ -21,6 +21,9 @@ namespace smss_api_service_layer.@interface
     public interface IStudentAccessService
     {
         Task<AccessDecision> ResolveAsync(AccessCaller caller, string? requestedStudentId, CancellationToken ct);
+
+        /// <summary>THE one rule for which academic year a student or guardian screen shows. Only for a student the caller has been cleared for (their own record, or a linked child).</summary>
+        Task<StudentYear> YearAsync(string schoolId, string studentId, CancellationToken ct);
     }
 
     /// <summary>

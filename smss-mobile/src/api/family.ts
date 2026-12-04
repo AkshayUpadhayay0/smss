@@ -12,6 +12,8 @@ export interface FamilyChild {
   admissionNumber: string;
   statusName: string;
   academicYearName: string | null;
+  /** Set when the year shown is not the school's current year (absent on an older server). */
+  yearNotice?: string | null;
   className: string | null;
   sectionName: string | null;
   rollNumber: string | null;
