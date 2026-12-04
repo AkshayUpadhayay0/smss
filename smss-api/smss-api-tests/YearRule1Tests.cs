@@ -106,6 +106,28 @@ namespace smss_api_tests
         }
 
         [DbFact]
+        public async Task School_profile_counts_follow_the_year_asked_for_and_name_it()
+        {
+            using var db = new TaxDb(); MoveSchoolOn(db);
+            var repo = new SchoolRegistrationRepository(db.Ctx());
+            var employees = db.Scalar<int>($"select count(*) from tb_employees where school_id='{A}' and status_id=1");
+
+            var current = (await repo.GetSchoolCountsAsync(A, default))!;          // 2027-28: nothing enrolled or offered yet
+            Assert.Equal("2027-28", current.AcademicYearName);
+            Assert.Equal((0, 0, 0), (current.Students, current.Classes, current.Sections));
+            Assert.Equal(employees, current.Employees);
+
+            var past = (await repo.GetSchoolCountsAsync(A, default, Y1))!;
+            Assert.Equal("2026-27", past.AcademicYearName);
+            Assert.Equal(await new SchoolDashboardRepository(db.Ctx()).EnrolledStudentsAsync(A, Y1, default), past.Students);
+            Assert.True(past.Students > 0 && past.Classes > 0 && past.Sections > 0);
+            Assert.Equal(employees, past.Employees);
+
+            var other = db.Scalar<long>($"select min(academic_year_id) from tb_academic_years where school_id='{TaxDb.SchoolB}'");
+            Assert.Null(await repo.GetSchoolCountsAsync(A, default, other));        // another school's year
+        }
+
+        [DbFact]
         public async Task The_parent_screens_name_the_year_and_carry_the_banner()
         {
             using var db = new TaxDb();

@@ -66,7 +66,7 @@ namespace smss_api_tests
                 Assert.Equal(db.Scalar<int>($"select count(distinct class_id) from tb_sections where school_id='{school}' and status_id={active}"), withSection.Count);
 
                 // school profile header counts
-                var counts = await new SchoolRegistrationRepository(db.Ctx()).GetSchoolCountsAsync(school, default);
+                var counts = (await new SchoolRegistrationRepository(db.Ctx()).GetSchoolCountsAsync(school, default))!;
                 Assert.Equal(expectedClasses, counts.Classes);
                 Assert.Equal(db.Scalar<int>($"select count(*) from tb_sections where school_id='{school}' and status_id={active}"), counts.Sections);
 

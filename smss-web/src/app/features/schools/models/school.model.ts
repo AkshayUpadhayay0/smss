@@ -67,6 +67,7 @@ export interface UpdateSchoolRequest extends SchoolBase, SchoolLocation {
 
 /** Head counts of Active records, shown on the School Profile header. */
 export interface SchoolStats {
+  academicYearName?: string | null;
   totalStudents: number;
   totalEmployees: number;
   totalClasses: number;

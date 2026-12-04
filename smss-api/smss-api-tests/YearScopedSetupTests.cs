@@ -155,7 +155,7 @@ namespace smss_api_tests
             public Task<int?> GetActiveTrialDaysAsync() => Task.FromResult<int?>(30);
             public Task<TbUsers?> GetUserBySchoolIdAsync(string schoolId, bool track = false) => Task.FromResult<TbUsers?>(null);
             public Task<int?> GetStatusIdByNameAsync(string statusName, string statusType) => Task.FromResult<int?>(statusName == "Active" ? 1 : 2);
-            public Task<SchoolCounts> GetSchoolCountsAsync(string schoolId, CancellationToken ct) => Task.FromResult(new SchoolCounts(0, 0, 0, 0));
+            public Task<SchoolCounts?> GetSchoolCountsAsync(string schoolId, CancellationToken ct, long? academicYearId = null) => Task.FromResult<SchoolCounts?>(new SchoolCounts(0, 0, 0, 0));
             public Task<bool> IsPlatformSchoolAsync(string schoolId, CancellationToken ct = default) => Task.FromResult(false);
             public Task<List<string>> FindUnusableSelectionsAsync(SchoolSelections selections, CancellationToken ct = default) => Task.FromResult(new List<string>());
             public Task<int> SaveChangesAsync() => Task.FromResult(0);

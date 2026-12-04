@@ -71,11 +71,11 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
-        // GET api/SchoolRegistration/me/stats   (head counts for the profile header; every signed-in role of the school, school from the token)
+        // GET api/SchoolRegistration/me/stats?academicYearId=   (head counts for the profile header; every signed-in role of the school, school from the token; no year = current)
         [HttpGet("me/stats")]
-        public async Task<IActionResult> GetMyStats(CancellationToken ct)
+        public async Task<IActionResult> GetMyStats(CancellationToken ct, [FromQuery] long? academicYearId = null)
         {
-            var response = await _schoolRegistrationService.GetSchoolStatsAsync(TokenSchoolId, ct);
+            var response = await _schoolRegistrationService.GetSchoolStatsAsync(TokenSchoolId, ct, academicYearId);
             return StatusCode(response.StatusCode, response);
         }
 

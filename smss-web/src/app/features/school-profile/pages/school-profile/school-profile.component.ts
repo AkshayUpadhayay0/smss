@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, com
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { ROLES } from '../../../../core/config/route-roles';
 import { AuthService } from '../../../../core/services/auth.service';
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
 import { ButtonComponent, IconComponent, InputComponent, SelectComponent, SelectOption, WhatsAppFieldComponent } from '../../../../shared/components';
 import { LogoChange, LogoUploadComponent } from '../../../schools/components/logo-upload/logo-upload.component';
 import { SchoolStats, SchoolsListModel } from '../../../schools/models/school.model';
@@ -71,12 +72,13 @@ export class SchoolProfileComponent implements OnInit {
   protected readonly isActive = computed(() => this.statusName().toLowerCase() === 'active');
   protected readonly statCards = computed(() => {
     const s = this.stats();
+    const year = s?.academicYearName ? ` in ${s.academicYearName}` : '';
     const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('en-IN'));
     return [
-      { key: 'students', label: 'Total Students', icon: 'graduation-cap' as const, value: fmt(s?.totalStudents) },
+      { key: 'students', label: `Students${year}`, icon: 'graduation-cap' as const, value: fmt(s?.totalStudents) },
       { key: 'employees', label: 'Total Employees', icon: 'users' as const, value: fmt(s?.totalEmployees) },
-      { key: 'classes', label: 'Total Classes', icon: 'book-open' as const, value: fmt(s?.totalClasses) },
-      { key: 'sections', label: 'Total Sections', icon: 'layers' as const, value: fmt(s?.totalSections) },
+      { key: 'classes', label: `Classes${year}`, icon: 'book-open' as const, value: fmt(s?.totalClasses) },
+      { key: 'sections', label: `Sections${year}`, icon: 'layers' as const, value: fmt(s?.totalSections) },
     ];
   });
 
@@ -88,6 +90,20 @@ export class SchoolProfileComponent implements OnInit {
   protected readonly stateOptions = signal<SelectOption[]>([]);
   protected readonly districtOptions = signal<SelectOption[]>([]);
   protected readonly cityOptions = signal<SelectOption[]>([]);
+
+  private statsRequest?: Subscription;
+
+  constructor() {
+    // the head counts follow the top-bar viewing year (a Super Admin looking at a school has no selector: the server's current year)
+    followViewingYear((academicYearId) => {
+      const id = this.schoolId();
+      this.statsRequest?.unsubscribe();
+      this.stats.set(null);
+      this.statsRequest = (id ? this.schools.getSchoolStats(id) : this.schools.getMyStats(academicYearId))
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: (s) => this.stats.set(s), error: () => this.stats.set(null) });
+    });
+  }
 
   ngOnInit(): void {
     // GSTIN and PAN are stored upper-case: show them that way as the user types
@@ -107,20 +123,18 @@ export class SchoolProfileComponent implements OnInit {
     this.loading.set(true);
     this.loadFailed.set(false);
     const id = this.schoolId();
-    const stats$ = (id ? this.schools.getSchoolStats(id) : this.schools.getMyStats()).pipe(catchError(() => of(null)));
     const statuses$ = this.safe(this.master.getGeneralStatusOptions());
     (id ? this.schools.getSchool(id) : this.schools.getMySchool())
       .pipe(
         switchMap((school) =>
-          forkJoin({ chain: this.loadSavedLocationChain(school), stats: stats$, statuses: statuses$ }).pipe(map((x) => ({ school, ...x }))),
+          forkJoin({ chain: this.loadSavedLocationChain(school), statuses: statuses$ }).pipe(map((x) => ({ school, ...x }))),
         ),
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ school, chain, stats, statuses }) => {
+        next: ({ school, chain, statuses }) => {
           this.school.set(school);
-          this.stats.set(stats);
           this.statusName.set(statuses.find((o) => o.value === String(school.schoolStatusId ?? ''))?.label ?? '');
           // The saved chain is loaded first so the cascading selects pre-select correctly.
           this.stateOptions.set(chain.states);

@@ -311,14 +311,15 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error(ex, "fetching school profile"); }
         }
 
-        public async Task<ApiResponse<object>> GetSchoolStatsAsync(string? schoolId, CancellationToken ct)
+        public async Task<ApiResponse<object>> GetSchoolStatsAsync(string? schoolId, CancellationToken ct, long? academicYearId = null)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Fail(400, NoSchoolMessage);
             try
             {
                 if (await _repo.GetSchoolByIdAsync(schoolId) == null) return Fail(404, "School not found");
-                var c = await _repo.GetSchoolCountsAsync(schoolId, ct);
-                return Ok(200, "Successfully fetched", new SchoolStatsResponse { TotalStudents = c.Students, TotalEmployees = c.Employees, TotalClasses = c.Classes, TotalSections = c.Sections });
+                var c = await _repo.GetSchoolCountsAsync(schoolId, ct, academicYearId);
+                if (c == null) return Fail(404, "Academic year not found for this school.");
+                return Ok(200, "Successfully fetched", new SchoolStatsResponse { AcademicYearName = c.AcademicYearName, TotalStudents = c.Students, TotalEmployees = c.Employees, TotalClasses = c.Classes, TotalSections = c.Sections });
             }
             catch (Exception ex) { return Error(ex, "fetching school statistics"); }
         }

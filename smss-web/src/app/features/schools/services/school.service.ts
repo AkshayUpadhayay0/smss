@@ -37,8 +37,8 @@ export class SchoolService {
   }
 
   /** Head counts for the profile header (any signed-in role of the school). */
-  getMyStats(): Observable<SchoolStats> {
-    return this.api.get<SchoolStats>(`${BASE}/me/stats`);
+  getMyStats(academicYearId?: number): Observable<SchoolStats> {
+    return this.api.get<SchoolStats>(`${BASE}/me/stats`, academicYearId === undefined ? undefined : { academicYearId });
   }
 
   /** Super Admin: the same counts for any school. */
