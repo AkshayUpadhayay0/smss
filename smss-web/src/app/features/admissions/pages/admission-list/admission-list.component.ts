@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import {
   ButtonComponent,
   CardComponent,
@@ -20,6 +20,7 @@ import {
   TableColumn,
   TableComponent,
 } from '../../../../shared/components';
+import { AcademicYearService } from '../../../school-setup/services/academic-year.service';
 import { AdmissionActionsComponent } from '../../components/admission-actions/admission-actions.component';
 import { Admission, AdmissionDetail, AdmissionStatus, STATUS_META, formatDate } from '../../models/admission.model';
 import { AdmissionService } from '../../services/admission.service';
@@ -28,6 +29,7 @@ interface AdmissionRow extends Record<string, unknown> {
   admissionId: number;
   applicationNumber: string;
   applicantFullName: string;
+  academicYearName: string;
   appliedClassName: string;
   admissionTypeName: string;
   applicationDateText: string;
@@ -38,6 +40,7 @@ interface AdmissionRow extends Record<string, unknown> {
 const COLUMNS: TableColumn<AdmissionRow>[] = [
   { key: 'applicationNumber', label: 'Application Number', sortable: true },
   { key: 'applicantFullName', label: 'Applicant Name', sortable: true },
+  { key: 'academicYearName', label: 'Year', sortable: true },
   { key: 'appliedClassName', label: 'Applied Class', sortable: true },
   { key: 'admissionTypeName', label: 'Admission Type', sortable: true },
   { key: 'applicationDateText', label: 'Application Date', sortable: true },
@@ -92,6 +95,17 @@ export class AdmissionListComponent implements OnInit {
   protected readonly classControl = new FormControl('', { nonNullable: true });
   protected readonly classFilter = signal('');
   protected readonly yearContext = inject(YearContextService);
+  private readonly years = inject(AcademicYearService);
+  /** The year the list follows: the header's viewing year, or the current year for a role without the selector. null = none known (every year is listed). */
+  protected readonly followedYear = signal<{ id: number; name: string } | null>(null);
+  /** '' = follow the year; 'all' = every year. This list only. */
+  protected readonly yearScopeControl = new FormControl('', { nonNullable: true });
+  private readonly scope = signal('');
+  protected readonly showingAll = computed(() => this.scope() === 'all' || !this.followedYear());
+  protected readonly yearScopeOptions = computed<SelectOption[]>(() => {
+    const y = this.followedYear();
+    return [...(y ? [{ label: y.name, value: '' }] : []), { label: 'All years', value: 'all' }];
+  });
   protected readonly classOptions = computed<SelectOption[]>(() => this.distinctOptions((a) => [a.appliedClassId, a.appliedClassName]));
   protected readonly sortKey = signal<string | null>('applicationDateText');
   protected readonly sortDirection = signal<SortDirection>('desc');
@@ -132,11 +146,30 @@ export class AdmissionListComponent implements OnInit {
     // the year is the app's viewing year (header selector): the server is asked for that year's applications, with the explicit id
     followViewingYear((id) => {
       this.page.set(1);
-      this.load(id);
+      if (this.yearContext.canChoose()) {
+        this.followedYear.set(id ? { id, name: this.yearContext.viewingYearName() } : null);
+        this.load();
+      } else {
+        this.followCurrentYear();
+      }
+    });
+  }
+
+  /** Admission Staff have no header selector: they follow the school's current year. */
+  private followCurrentYear(): void {
+    this.years.list().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe((list) => {
+      const current = list.find((y) => y.isCurrent);
+      this.followedYear.set(current ? { id: current.academicYearId, name: current.yearName } : null);
+      this.load();
     });
   }
 
   ngOnInit(): void {
+    this.yearScopeControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((v) => {
+      this.scope.set(v);
+      this.page.set(1);
+      this.load();
+    });
     this.statusControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((v) => {
       this.statusFilter.set(v ?? '');
       this.page.set(1);
@@ -156,12 +189,8 @@ export class AdmissionListComponent implements OnInit {
     return [{ label: 'All', value: '' }, ...[...seen].sort((x, y) => x[1].localeCompare(y[1], undefined, { numeric: true })).map(([id, name]) => ({ label: name, value: String(id) }))];
   }
 
-  private viewingYearOrUndefined(): number | undefined {
-    const id = this.yearContext.viewingYearId();
-    return this.yearContext.state() === 'ready' && id !== null ? id : undefined;
-  }
-
-  protected load(academicYearId: number | undefined = this.viewingYearOrUndefined()): void {
+  protected load(): void {
+    const academicYearId = this.scope() === 'all' ? undefined : this.followedYear()?.id;
     this.loading.set(true);
     this.loadFailed.set(false);
     this.service
@@ -178,6 +207,7 @@ export class AdmissionListComponent implements OnInit {
       admissionId: a.admissionId,
       applicationNumber: a.applicationNumber,
       applicantFullName: a.applicantFullName,
+      academicYearName: a.academicYearName ?? '',
       appliedClassName: a.appliedClassName ?? '',
       admissionTypeName: a.admissionTypeName ?? '',
       applicationDateText: formatDate(a.applicationDate),

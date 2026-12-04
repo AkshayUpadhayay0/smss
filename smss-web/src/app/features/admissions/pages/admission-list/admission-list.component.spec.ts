@@ -26,6 +26,7 @@ describe('AdmissionListComponent follows the header viewing year', () => {
     fixture.detectChanges();
     return fixture;
   }
+  const cmp = (f: { componentInstance: unknown }) => f.componentInstance as unknown as Record<string, any>;
   afterEach(() => { http.verify(); clearSessions(); });
 
   it('waits for the viewing year, then asks for that year with the explicit id; another year asks again; there is no year filter of its own', () => {
@@ -44,15 +45,33 @@ describe('AdmissionListComponent follows the header viewing year', () => {
     second.flush(env([app(2, 'Bela', 6)]));
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Bela');
-    expect(f.nativeElement.querySelector('app-select[placeholder="All years"]')).toBeNull();
     expect(f.nativeElement.querySelector('[data-year-note]')?.textContent).toContain('2025-26');
+    expect(f.nativeElement.querySelector('thead')?.textContent).toContain('Year');
+
+    cmp(f)['yearScopeControl'].setValue('all');
+    const [all] = listReqs();
+    expect(all.request.params.has('academicYearId')).toBe(false);
+    all.flush(env([app(1, 'Asha', 7), app(2, 'Bela', 6)]));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-year-note]')?.textContent).toContain('all years');
+    expect(f.nativeElement.querySelector('tbody')?.textContent).toContain('2026-27');
+    expect(f.nativeElement.querySelector('tbody')?.textContent).toContain('2025-26');
   });
 
-  it('a role without the selector (Admission Staff) lists every year, as before', () => {
+  it('a role without the selector (Admission Staff) follows the current year, and can choose All years', () => {
     const f = open(['Admission Staff']);
-    const [req] = listReqs();
-    expect(req.request.params.has('academicYearId')).toBe(false);
-    req.flush(env([app(1, 'Asha', 7), app(2, 'Bela', 6)]));
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env([yr(6, '2025-26', false), yr(7, '2026-27', true)])));
+    TestBed.tick();
+    const [current] = listReqs();
+    expect(current.request.params.get('academicYearId')).toBe('7');
+    current.flush(env([]));
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('No applications for 2026-27');
+
+    cmp(f)['yearScopeControl'].setValue('all');
+    const [all] = listReqs();
+    expect(all.request.params.has('academicYearId')).toBe(false);
+    all.flush(env([app(1, 'Asha', 7), app(2, 'Bela', 6)]));
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('Asha');
     expect(f.nativeElement.textContent).toContain('Bela');
