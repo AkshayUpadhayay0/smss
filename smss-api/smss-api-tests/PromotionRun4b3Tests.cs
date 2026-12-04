@@ -46,6 +46,57 @@ namespace smss_api_tests
                        select fs.fee_structure_id, (select fee_type_id from tb_fee_types where school_id='{w.School}' and fee_type_code='TUI'), (select frequency_id from lut_fee_frequency where frequency_code='MONTHLY'), 1000, 10, '2026-04-01'
                        from tb_fee_structures fs where fs.school_id='{w.School}' and fs.academic_year_id={w.T}");
 
+        // ------------------------------------------------------------------------------------------------ carry transport
+        private static long Area(TaxDb db, P.W w, string name, bool active = true) => db.Scalar<long>(
+            $"insert into tb_transport_areas (school_id, area_name, transport_fee, status_id) values ('{w.School}', '{name}', 0, (select sid from lut_status where sname='{(active ? "Active" : "Inactive")}' and stype='general status')) returning area_id");
+
+        private static void Assign(TaxDb db, P.W w, string s, long year, long area) =>
+            db.Exec($"insert into tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id) values ('{w.School}', '{w.School}{s}', {year}, {area}, {Active})");
+
+        private static int Carried(TaxDb db, P.W w) => Count(db, $"select count(*) from tb_student_transport where school_id='{w.School}' and academic_year_id={w.T}");
+
+        [DbFact]
+        public async Task Transport_is_carried_only_when_asked_skips_inactive_areas_never_overwrites_and_a_second_run_creates_nothing()
+        {
+            using var db = new TaxDb();
+            var w = P.Populate(db, "ZQT");
+            var north = Area(db, w, "North"); var closed = Area(db, w, "Closed", active: false); var other = Area(db, w, "Other");
+            Assign(db, w, "P1", w.S, north);      // copied
+            Assign(db, w, "P2", w.S, closed);     // repeats; the area is inactive
+            Assign(db, w, "P5", w.S, north);      // already has a record in the new year
+            Assign(db, w, "P5", w.T, other);
+
+            var preview = (await P.Svc(db).PreviewAsync(w.School, P.Req(w), default)).Data!;
+            Assert.Equal(("North", (string?)null), (preview.Rows.Single(r => r.StudentId == "ZQTP1").TransportArea, preview.Rows.Single(r => r.StudentId == "ZQTP1").TransportSkipReason));
+            Assert.Contains("inactive", preview.Rows.Single(r => r.StudentId == "ZQTP2").TransportSkipReason);
+            Assert.Equal(1, Carried(db, w));      // a preview writes nothing
+
+            var request = Exe(w);
+            request.CarryTransport = true;
+            var r = await Run(db, request, w.School);
+            Assert.Equal(1, r.TransportCarried);
+            Assert.Equal(new[] { "ZQTP2", "ZQTP5" }, r.TransportSkipped.Select(x => x.StudentId).OrderBy(x => x).ToArray());
+            Assert.Equal(north, db.Scalar<long>($"select area_id from tb_student_transport where student_id='ZQTP1' and academic_year_id={w.T}"));
+            Assert.Equal(other, db.Scalar<long>($"select area_id from tb_student_transport where student_id='ZQTP5' and academic_year_id={w.T}"));   // not overwritten
+            Assert.Equal(2, Carried(db, w));
+
+            var again = await Run(db, request, w.School);
+            Assert.Equal(0, again.TransportCarried);
+            Assert.Equal(2, Carried(db, w));
+        }
+
+        [DbFact]
+        public async Task Without_the_tick_no_transport_is_copied()
+        {
+            using var db = new TaxDb();
+            var w = P.Populate(db, "ZQU");
+            Assign(db, w, "P1", w.S, Area(db, w, "North"));
+            var r = await Run(db, Exe(w), w.School);
+            Assert.True(r.Promoted > 0);
+            Assert.Equal(0, r.TransportCarried);
+            Assert.Equal(0, Carried(db, w));
+        }
+
         // ------------------------------------------------------------------------------------------------ the run and its audit
         [DbFact]
         public async Task A_run_needs_the_confirmation_and_the_fee_acknowledgement_and_a_refusal_writes_nothing()

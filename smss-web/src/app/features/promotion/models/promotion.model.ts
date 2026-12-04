@@ -68,6 +68,9 @@ export interface PromotionRow {
   outstanding: number;
   notYetDue: number;
   dues: PromotionDue[];
+  /** The transport area a carry would copy; null/absent = nothing to copy. */
+  transportArea?: string | null;
+  transportSkipReason?: string | null;
   issues: string[];
   notes: string[];
 }
@@ -129,6 +132,7 @@ export interface PromotionExecuteRequest extends PromotionPreviewRequest {
   overrideStudentIds: string[];
   acknowledgeNoFeeStructure: boolean;
   confirmBackdating: boolean;
+  carryTransport?: boolean;
 }
 
 export type PromotionItemOutcome = 'DONE' | 'OVERRIDDEN' | 'SKIPPED';
@@ -164,6 +168,8 @@ export interface PromotionResult {
   backdated: boolean;
   items: PromotionResultItem[];
   feeFailures: PromotionFeeFailure[];
+  transportCarried?: number;
+  transportSkipped?: PromotionFeeFailure[];
 }
 
 export interface PromotionPendingRow {

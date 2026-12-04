@@ -81,6 +81,8 @@ export class PromotionComponent implements OnInit {
   protected readonly reason = signal('');
   protected readonly ack = signal(false);
   protected readonly backdateOk = signal(false);
+  /** "Carry transport assignment": off unless ticked. */
+  protected readonly carryTransport = signal(false);
   protected readonly running = signal(false);
   protected readonly runResult = signal<PromotionResult | null>(null);
   /** What a run would do now: the ready rows plus the blocked rows that are ticked. */
@@ -88,6 +90,9 @@ export class PromotionComponent implements OnInit {
     const r = this.result();
     return r ? r.rows.filter((x) => x.decision != null && (x.status === 'READY' || (x.status === 'BLOCKED' && this.overrides().has(x.studentId)))) : [];
   });
+  private readonly withTransport = computed(() => this.willDo().filter((x) => x.target != null && !!x.transportArea));
+  protected readonly transportToCarry = computed(() => this.withTransport().filter((x) => !x.transportSkipReason).length);
+  protected readonly transportToSkip = computed(() => this.withTransport().filter((x) => !!x.transportSkipReason));
   protected readonly startedAndPlacing = computed(() => !!this.result()?.targetYearStarted && this.willDo().some((x) => x.target != null));
   protected readonly needsReason = computed(() => this.overrides().size > 0 || this.startedAndPlacing());
   protected readonly reasonOk = computed(() => this.reason().trim().length >= 10);
@@ -228,7 +233,7 @@ export class PromotionComponent implements OnInit {
       .execute({
         sourceYearId: this.sourceId()!, targetYearId: this.targetId()!, classId: this.classId()!, sectionId: this.sectionId(), promotionDate: this.date() || null, decisions: Object.values(this.edits()),
         confirm: true, overrideReason: this.reasonOk() ? this.reason().trim() : null, overrideStudentIds: blockedTicked,
-        acknowledgeNoFeeStructure: r.needsFeeAcknowledgement && this.ack(), confirmBackdating: this.startedAndPlacing() && this.backdateOk(),
+        acknowledgeNoFeeStructure: r.needsFeeAcknowledgement && this.ack(), confirmBackdating: this.startedAndPlacing() && this.backdateOk(), carryTransport: this.carryTransport(),
       })
       .pipe(finalize(() => this.running.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({

@@ -91,6 +91,9 @@ namespace smss_api_db_layer.@interface
     }
 
     /// <summary>One row of a promotion run's audit (tb_promotion_items).</summary>
+    /// <summary>A student's transport assignment of the source year, with what decides whether it can be copied.</summary>
+    public record PromoTransportRow(string StudentId, long AreaId, string AreaName, bool AreaActive, bool HasVehicle, bool HasActiveVehicle, bool HasTargetRow);
+
     public class PromoItemWrite
     {
         public string StudentId { get; set; } = null!;
@@ -243,6 +246,10 @@ namespace smss_api_db_layer.@interface
         Task<bool> SetOutcomeAsync(string schoolId, long enrollmentId, string outcome, CancellationToken ct);
         Task<long> InsertBatchAsync(PromoBatchWrite batch, CancellationToken ct);
         Task InsertItemAsync(string schoolId, long batchId, PromoItemWrite item, CancellationToken ct);
+
+        Task<List<PromoTransportRow>> ListTransportAsync(string schoolId, long sourceYearId, long targetYearId, IReadOnlyCollection<string> studentIds, CancellationToken ct);
+        /// <summary>Adds the target year's assignment; false (nothing written) when the student already has a row for that year, active or not.</summary>
+        Task<bool> CopyTransportAsync(string schoolId, string studentId, long targetYearId, long areaId, CancellationToken ct);
 
         // ---- pending promotion (read)
         Task<PromoPendingYears?> GetPendingYearsAsync(string schoolId, CancellationToken ct);

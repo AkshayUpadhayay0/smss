@@ -89,6 +89,11 @@ namespace smss_api_service_layer.dto
         /// <summary>Unpaid dues falling due AFTER the promotion date: shown for information, never a block.</summary>
         public decimal NotYetDue { get; set; }
         public List<PromotionDueDto> Dues { get; set; } = new();
+        /// <summary>The transport area a run with "Carry transport assignment" would copy into the new year (null: no assignment, or the student does not move to a class).</summary>
+        public string? TransportArea { get; set; }
+        /// <summary>Why that assignment would NOT be copied; null when it would.</summary>
+        public string? TransportSkipReason { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public long? TransportAreaId { get; set; }
         /// <summary>Why the choice cannot be carried out, in plain words.</summary>
         public List<string> Issues { get; set; } = new();
         /// <summary>Things to know that do not stop the run (for example the teacher wrote a different class than the next one).</summary>
@@ -169,6 +174,15 @@ namespace smss_api_service_layer.dto
         public bool AcknowledgeNoFeeStructure { get; set; }
         /// <summary>The same confirmation as "Assign fees": needed when the target year has already started (dues dated before today are created and logged).</summary>
         public bool ConfirmBackdating { get; set; }
+        /// <summary>Optional, off by default: copy each promoted or repeating student's transport assignment into the new year.</summary>
+        public bool CarryTransport { get; set; }
+    }
+
+    public class PromotionTransportSkipDto
+    {
+        public string StudentId { get; set; } = null!;
+        public string StudentName { get; set; } = null!;
+        public string Reason { get; set; } = null!;
     }
 
     public static class PromotionItemOutcome
@@ -214,6 +228,10 @@ namespace smss_api_service_layer.dto
         /// <summary>Students placed in a class that has no active fee structure (acknowledged): no fees were assigned.</summary>
         public int FeesNoStructure { get; set; }
         public bool Backdated { get; set; }
+        /// <summary>Transport assignments copied into the new year (only when asked).</summary>
+        public int TransportCarried { get; set; }
+        /// <summary>Students who were placed but whose assignment was not copied, with why (only when asked).</summary>
+        public List<PromotionTransportSkipDto> TransportSkipped { get; set; } = new();
         public List<PromotionResultItemDto> Items { get; set; } = new();
         /// <summary>Students who were promoted but whose fees could not be assigned: assign them from "Assign fees for a year" or the student's Fees tab. They are never undone.</summary>
         public List<PromotionFeeFailureDto> FeeFailures { get; set; } = new();

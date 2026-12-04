@@ -246,6 +246,18 @@ namespace smss_api_service_layer.service
                 }
 
                 var placedRows = rows.Where(r => r.Target != null && r.Status is PromotionRowStatus.Ready or PromotionRowStatus.Blocked).ToList();
+
+                // what "Carry transport assignment" would do, row by row (nothing is written here)
+                var transport = (await _repo.ListTransportAsync(schoolId, src.YearId, tgt.YearId, placedRows.Select(r => r.StudentId).ToList(), ct)).ToDictionary(x => x.StudentId);
+                foreach (var r in placedRows)
+                {
+                    if (!transport.TryGetValue(r.StudentId, out var x)) continue;
+                    r.TransportArea = x.AreaName; r.TransportAreaId = x.AreaId;
+                    r.TransportSkipReason = x.HasTargetRow ? $"Already has a transport record in {tgt.YearName}; it is left as it is."
+                        : !x.AreaActive ? $"The area {x.AreaName} is inactive."
+                        : x.HasVehicle && !x.HasActiveVehicle ? $"Every vehicle serving {x.AreaName} is inactive."
+                        : null;
+                }
                 var noFees = placedRows.Select(r => r.Target!.ClassId).Distinct().Where(id => !offerById[id].HasFees).Select(id => offerById[id].Name).OrderBy(n => n).ToList();
                 var dto = new PromotionPreviewDto
                 {
@@ -353,6 +365,13 @@ namespace smss_api_service_layer.service
                             {
                                 item.TargetEnrollmentId = await _repo.InsertEnrollmentAsync(schoolId, row.StudentId, tgt.YearId, row.Target!.SectionId!.Value, row.RollNumber, enrollmentDate, row.SourceEnrollmentId, ct);
                                 item.ToClassId = row.Target.ClassId; item.ToSectionId = row.Target.SectionId; item.RollNumber = row.RollNumber;
+                                if (request.CarryTransport && row.TransportAreaId != null)
+                                {
+                                    var why = row.TransportSkipReason;
+                                    if (why == null && !await _repo.CopyTransportAsync(schoolId, row.StudentId, tgt.YearId, row.TransportAreaId.Value, ct)) why = $"Already has a transport record in {tgt.YearName}; it is left as it is.";
+                                    if (why == null) result.TransportCarried++;
+                                    else result.TransportSkipped.Add(new PromotionTransportSkipDto { StudentId = row.StudentId, StudentName = row.StudentName, Reason = why });
+                                }
                             }
                             if (!await _repo.SetOutcomeAsync(schoolId, row.SourceEnrollmentId, OutcomeOf(row.Decision)!, ct)) throw new InvalidOperationException("outcome already recorded");
                             await tx.ReleaseSavepointAsync("p" + n, ct);

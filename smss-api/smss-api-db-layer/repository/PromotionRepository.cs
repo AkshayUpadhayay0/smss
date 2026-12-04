@@ -111,6 +111,32 @@ SELECT enrollment_id AS ""Value"" FROM ins",
             return ids.Single();
         }
 
+        public async Task<List<PromoTransportRow>> ListTransportAsync(string schoolId, long sourceYearId, long targetYearId, IReadOnlyCollection<string> studentIds, CancellationToken ct)
+        {
+            if (studentIds.Count == 0) return new();
+            var active = await _db.LutStatus.AsNoTracking().Where(s => s.Sname == "Active" && s.Stype == "general status").Select(s => s.Sid).FirstAsync(ct);
+            var ids = studentIds.ToList();
+            var rows = await (from t in _db.StudentTransports.AsNoTracking()
+                              join a in _db.TransportAreas.AsNoTracking() on t.AreaId equals a.AreaId
+                              where t.SchoolId == schoolId && a.SchoolId == schoolId && t.AcademicYearId == sourceYearId && t.StatusId == active && ids.Contains(t.StudentId)
+                              select new { t.StudentId, t.AreaId, a.AreaName, a.StatusId }).ToListAsync(ct);
+            var areaIds = rows.Select(r => r.AreaId).Distinct().ToList();
+            // the vehicles that serve each area: those of its Active drivers
+            var vehicles = await (from l in _db.DriverAreas.AsNoTracking()
+                                  join d in _db.Drivers.AsNoTracking() on l.DriverId equals d.DriverId
+                                  join v in _db.Vehicles.AsNoTracking() on d.VehicleId equals (long?)v.VehicleId
+                                  where l.SchoolId == schoolId && d.SchoolId == schoolId && v.SchoolId == schoolId && d.StatusId == active && areaIds.Contains(l.AreaId)
+                                  select new { l.AreaId, v.StatusId }).ToListAsync(ct);
+            var taken = (await _db.StudentTransports.AsNoTracking().Where(x => x.SchoolId == schoolId && x.AcademicYearId == targetYearId && ids.Contains(x.StudentId)).Select(x => x.StudentId).ToListAsync(ct)).ToHashSet();
+            return rows.Select(r => new PromoTransportRow(r.StudentId, r.AreaId, r.AreaName, r.StatusId == active,
+                vehicles.Any(v => v.AreaId == r.AreaId), vehicles.Any(v => v.AreaId == r.AreaId && v.StatusId == active), taken.Contains(r.StudentId))).ToList();
+        }
+
+        public async Task<bool> CopyTransportAsync(string schoolId, string studentId, long targetYearId, long areaId, CancellationToken ct) =>
+            await _db.Database.ExecuteSqlRawAsync($@"INSERT INTO public.tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id)
+VALUES (@school, @student, @year, @area, {Act}) ON CONFLICT (student_id, academic_year_id) DO NOTHING",
+                new object[] { P("school", NpgsqlDbType.Varchar, schoolId), P("student", NpgsqlDbType.Varchar, studentId), P("year", NpgsqlDbType.Bigint, targetYearId), P("area", NpgsqlDbType.Bigint, areaId) }, ct) == 1;
+
         public async Task<bool> SetOutcomeAsync(string schoolId, long enrollmentId, string outcome, CancellationToken ct) =>
             await _db.Database.ExecuteSqlRawAsync("UPDATE public.tb_student_enrollments SET outcome = @o, outcome_at = CURRENT_TIMESTAMP WHERE enrollment_id = @id AND school_id = @school AND outcome IS NULL",
                 new object[] { P("o", NpgsqlDbType.Varchar, outcome), P("id", NpgsqlDbType.Bigint, enrollmentId), P("school", NpgsqlDbType.Varchar, schoolId) }, ct) == 1;

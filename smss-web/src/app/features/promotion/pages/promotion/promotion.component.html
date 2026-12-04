@@ -54,6 +54,10 @@
         @if (needsReason()) {
           <app-textarea class="wide" data-reason [label]="'Reason for the run (at least 10 characters)' + (overrides().size > 0 ? ', stored with every overridden student' : '')" [rows]="2" [maxLength]="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [errorText]="reasonShort() ? 'Write at least 10 characters.' : undefined" />
         }
+        <label class="check"><input type="checkbox" data-carry-transport [checked]="carryTransport()" (change)="carryTransport.set($any($event.target).checked)" /><span>Carry transport assignment: {{ transportToCarry() }} student{{ transportToCarry() === 1 ? '' : 's' }} would keep their transport area in {{ r.targetYearName }}. Existing records are never overwritten.</span></label>
+        @if (carryTransport() && transportToSkip().length > 0) {
+          <ul class="note" data-transport-preview-skips>@for (x of transportToSkip(); track x.studentId) { <li>{{ x.studentName }}: {{ x.transportSkipReason }}</li> }</ul>
+        }
         <div class="runbar">
           <span data-will-do>{{ willDo().length }} student{{ willDo().length === 1 ? '' : 's' }} would be done{{ overrides().size > 0 ? ' (' + overrides().size + ' overridden)' : '' }}.</span>
           <app-button data-run-btn [disabled]="!canRun()" (click)="run()">{{ running() ? 'Promoting…' : 'Promote now' }}</app-button>
@@ -137,6 +141,11 @@
         }
       </p>
       @if (res.feesNoStructure > 0) { <p class="note" data-no-structure>{{ res.feesNoStructure }} student{{ res.feesNoStructure === 1 ? '' : 's' }} went to a class with no fee structure and got no fees.</p> }
+      @if ((res.transportCarried ?? 0) > 0) { <p class="note" data-transport-carried>Transport carried for {{ res.transportCarried }} student{{ res.transportCarried === 1 ? '' : 's' }}.</p> }
+      @if ((res.transportSkipped?.length ?? 0) > 0) {
+        <p class="note">Transport not carried:</p>
+        <ul data-transport-skipped>@for (x of res.transportSkipped; track x.studentId) { <li>{{ x.studentName }}: {{ x.reason }}</li> }</ul>
+      }
       @if (res.feeFailures.length > 0) {
         <p class="warn" role="alert" data-fee-failures>Fees could not be assigned to {{ res.feeFailures.length }} student{{ res.feeFailures.length === 1 ? '' : 's' }}. They are promoted; assign their fees from Academic Year, Assign fees:</p>
         <ul>@for (f of res.feeFailures; track f.studentId) { <li>{{ f.studentName }} ({{ f.studentId }}): {{ f.reason }}</li> }</ul>

@@ -101,6 +101,23 @@ describe('PromotionComponent', () => {
     expect(root().querySelector('[data-dues]')?.textContent).toContain('Tuition');   // the expanded per-due list
   });
 
+  it('carry transport is off by default, shows how many would be copied and lists who would be skipped', () => {
+    open();
+    preview(PREVIEW([
+      ROW({ transportArea: 'North' }),
+      ROW({ studentId: 'S2', studentName: 'Ben', transportArea: 'South', transportSkipReason: 'The area South is inactive.' }),
+      ROW({ studentId: 'S3', studentName: 'Chi' }),
+    ]));
+    const box = root().querySelector('[data-carry-transport]') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box.parentElement?.textContent).toContain('1 student would keep');
+    expect(root().querySelector('[data-transport-preview-skips]')).toBeNull();
+    box.click();
+    fixture.detectChanges();
+    expect(root().querySelector('[data-transport-preview-skips]')?.textContent).toContain('Ben: The area South is inactive.');
+    expect(cmp()['carryTransport']()).toBe(true);
+  });
+
   it('warns about a target class with no fee structure, and shows issues and notes', () => {
     open();
     preview(PREVIEW([ROW({ issues: ['Class 2 A is full (2 students).'], notes: ['The teacher wrote Class 4'], status: 'NEEDS_ATTENTION' })], { classesWithoutFeeStructure: ['Class 4'], needsFeeAcknowledgement: true }));
