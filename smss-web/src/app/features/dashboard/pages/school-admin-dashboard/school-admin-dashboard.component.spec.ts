@@ -249,7 +249,8 @@ describe('SchoolAdminDashboardComponent', () => {
 
   it('the fee tiles cannot be read as total cash received', () => {
     open(withData(dashboard()));
-    expect(card('collected')!.textContent).toContain('Fees received this month');
+    const name = dashboard().session!.name;
+    for (const id of ['collected', 'income-month']) expect(card(id)!.textContent).toContain(`Received this month (${name} fees)`);
     expect(card('income-session')!.textContent).toContain('Fees received for this session');
     expect(card('collected')!.getAttribute('title')).toContain('not the total cash received');
   });

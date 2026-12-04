@@ -55,6 +55,9 @@ Owner decisions: (1) the Classes page lists only classes offered in the viewed y
 3. Not year related, seen in the sweep: any signed-in school user (Student, Guardian and Driver included) can read fee structures and the fee preview, and a Store Keeper can read a full student profile.
 4. Not covered: clicking through the web or mobile screens in a browser or on a device.
 
+**Round 6 (4 Dec 2026): the Round 5 questions, decided.**
+- The School Admin month tiles stay year-based and are labelled "Received this month (<year> fees)".
+
 ## 0. Summary of the design (and what I agree with)
 
 1. **Your assumption is right: do not duplicate the class master per year.** `tb_classes` and `tb_sections` stay school-level. The per-year layer already exists: `tb_academic_year_classes` and `tb_academic_year_sections` (offerings, with capacity), `tb_class_subjects` (per class per year), class teachers, schedules, timetables, fee structures, report schemes. What is missing is that most **screens** do not read that layer for the viewing year.

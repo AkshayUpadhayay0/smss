@@ -44,6 +44,11 @@ function noFeeStructure(id: string, label: string, d: SchoolAdminDashboard): Das
   };
 }
 
+/** The month's money tiles count the viewed year's fees only, and the label says which year. */
+function receivedLabel(d: SchoolAdminDashboard): string {
+  return d.session ? `Received this month (${d.session.name} fees)` : 'Received this month';
+}
+
 export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
   const month = monthLabel(d.monthStart);
   const year = d.session?.name ?? 'the academic year';
@@ -51,8 +56,9 @@ export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
     id: 'total-students', label: 'Total students', value: String(d.totalStudents), note: d.session ? `Enrolled in ${year}` : 'No academic year',
     hint: `Active students with an Active enrolment in ${year}.`, icon: 'users', tone: 'primary',
   };
+  const received = receivedLabel(d);
   if (!d.hasFeeSetup) {
-    return [students, noFeeStructure('paid', 'Paid this month', d), noFeeStructure('not-paid', 'Not paid this month', d), noFeeStructure('collected', 'Fees received this month', d), noFeeStructure('outstanding', 'Outstanding this month', d)];
+    return [students, noFeeStructure('paid', 'Paid this month', d), noFeeStructure('not-paid', 'Not paid this month', d), noFeeStructure('collected', received, d), noFeeStructure('outstanding', 'Outstanding this month', d)];
   }
   return [
     students,
@@ -66,7 +72,7 @@ export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
       link: { path: '/fee-reports/class', query: { month: monthParam(d.monthStart) } },
     },
     {
-      id: 'collected', label: 'Fees received this month', value: inr(d.feeCollectedThisMonth), note: `For ${year} fees, ${month}`, icon: 'indian-rupee', tone: 'info',
+      id: 'collected', label: received, value: inr(d.feeCollectedThisMonth), note: month, icon: 'indian-rupee', tone: 'info',
       hint: `Cash received this month against ${year} installments, on payments that are not voided, net of any concession given at payment. Tax is not included. Installments of another academic year paid this month are not in this figure, so it is not the total cash received.`,
     },
     {
@@ -88,8 +94,8 @@ export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
   });
   return [
     d.hasFeeSetup
-      ? { id: 'income-month', label: 'Fees received this month', value: inr(d.incomeThisMonth), note: `For ${d.session?.name ?? 'the year'}, ${month}`, hint: incomeHint, icon: 'indian-rupee', tone: 'success' as const }
-      : noFeeStructure('income-month', 'Fees received this month', d),
+      ? { id: 'income-month', label: receivedLabel(d), value: inr(d.incomeThisMonth), note: month, hint: incomeHint, icon: 'indian-rupee', tone: 'success' as const }
+      : noFeeStructure('income-month', receivedLabel(d), d),
     d.hasFeeSetup
       ? { id: 'late-fee', label: 'Late fee collected this month', value: d.lateFeeCollectedThisMonth == null ? 'Unavailable' : inr(d.lateFeeCollectedThisMonth), note: `For ${d.session?.name ?? 'the year'}, ${month}`, icon: 'indian-rupee', tone: 'info' as const, muted: d.lateFeeCollectedThisMonth == null,
           hint: `Late fee charged at payment this month on ${d.session?.name ?? 'the year'} installments, on payments that are not voided. It is on its own: Fees received does not include it, and the tax on it is in the tax report.`, link: { path: '/fee-reports/late-fee', query: {} } }
