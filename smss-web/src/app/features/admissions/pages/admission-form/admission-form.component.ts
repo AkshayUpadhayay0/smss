@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, com
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, distinctUntilChanged, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -116,7 +116,28 @@ export class AdmissionFormComponent implements OnInit {
   protected readonly cityOptions = signal<SelectOption[]>([]);
 
   protected readonly yearOptions = signal<SelectOption[]>([]);
-  protected readonly classOptions = signal<SelectOption[]>([]);
+  /** Every active class of the school; the dropdown shows what the application's year offers (see classOptions). */
+  private readonly allClasses = signal<SelectOption[]>([]);
+  /** The classes the chosen year offers; null = no year chosen or not known yet. */
+  private readonly offered = signal<{ yearId: string; options: SelectOption[] } | null>(null);
+  /** The class an application being edited already has: kept selectable even if its year does not offer it. */
+  private readonly savedClass = signal<{ yearId: string; classId: string } | null>(null);
+  private readonly yearForClasses = new Subject<string>();
+  /** The chosen year offers no class yet: all active classes are listed, with a note. Applications are never blocked. */
+  protected readonly classesNotSetUpFor = computed(() => {
+    const offered = this.offered();
+    if (!offered || offered.options.length > 0 || this.allClasses().length === 0) return null;
+    return this.yearOptions().find((y) => y.value === offered.yearId)?.label.replace(' (current)', '') ?? 'this year';
+  });
+  protected readonly classOptions = computed<SelectOption[]>(() => {
+    const offered = this.offered();
+    const all = this.allClasses();
+    if (!offered || offered.options.length === 0) return all;
+    const saved = this.savedClass();
+    if (!saved || saved.yearId !== offered.yearId || offered.options.some((o) => o.value === saved.classId)) return offered.options;
+    const kept = all.find((o) => o.value === saved.classId);
+    return kept ? [...offered.options, { ...kept, label: `${kept.label} (not offered)` }] : offered.options;
+  });
   /** Active admission types from the school endpoint (a global master; deactivated ones never come back). */
   private readonly activeTypeOptions = signal<SelectOption[]>([]);
   /** The type an application being edited already has, if it has since been deactivated: shown (marked) so the form still validates and the type is not silently lost. */
@@ -126,12 +147,13 @@ export class AdmissionFormComponent implements OnInit {
     const active = this.activeTypeOptions();
     return kept && !active.some((o) => o.value === kept.value) ? [...active, kept] : active;
   });
-  protected readonly setupMissing = computed(() => this.yearOptions().length === 0 || this.classOptions().length === 0 || this.admissionTypeOptions().length === 0);
+  protected readonly setupMissing = computed(() => this.yearOptions().length === 0 || this.allClasses().length === 0 || this.admissionTypeOptions().length === 0);
   protected readonly setupLoaded = signal(false);
 
   ngOnInit(): void {
     this.setupLocationCascade();
     this.setChildrenEnabled({ state: false, district: false, city: false });
+    this.followChosenYear();
     this.loadSchoolOptions();
     if (this.editing()) this.loadForEdit();
   }
@@ -168,6 +190,8 @@ export class AdmissionFormComponent implements OnInit {
       },
       { emitEvent: false },
     );
+    this.savedClass.set({ yearId: s(a.academicYearId), classId: s(a.appliedClassId) });
+    this.yearForClasses.next(s(a.academicYearId));
     // an application that reuses a sibling's parents starts from that pick (the pick can be changed until the application is confirmed)
     this.initialPicks.set(a.guardianId || a.additionalGuardians?.length
       ? { primary: a.existingGuardian ?? null, extras: a.additionalGuardians ?? [] }
@@ -214,7 +238,7 @@ export class AdmissionFormComponent implements OnInit {
       this.setupLoaded.set(true);
     });
     this.classes.list().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe((list) =>
-      this.classOptions.set(active(list).map((c) => ({ label: c.className, value: String(c.classId) }))),
+      this.allClasses.set(active(list).map((c) => ({ label: c.className, value: String(c.classId) }))),
     );
     this.master.getAdmissionTypes().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe((list) => {
       this.activeTypeOptions.set(list.map((t) => ({ label: t.typeName, value: String(t.admissionTypeId) })));
@@ -226,6 +250,27 @@ export class AdmissionFormComponent implements OnInit {
         this.form.controls.admissionTypeId.disable({ emitEvent: false });
       }
     });
+  }
+
+  /** Reloads the offered classes when the year changes, and drops a chosen class the new year does not offer. */
+  private followChosenYear(): void {
+    this.yearForClasses
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((yearId) => {
+          this.offered.set(null);
+          return yearId ? this.classes.list(Number(yearId)).pipe(map((list) => ({ yearId, list })), catchError(() => of(null))) : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((loaded) => {
+        if (!loaded) return;
+        this.offered.set({ yearId: loaded.yearId, options: loaded.list.filter((c) => c.statusName === 'Active').map((c) => ({ label: c.className, value: String(c.classId) })) });
+        const chosen = this.form.controls.appliedClassId;
+        const available = this.classOptions();
+        if (chosen.value && available.length > 0 && !available.some((o) => o.value === chosen.value)) chosen.setValue('');
+      });
+    this.form.controls.academicYearId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => this.yearForClasses.next(id));
   }
 
   // ── Cascading location (same behaviour as the school form) ─────────

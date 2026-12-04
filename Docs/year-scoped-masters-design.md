@@ -57,6 +57,7 @@ Owner decisions: (1) the Classes page lists only classes offered in the viewed y
 
 **Round 6 (4 Dec 2026): the Round 5 questions, decided.**
 - The School Admin month tiles stay year-based and are labelled "Received this month (<year> fees)".
+- The application form offers the classes its year offers; a year with none lists all active classes with a note that the admission cannot be confirmed until classes are set up. Applications are never blocked.
 
 ## 0. Summary of the design (and what I agree with)
 

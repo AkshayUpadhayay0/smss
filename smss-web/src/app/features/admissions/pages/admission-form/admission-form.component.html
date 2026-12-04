@@ -34,6 +34,9 @@
       <app-select label="Admission type" [required]="true" placeholder="Select…" [options]="admissionTypeOptions()" formControlName="admissionTypeId" [errorText]="err('admissionTypeId')" />
       <app-input label="Previous school" placeholder="Optional" formControlName="previousSchool" [errorText]="err('previousSchool')" />
     </div>
+    @if (classesNotSetUpFor(); as year) {
+      <p class="warn" role="status" data-note="classes-not-set-up">Classes are not set up for {{ year }} yet, so all classes are listed. You can save the application, but it cannot be confirmed until the classes and sections are set up for {{ year }}.</p>
+    }
   </app-card>
 
   <app-card title="Contact &amp; Address">

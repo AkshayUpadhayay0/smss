@@ -160,4 +160,29 @@ describe('AdmissionFormComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
     expect(cmp()['saving']()).toBe(false);
   });
+
+  it('offers the classes of the application year, and drops a class the newly chosen year does not offer', () => {
+    open();
+    answer();                                                             // current year 6: /api/Classes answers both classes
+    cmp()['form'].controls.appliedClassId.setValue('4');
+    cmp()['form'].controls.academicYearId.setValue('5');
+    const req = http.expectOne((r) => r.url === `${API}/api/Classes` && r.params.get('academicYearId') === '5');
+    req.flush(env([CLASSES[0]]));
+    fixture.detectChanges();
+    expect((cmp()['classOptions']() as { value: string }[]).map((o) => o.value)).toEqual(['3']);
+    expect(cmp()['form'].controls.appliedClassId.value).toBe('');
+    expect(fixture.nativeElement.querySelector('[data-note="classes-not-set-up"]')).toBeNull();
+  });
+
+  it('a year with no offered classes lists all active classes with a note, and keeps the choice', () => {
+    open();
+    answer();
+    cmp()['form'].controls.appliedClassId.setValue('4');
+    cmp()['form'].controls.academicYearId.setValue('5');
+    http.expectOne((r) => r.url === `${API}/api/Classes` && r.params.get('academicYearId') === '5').flush(env([]));
+    fixture.detectChanges();
+    expect((cmp()['classOptions']() as { value: string }[]).map((o) => o.value)).toEqual(['3', '4']);
+    expect(cmp()['form'].controls.appliedClassId.value).toBe('4');
+    expect(fixture.nativeElement.querySelector('[data-note="classes-not-set-up"]')?.textContent).toContain('Classes are not set up for 2025-26 yet');
+  });
 });
