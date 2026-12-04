@@ -136,6 +136,8 @@ describe('AccountantDashboardComponent', () => {
     open(accountantDashboard());
     expect(card('today').textContent).toContain('Cash collected today');
     expect(card('today').textContent).toContain('all years');
+    for (const id of ['today', 'month', 'late-today', 'late-month', 'received-today', 'received-month']) expect(card(id).textContent).toContain('By payment date');
+    for (const id of ['outstanding', 'overdue', 'upcoming']) expect(card(id).textContent).not.toContain('By payment date');
     expect(card('today').textContent).toContain('Fees only');
     expect(card('month').textContent).toContain('Cash collected this month');
     expect(card('outstanding').textContent).toContain('2026-27');

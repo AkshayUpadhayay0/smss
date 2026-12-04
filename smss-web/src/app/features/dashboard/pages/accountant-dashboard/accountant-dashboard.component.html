@@ -24,7 +24,7 @@
   </section>
 
   <!-- ============================================================ 6-month collection chart -->
-  <app-card title="Fee collection — last 6 months">
+  <app-card title="Fee collection — last 6 months, by payment date">
     @if (feesDown()) {
       <p class="muted">This could not be loaded.</p>
     } @else if (!anyFees()) {
@@ -36,7 +36,7 @@
   </app-card>
 
   <!-- ============================================================ last 10 payments -->
-  <app-card title="Last 10 payments" [noPadding]="true">
+  <app-card title="Last 10 payments, by payment date" [noPadding]="true">
     @if (paymentsDown()) {
       <p class="muted pad">This could not be loaded.</p>
     } @else if (rows().length === 0) {
