@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
+import { YearContextService } from '../../../../core/services/year-context.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
 import { todayYmd } from '../../utils/homework-format';
@@ -72,6 +73,21 @@ describe('HomeworkListComponent', () => {
   afterEach(() => {
     http.verify();
     clearSessions();
+  });
+
+  it('has no year filter of its own: the list follows the top-bar viewing year, rows show their year, and Add stays on the current year', () => {
+    openAdmin();
+    expect(el().textContent).not.toContain('Academic year');
+    TestBed.inject(YearContextService).select('5');
+    TestBed.tick();
+    http.expectOne(withParams('/api/Homework', { academicYearId: '5' })).flush(env([hw(9, 'Old work', 2, 'Maths', { academicYearId: 5, academicYearName: '2025-26' })]));
+    fixture.detectChanges();
+    expect(cmp()['rows']()[0].academicYearName).toBe('2025-26');
+    expect(el().textContent).toContain('2025-26');
+    expect(cmp()['currentYearId']()).toBe(6);
+    TestBed.inject(YearContextService).select(null);
+    TestBed.tick();
+    http.expectOne(withParams('/api/Homework', { academicYearId: '6' })).flush(env([]));
   });
 
   // ------------------------------------------------------------------ teacher

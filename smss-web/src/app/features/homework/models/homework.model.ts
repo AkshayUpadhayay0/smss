@@ -64,6 +64,7 @@ export const ATTACHMENT_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp';
 
 /** A row of the teacher / admin table: display-ready values. */
 export interface HomeworkRow extends Record<string, unknown> {
+  academicYearName: string;
   homeworkId: number;
   title: string;
   group: string;

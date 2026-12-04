@@ -98,6 +98,7 @@ export interface StudentResult {
 
 /** A row of the teacher / admin table: display-ready values. */
 export interface AssessmentRow extends Record<string, unknown> {
+  academicYearName: string;
   assessmentId: number;
   title: string;
   typeName: string;

@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ROLES } from '../../../../core/config/route-roles';
+import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
@@ -23,6 +24,7 @@ import { combosFromGrid, day, saveBlob, sectionLabel } from '../../utils/homewor
 interface SubjectItem { subjectId: number; subjectName: string; statusName?: string | null }
 
 const COLUMNS: TableColumn<HomeworkRow>[] = [
+  { key: 'academicYearName', label: 'Year' },
   { key: 'title', label: 'Title' },
   { key: 'group', label: 'Class' },
   { key: 'subjectName', label: 'Subject' },
@@ -33,7 +35,7 @@ const COLUMNS: TableColumn<HomeworkRow>[] = [
 ];
 
 /**
- * Teacher: the homework they set. School Admin: the whole school. Filter by academic year, section and subject; add, edit, delete, and download the
+ * Teacher: the homework they set. School Admin: the whole school. The list follows the top-bar viewing year; filter by section and subject; add, edit, delete, and download the
  * attachment. A teacher picks sections and subjects from their OWN timetable (Timetable/my), so they can only add homework for what they teach.
  */
 @Component({
@@ -43,18 +45,17 @@ const COLUMNS: TableColumn<HomeworkRow>[] = [
   styleUrl: './homework-list.component.scss',
   template: `
     <app-page-header title="Homework" [subtitle]="isAdmin() ? 'Homework set for every class' : 'Homework you have set'" icon="graduation-cap" [breadcrumbs]="breadcrumbs">
-      <app-button [disabled]="!yearControl.value" (click)="modal.set({ homework: null })"><app-icon name="plus" [size]="16" />Add Homework</app-button>
+      <app-button [disabled]="!currentYearId()" (click)="modal.set({ homework: null })"><app-icon name="plus" [size]="16" />Add Homework</app-button>
     </app-page-header>
 <app-viewing-year-banner />
 
     <app-card>
       <div class="filters">
-        <app-select label="Academic year" placeholder="Select year…" [options]="yearOptions()" [formControl]="yearControl" />
         <app-select label="Section" [options]="sectionOptions()" [formControl]="sectionControl" />
         <app-select label="Subject" [options]="subjectOptions()" [formControl]="subjectControl" />
         <p class="hint">{{ rows().length }} {{ rows().length === 1 ? 'homework' : 'homework items' }}</p>
       </div>
-      @if (!isAdmin() && !combosLoading() && combos().length === 0 && yearControl.value) {
+      @if (!isAdmin() && !combosLoading() && combos().length === 0 && yearId()) {
         <p class="note">Your timetable has no classes in this academic year, so you can not set homework yet.</p>
       }
     </app-card>
@@ -79,8 +80,8 @@ const COLUMNS: TableColumn<HomeworkRow>[] = [
       <app-homework-form-modal
         [homework]="m.homework"
         [isAdmin]="isAdmin()"
-        [academicYearId]="yearId()"
-        [academicYearName]="yearName()"
+        [academicYearId]="m.homework ? yearId() : currentYearId()"
+        [academicYearName]="m.homework ? yearName() : currentYearName()"
         [lookupYearId]="lookupYearId()"
         [combos]="combos()"
         (saved)="onSaved()"
@@ -116,9 +117,15 @@ export class HomeworkListComponent implements OnInit {
   protected readonly combos = signal<TeachingCombo[]>([]);
   protected readonly combosLoading = signal(false);
 
-  protected readonly yearOptions = computed<SelectOption[]>(() =>
-    this.allYears().filter((y) => y.statusName === 'Active').map((y) => ({ label: y.isCurrent ? `${y.yearName} (current)` : y.yearName, value: String(y.academicYearId) })),
-  );
+  /** New entries always go to the school's current year (the banner says so when another year is being viewed). */
+  private readonly currentYear = computed(() => {
+    const active = this.allYears().filter((y) => y.statusName === 'Active');
+    return active.find((y) => y.isCurrent) ?? active[0];
+  });
+  protected readonly currentYearId = computed(() => this.currentYear()?.academicYearId ?? 0);
+  protected readonly currentYearName = computed(() => this.currentYear()?.yearName ?? '');
+  /** The list follows the top-bar viewing year; a user with no selector gets the current year. */
+  private readonly viewing = syncYearControl(this.yearControl);
   protected readonly yearName = computed(() => this.allYears().find((y) => y.academicYearId === this.yearId())?.yearName ?? '');
   /** The year covering today, sent with the subject / teacher choices of a section (the server no longer assumes it). */
   protected readonly lookupYearId = computed(() => yearCoveringToday(this.allYears())?.academicYearId ?? null);
@@ -144,7 +151,7 @@ export class HomeworkListComponent implements OnInit {
 
   protected readonly rows = computed<HomeworkRow[]>(() =>
     this.items().map((h) => ({
-      homeworkId: h.homeworkId, title: h.title, group: sectionLabel(h), subjectName: h.subjectName, teacherName: h.teacherName,
+      homeworkId: h.homeworkId, academicYearName: h.academicYearName, title: h.title, group: sectionLabel(h), subjectName: h.subjectName, teacherName: h.teacherName,
       assigned: day(h.assignedDate), due: day(h.dueDate), hasAttachment: h.hasAttachment,
     })),
   );
@@ -168,9 +175,7 @@ export class HomeworkListComponent implements OnInit {
     this.years.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (years) => {
         this.allYears.set(years);
-        const active = years.filter((y) => y.statusName === 'Active');
-        const year = active.find((y) => y.isCurrent) ?? active[0];
-        if (year) this.yearControl.setValue(String(year.academicYearId)); // emits: loads the list
+        if (!this.viewing.usable() && !this.viewing.waiting() && this.currentYearId()) this.yearControl.setValue(String(this.currentYearId())); // emits: loads the list
       },
       error: () => undefined, // already toasted by the interceptor
     });
