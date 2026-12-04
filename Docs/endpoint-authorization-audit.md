@@ -54,3 +54,26 @@ No real hole was found, so there is no fix commit.
 
 ## 4. How to keep it true
 A new action without `[Authorize]` fails `Every_action_has_explicit_authorization_or_is_on_the_allow_list_with_a_reason`. A new action a Student, Guardian or other role can reach fails `The_roles_that_can_reach_each_signed_in_action_are_exactly_the_golden_matrix` until the golden line is reviewed. A GET named like a write fails `Every_non_anonymous_action_that_writes_is_a_POST_PUT_or_DELETE_never_a_GET`.
+
+## 5. Read access to student records and fees (4 Dec 2026)
+
+**Findings before the change**
+
+| # | Finding | Severity |
+|---|---|---|
+| 1 | Student, Guardian or Driver reading another student's data by changing an id on the fee preview, fee items, dues or fee-structure routes: **not possible** (no student id and no student data on preview / structures; fee items and receipts are own-only; the rest was closed). | none |
+| 2 | Store Keeper could read any student's full profile (date of birth, contacts, guardians), photo, and class lists with fee totals and outstanding amounts. | High |
+| 3 | Admission Staff had the same, with no screen using it. | Medium |
+| 4 | Any signed-in school user could read fee types, every fee structure and the fee preview. | Low |
+| 5 | Some attendance and student-leave routes answer 403 for a real student id and 404 for an unknown one (the id's existence can be probed; no data). **Not changed.** | Low |
+
+**Now** (each an allow-list; anyone else is 403 before the service, custom roles included)
+
+| Endpoints | Roles |
+|---|---|
+| `GET api/Student/{schoolId}`, `GET api/Student/{schoolId}/{studentId}` | School Admin, Principal, Accountant (limited profile) |
+| `GET api/Student/{studentId}/photo` | the same, a Teacher (own sections), a Student (own) |
+| `GET api/FeeType`, `/{id}`, `GET api/FeeStructure`, `/{id}` | School Admin, Principal, Accountant |
+| `GET api/StudentFee/preview` | School Admin, Principal, Accountant, Admission Staff |
+
+`GET api/FeeStructure/frequencies` stays open (a global lookup, no school data). Parents and students keep their own data through `api/Family` and `api/Student/me/*`; no mobile screen calls a changed endpoint. Tests: `StudentReadAccessTests` (role allow/deny per endpoint; own-record and cross-student on the database), golden file updated (8 lines).

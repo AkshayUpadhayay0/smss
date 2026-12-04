@@ -7,7 +7,7 @@ using smss_api_service_layer.service;
 
 namespace smss_api.Controllers
 {
-    // Reads: any signed-in user of the school. Writes: School Admin only (CanConfigureFees). Everything is scoped to the caller's own school (from the token); no school id is ever accepted.
+    // Reads: School Admin, Accountant, Principal (CanViewFees); every other role 403. Writes: School Admin only (CanConfigureFees). Everything is scoped to the caller's own school (from the token); no school id is ever accepted.
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -25,6 +25,7 @@ namespace smss_api.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] long? academicYearId, [FromQuery] long? classId)
         {
+            if (!User.CanViewFees()) return this.Forbidden("Only a School Admin, Accountant or Principal can view fee structures.");
             var response = await _service.GetAllAsync(User.GetSchoolId(), academicYearId, classId);
             return StatusCode(response.StatusCode, response);
         }
@@ -41,6 +42,7 @@ namespace smss_api.Controllers
         [HttpGet("{id:long}")]
         public async Task<IActionResult> GetById(long id)
         {
+            if (!User.CanViewFees()) return this.Forbidden("Only a School Admin, Accountant or Principal can view fee structures.");
             var response = await _service.GetByIdAsync(User.GetSchoolId(), id);
             return StatusCode(response.StatusCode, response);
         }

@@ -59,7 +59,7 @@ namespace smss_api_tests
             new Claim(ClaimTypes.NameIdentifier, "1"), new Claim("school_id", "SCH1"), new Claim(ClaimTypes.Role, role), new Claim(ClaimTypes.Name, "Test"), new Claim("user_type", role), new Claim("guardian_id", "1"),
         }, "test"));
 
-        private static async Task<string> TryAsync(Type controller, MethodInfo action, string role)
+        internal static async Task<string> TryAsync(Type controller, MethodInfo action, string role)
         {
             var fakes = new List<object>();
             ControllerBase c;

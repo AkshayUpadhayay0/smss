@@ -7,7 +7,7 @@ using System.Security.Claims;
 
 namespace smss_api.Controllers
 {
-    // A student's fees. Reading a student's fees and fee dues: School Admin, Accountant, Principal (CanViewFees); `fee-items` is also readable by the student themselves (their own only); `preview` (a class's fee structure for the admission forms, no student data) is still open to any signed-in user. Changing how the student is billed: School Admin only (CanConfigureFees);
+    // A student's fees. Reading a student's fees and fee dues: School Admin, Accountant, Principal (CanViewFees); `fee-items` is also readable by the student themselves (their own only); `preview` (a class's fee structure for the admission forms, no student data): CanViewFees or Admission Staff (CanPreviewFees). Changing how the student is billed: School Admin only (CanConfigureFees);
     // collecting / voiding payments is the FeePayment controller (School Admin + Accountant). The school comes from the token only (no school id in the route), and the acting user for a
     // concession comes from the token too.
     [ApiController]
@@ -31,6 +31,7 @@ namespace smss_api.Controllers
         [HttpGet("preview")]
         public async Task<IActionResult> Preview([FromQuery] long? academicYearId, [FromQuery] long? classId, [FromQuery] DateOnly? startDate, CancellationToken ct)
         {
+            if (!User.CanPreviewFees()) return this.Forbidden("Only a School Admin, Accountant, Principal or Admission Staff can preview a class's fees.");
             if (academicYearId is null or <= 0 || classId is null or <= 0)
                 return StatusCode(400, new ApiResponse<object> { Status = false, StatusCode = 400, Message = "academicYearId and classId are required.", Data = null });
             return Reply(await _billing.PreviewAsync(User.GetSchoolId(), academicYearId.Value, classId.Value, startDate, ct));

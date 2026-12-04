@@ -148,6 +148,15 @@ namespace smss_api.Helpers
 
         public static bool CanViewFees(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Accountant, RoleNames.Principal);
 
+        /// <summary>
+        /// The school-wide student reads (class list, profile, photo of any student): School Admin, Principal and Accountant (who gets the limited profile). An allow-list: a Teacher reads their
+        /// own students through my-class, and Admission Staff, Store Keeper, Driver, Student, Guardian and custom roles have no job reason to read every student.
+        /// </summary>
+        public static bool CanViewStudentRecords(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Principal, RoleNames.Accountant);
+
+        /// <summary>What a class is charged, for the admission forms (no student data): the fee viewers plus Admission Staff, who confirm applications.</summary>
+        public static bool CanPreviewFees(this ClaimsPrincipal user) => CanViewFees(user) || IsAdmissionStaff(user);
+
         private static bool HasAnyRole(ClaimsPrincipal user, params string[] roles) =>
             user.FindAll(ClaimTypes.Role).Any(r => roles.Any(want => string.Equals(r.Value?.Trim(), want, StringComparison.OrdinalIgnoreCase)));
     }

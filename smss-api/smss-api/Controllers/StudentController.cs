@@ -45,15 +45,10 @@ namespace smss_api.Controllers
         private IActionResult Respond(int code, string message) =>
             StatusCode(code, new ApiResponse<object> { Status = false, StatusCode = code, Message = message, Data = null });
 
-        // Reads (list, profile): every staff role keeps the access it had (an Accountant still gets the limited view, handled below), but a Student or Guardian login is
-        // refused outright - a student account must never be able to pull up another student's record.
-        private IActionResult? RefuseStudentLogin() =>
-            User.IsStudentOrGuardianLogin() || User.IsDriver() ? this.Forbidden("Student, Guardian and Driver accounts can't view student records.") : null;
-
-        // A Teacher-only login reads students through GET api/Student/my-class (the sections they are class teacher of or teach in), never through the school-wide reads below.
-        // A user who is ALSO a School Admin or Principal keeps the wider access those roles have.
-        private IActionResult? RefuseTeacherOnly() =>
-            User.IsTeacher() && !User.IsSchoolAdmin() && !User.IsPrincipal() ? this.Forbidden("Teachers see their own students under My Students.") : null;
+        // Reads (list, profile): School Admin, Principal and Accountant only (CanViewStudentRecords; the Accountant gets the limited profile, handled below). A Student or Guardian
+        // login is refused whatever other role it carries - a student account must never be able to pull up another student's record.
+        private IActionResult? RefuseUnlessStudentReader() =>
+            User.IsStudentOrGuardianLogin() || !User.CanViewStudentRecords() ? this.Forbidden("Only a School Admin, Principal or Accountant can view student records.") : null;
 
         // Student logins: a School Admin, or a Teacher (the service then limits a teacher to the sections they are class teacher of). Nobody else, and never a Student, Guardian or Driver login.
         private IActionResult? RefuseUnlessAdminOrTeacher(string what) =>
@@ -64,15 +59,15 @@ namespace smss_api.Controllers
             User.IsSchoolAdmin() ? null : this.Forbidden($"Only a School Admin can {what}.");
 
         // GET api/Student/{studentId}/photo   (the photo, from PRIVATE storage; there is no public URL for a student photo)
-        // Who: a Student login only for their own photo; a Teacher only for students in their own sections (same scope as My Students); every other staff role as for the student
-        // profile; a Guardian login never. Another school's student is a 404. The answer carries a content type, Cache-Control: private and an ETag (If-None-Match gives a 304).
+        // Who: a Student login only for their own photo; a Teacher only for students in their own sections (same scope as My Students); otherwise the student-record readers
+        // (School Admin, Principal, Accountant); nobody else, and a Guardian login never (their children's photos come through api/Family). Another school's student is a 404. The answer carries a content type, Cache-Control: private and an ETag (If-None-Match gives a 304).
         // A literal "photo" segment beats the {schoolId}/{studentId} route parameters below it.
         [HttpGet("{studentId:length(1,20)}/photo")]
         public async Task<IActionResult> GetPhoto(string studentId, CancellationToken ct)
         {
-            if (User.IsGuardianLogin() || User.IsDriver()) return this.Forbidden("Guardian and Driver accounts cannot view student photos.");
+            if (User.IsGuardianLogin() || !(User.IsStudent() || User.IsTeacher() || User.CanViewStudentRecords())) return this.Forbidden("Your account cannot view student photos.");
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
-            var viewer = User.IsStudent() ? PhotoViewer.Student : User.IsTeacher() && !User.IsSchoolAdmin() && !User.IsPrincipal() ? PhotoViewer.Teacher : PhotoViewer.Staff;
+            var viewer = User.IsStudent() ? PhotoViewer.Student : User.IsTeacher() && !User.CanViewStudentRecords() ? PhotoViewer.Teacher : PhotoViewer.Staff;
             var r = await _photos.GetAsync(User.GetSchoolId(), userId, viewer, studentId, ct);
             if (r.Content == null) return Respond(r.StatusCode, r.Message);
             Response.Headers.CacheControl = "private, no-cache";   // the browser may keep it but must revalidate (a cheap 304 through the ETag); no shared cache may store it
@@ -161,8 +156,7 @@ namespace smss_api.Controllers
         [HttpGet("{schoolId}")]
         public async Task<IActionResult> GetStudents(string schoolId, [FromQuery] long? academicYearId, [FromQuery] long? classSectionId, [FromQuery] string? feeStatus, CancellationToken ct)
         {
-            if (RefuseStudentLogin() is { } blocked) return blocked;
-            if (RefuseTeacherOnly() is { } teacherOnly) return teacherOnly;
+            if (RefuseUnlessStudentReader() is { } blocked) return blocked;
             if (RejectForeignSchool(schoolId, out var own) is { } rejected) return rejected;
             if (academicYearId is null or <= 0) return Respond(400, "academicYearId is required.");
             if (classSectionId is null or <= 0) return Respond(400, "classSectionId is required.");
@@ -223,8 +217,7 @@ namespace smss_api.Controllers
         [HttpGet("{schoolId}/{studentId:length(1,20)}")]
         public async Task<IActionResult> GetStudentProfile(string schoolId, string studentId, CancellationToken ct)
         {
-            if (RefuseStudentLogin() is { } blocked) return blocked;
-            if (RefuseTeacherOnly() is { } teacherOnly) return teacherOnly;
+            if (RefuseUnlessStudentReader() is { } blocked) return blocked;
             if (RejectForeignSchool(schoolId, out var own) is { } rejected) return rejected;
             var response = await _service.GetStudentProfileAsync(own, studentId, limited: User.IsAccountantOnly(), ct);
             return StatusCode(response.StatusCode, response);
