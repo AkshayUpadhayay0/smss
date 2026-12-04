@@ -40,13 +40,20 @@ Owner decisions: (1) the Classes page lists only classes offered in the viewed y
 - **Transport:** areas, vehicles and drivers have no year (school-level), so there is nothing to copy. `tb_student_transport` is per student per year: student data, not configuration, and not part of the copy. The area fee is only stored and shown; billing does not use it. No transport behaviour was changed.
 - **Stage 8, empty-year sweep** (scratch school with data in year 1, an empty year 2; every non-platform read endpoint as School Admin, Principal, Accountant, Teacher, Student, Guardian; three passes: year 2 selected, year 2 current, year 2 current and containing today). No 500. Two wrong-year leaks fixed: (1) the School Admin and Principal dashboards showed today's attendance while viewing a year that does not contain today; (2) the exam schedule listed every year's schemes (screen now follows the viewing year; `GET api/ReportSchedule` without a year answers for the current year). No endpoint was added or removed.
 
+**Round 5 (4 Dec 2026): the Stage 8 questions, decided and done.**
+
+1. **One rule for student and guardian screens** (web and mobile, through `IStudentAccessService`; `StudentYearRule`). The year shown is the current year if the student is enrolled in it, otherwise the latest-starting enrolled year (so a student promoted ahead does not see the future year early). Every screen names it; when it is not the current year it says "Not enrolled in {current} yet; showing {shown}." Timetable, homework due and the bus are current-year screens and show that message instead of old data. New read: `GET api/Student/me/year`. Notices and calendar are school-wide and carry no banner.
+2. **School profile counts:** students enrolled in the viewed year, classes and sections offered in it, all active employees; labelled with the year (`GET api/SchoolRegistration/me/stats?academicYearId=`).
+3. **Homework and class-test lists** follow the top-bar viewing year; their own year filter is gone; rows still show the year. Teachers have no year selector, so they see the current year.
+4. **Money collected** stays by date; the Accountant dashboard says "by payment date". The School Admin "Fees received this month" tile counts fees of the viewed year and was left year-scoped.
+5. **Promotion "Carry transport assignment"** (off by default): copies the assignment of each promoted or repeating student, shows the count, skips and lists students whose area is inactive or whose area's vehicles are all inactive, never overwrites, and a second run creates nothing. An area with no vehicle yet is carried.
+6. **Sweep finished** for Super Admin, Admission Staff, Store Keeper and Driver, and for single-record reads (scratch database, empty year current; list pass with and without a year). No 500. Records fetched by id name their own year. One fix: the section pickers of Add Existing Student and Confirm application listed sections the chosen year does not offer.
+
 **Left, for decision (not changed):**
-1. Student and guardian screens of a not-yet-promoted student show the last enrolled year (dashboard says so), while the timetable answers "not enrolled for the current academic year". Should both say the same?
-2. The school profile counts mix: students and employees are all Active records, classes and sections are the current year's offering.
-3. Homework, class-test and notice lists are not year-filtered by default (each row names its year); the lists keep their own year filter.
-4. Money by date (collected today / this month, recent payments) stays date-based on every dashboard, whatever year is viewed.
-5. Student transport is not carried into a new year; a school re-assigns it. Is a bulk carry-forward wanted?
-6. Not covered by the sweep: platform (Super Admin, Admission Staff, Store Keeper, Driver) screens, detail reads of specific records, and clicking through the web screens in a browser.
+1. The application form offers every active class whatever year is chosen; confirming then finds no section if that year does not offer the class.
+2. Admission Staff have no year selector, so their application list mixes all years and has no year column.
+3. Not year related, seen in the sweep: any signed-in school user (Student, Guardian and Driver included) can read fee structures and the fee preview, and a Store Keeper can read a full student profile.
+4. Not covered: clicking through the web or mobile screens in a browser or on a device.
 
 ## 0. Summary of the design (and what I agree with)
 

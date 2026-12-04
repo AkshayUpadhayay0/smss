@@ -17,3 +17,7 @@ One "viewing year" for the whole web app, chosen in the header (`core/services/y
 - **Homework and class-test lists** (since 4 Dec 2026): no year filter of their own; they list the viewed year and each row shows its year. Add always writes to the CURRENT year; editing a row keeps that row's year. A Teacher has no selector, so their lists show the current year.
 - **Roles without the selector** (a Teacher on the Attendance Report, Admission Staff on the Admissions list) keep the server's current year / every year, exactly as before.
 - **Mobile:** nothing changed. The app has no year picker for any role that has a selector (the School Admin home reads one dashboard endpoint; the teacher marks screens pass the year the server gives them).
+
+## School profile counts
+
+The School profile follows the viewing year: students enrolled in it, classes and sections offered in it (the labels name the year). Employees are all active employees.
