@@ -65,7 +65,7 @@ A new action without `[Authorize]` fails `Every_action_has_explicit_authorizatio
 | 2 | Store Keeper could read any student's full profile (date of birth, contacts, guardians), photo, and class lists with fee totals and outstanding amounts. | High |
 | 3 | Admission Staff had the same, with no screen using it. | Medium |
 | 4 | Any signed-in school user could read fee types, every fee structure and the fee preview. | Low |
-| 5 | Some attendance and student-leave routes answer 403 for a real student id and 404 for an unknown one (the id's existence can be probed; no data). **Not changed.** | Low |
+| 5 | Some attendance and student-leave routes answer 403 for a real student id and 404 for an unknown one (the id's existence can be probed; no data). **Closed 5 Dec 2026**, see below. | Low |
 
 **Now** (each an allow-list; anyone else is 403 before the service, custom roles included)
 
@@ -77,3 +77,14 @@ A new action without `[Authorize]` fails `Every_action_has_explicit_authorizatio
 | `GET api/StudentFee/preview` | School Admin, Principal, Accountant, Admission Staff |
 
 `GET api/FeeStructure/frequencies` stays open (a global lookup, no school data). Parents and students keep their own data through `api/Family` and `api/Student/me/*`; no mobile screen calls a changed endpoint. Tests: `StudentReadAccessTests` (role allow/deny per endpoint; own-record and cross-student on the database), golden file updated (8 lines).
+
+**Id probing closed (5 Dec 2026).** A real record the caller may not touch now answers with the same status code and message as a made-up id. School Admins and the section's class teacher are unaffected. Tests: `StudentIdProbeTests`.
+
+| Call | Both answer |
+|---|---|
+| `GET api/Attendance/student/{studentId}` | 404 "Student not found." |
+| `POST api/StudentLeave` | 400 "The selected student was not found for your school." |
+| `PUT api/StudentLeave/{id}/decide`, `POST api/StudentLeave/{id}/cancel` | 404 "Leave request not found." |
+| `POST api/StudentLeave/my/{id}/cancel` | 404 "Leave request not found." (already so) |
+
+Not covered, because no student or leave-request id is involved: the section-id routes (`GET api/Attendance/section/{sectionId}`, the monthly report, submit, the leave list by section) still tell a section that is not the caller's from one that does not exist.

@@ -53,16 +53,17 @@ namespace smss_api_service_layer.service
 
                 var studentId = req.StudentId!.Trim();
                 var student = await _repo.GetStudentAsync(schoolId, studentId, ct);
-                if (student == null) return Result<StudentLeaveDto>(400, "The selected student was not found for your school.", null);
+                const string noStudent = "The selected student was not found for your school.";
+                if (student == null) return Result<StudentLeaveDto>(400, noStudent, null);
+                // checked before anything about the student is said: someone else's student answers exactly like an id that does not exist
+                var (allowed, yearId) = selfApply ? (true, await _repo.GetYearIdContainingAsync(schoolId, SchoolClock.Today(), ct)) : await MayHandleAsync(schoolId, callerUserId, callerIsSchoolAdmin, studentId, ct);
+                if (!allowed) return Result<StudentLeaveDto>(400, noStudent, null);
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<StudentLeaveDto>();
                 if (student.StatusId != activeId) return Result<StudentLeaveDto>(400, "This student is not active, so leave can't be requested for them.", null);
 
                 var type = await _repo.GetLeaveTypeAsync(req.LeaveTypeId!.Value, ct);
                 if (type == null || !type.IsActive || !type.AppliesToStudent) return Result<StudentLeaveDto>(400, "The selected leave type is not available for students.", null);
-
-                var (allowed, yearId) = selfApply ? (true, await _repo.GetYearIdContainingAsync(schoolId, SchoolClock.Today(), ct)) : await MayHandleAsync(schoolId, callerUserId, callerIsSchoolAdmin, studentId, ct);
-                if (!allowed) return Result<StudentLeaveDto>(403, "Only a School Admin or the student's class teacher can record a leave request for a student.", null);
 
                 var now = DateTime.UtcNow;
                 var entity = new TbStudentLeaveRequest
@@ -89,7 +90,7 @@ namespace smss_api_service_layer.service
                 var peek = await _repo.GetStudentRequestAsync(schoolId, id, false, ct);
                 if (peek == null) return Result<StudentLeaveDto>(404, "Leave request not found.", null);
                 var (allowed, yearId) = await MayHandleAsync(schoolId, callerUserId, callerIsSchoolAdmin, peek.StudentId, ct);
-                if (!allowed) return Result<StudentLeaveDto>(403, "Only a School Admin or the student's class teacher can decide this leave request.", null);
+                if (!allowed) return Result<StudentLeaveDto>(404, "Leave request not found.", null);   // same answer as an unknown id
 
                 try
                 {
@@ -130,7 +131,7 @@ namespace smss_api_service_layer.service
                 var peek = await _repo.GetStudentRequestAsync(schoolId, id, false, ct);
                 if (peek == null) return Result<StudentLeaveDto>(404, "Leave request not found.", null);
                 var (allowed, yearId) = await MayHandleAsync(schoolId, callerUserId, callerIsSchoolAdmin, peek.StudentId, ct);
-                if (!allowed) return Result<StudentLeaveDto>(403, "Only a School Admin or the student's class teacher can cancel this leave request.", null);
+                if (!allowed) return Result<StudentLeaveDto>(404, "Leave request not found.", null);   // same answer as an unknown id
 
                 await using var tx = await _repo.BeginTransactionAsync(ct);
                 await _repo.LockPersonAsync("student", schoolId, peek.StudentId, ct);

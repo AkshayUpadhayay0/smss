@@ -279,13 +279,14 @@ namespace smss_api_service_layer.service
                 var student = await _repo.GetStudentAsync(schoolId, studentId, ct);   // 404 for another school's student too
                 if (student == null) return Result<StudentAttendanceHistoryDto>(404, "Student not found.", null);
 
+                // a student the caller may not see gets the SAME answer as an id that does not exist, so ids can't be probed
                 if (!callerIsSchoolAdmin)
                 {
                     // a teacher sees the students of the section they are class teacher of (this year)
                     var year = await _repo.GetYearContainingAsync(schoolId, SchoolClock.Today(), ct);
                     var sectionId = year == null ? null : await _repo.GetStudentSectionAsync(schoolId, studentId, year.AcademicYearId, ct);
                     if (year == null || sectionId == null || !await MayMarkAsync(schoolId, callerUserId, false, sectionId.Value, year.AcademicYearId, ct))
-                        return Result<StudentAttendanceHistoryDto>(403, "You can only view attendance of students in your own section.", null);
+                        return Result<StudentAttendanceHistoryDto>(404, "Student not found.", null);
                 }
 
                 return Result(200, "Successfully fetched", await BuildHistoryAsync(schoolId, student, from, to, ct));
