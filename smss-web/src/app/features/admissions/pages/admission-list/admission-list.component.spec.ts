@@ -76,4 +76,32 @@ describe('AdmissionListComponent follows the header viewing year', () => {
     expect(f.nativeElement.textContent).toContain('Asha');
     expect(f.nativeElement.textContent).toContain('Bela');
   });
+  it('Admission Staff can pick another year on the list itself, and come back to the current one', () => {
+    const f = open(['Admission Staff']);
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env([yr(6, '2025-26', false), yr(7, '2026-27', true), yr(8, '2027-28', false)])));
+    TestBed.tick();
+    listReqs()[0].flush(env([]));
+    expect(cmp(f)['yearScopeOptions']().map((o: { value: string }) => o.value)).toEqual(['', '6', '8', 'all']);
+
+    cmp(f)['yearScopeControl'].setValue('8');
+    const [next] = listReqs();
+    expect(next.request.params.get('academicYearId')).toBe('8');
+    next.flush(env([]));
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('[data-year-note]')?.textContent).toContain('2027-28');
+    expect(f.nativeElement.textContent).toContain('No applications for 2027-28');
+
+    cmp(f)['yearScopeControl'].setValue('');
+    const [back] = listReqs();
+    expect(back.request.params.get('academicYearId')).toBe('7');
+    back.flush(env([]));
+  });
+
+  it('a role with the header selector keeps only its viewing year and All years on the list', () => {
+    const f = open(['School Admin']);
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env([yr(6, '2025-26', false), yr(7, '2026-27', true)])));
+    TestBed.tick();
+    listReqs()[0].flush(env([]));
+    expect(cmp(f)['yearScopeOptions']().map((o: { value: string }) => o.value)).toEqual(['', 'all']);
+  });
 });

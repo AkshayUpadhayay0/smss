@@ -1,4 +1,4 @@
-import { YearContextService } from '../../../../core/services/year-context.service';
+import { YearContextService, yearLabel } from '../../../../core/services/year-context.service';
 import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
 import { ViewingYearBannerComponent } from '../../../../shared/components/viewing-year-banner/viewing-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
@@ -20,6 +20,7 @@ import {
   TableColumn,
   TableComponent,
 } from '../../../../shared/components';
+import { AcademicYear } from '../../../school-setup/models/academic-year.model';
 import { AcademicYearService } from '../../../school-setup/services/academic-year.service';
 import { AdmissionActionsComponent } from '../../components/admission-actions/admission-actions.component';
 import { Admission, AdmissionDetail, AdmissionStatus, STATUS_META, formatDate } from '../../models/admission.model';
@@ -98,13 +99,22 @@ export class AdmissionListComponent implements OnInit {
   private readonly years = inject(AcademicYearService);
   /** The year the list follows: the header's viewing year, or the current year for a role without the selector. null = none known (every year is listed). */
   protected readonly followedYear = signal<{ id: number; name: string } | null>(null);
-  /** '' = follow the year; 'all' = every year. This list only. */
+  /** The school's years, loaded only for a role without the header selector (Admission Staff): they pick the year here instead. */
+  private readonly ownYears = signal<AcademicYear[]>([]);
+  /** '' = follow the year; a year id (roles without the header selector) = that year; 'all' = every year. This list only. */
   protected readonly yearScopeControl = new FormControl('', { nonNullable: true });
   private readonly scope = signal('');
-  protected readonly showingAll = computed(() => this.scope() === 'all' || !this.followedYear());
+  protected readonly showingAll = computed(() => this.scope() === 'all' || (!this.scope() && !this.followedYear()));
+  protected readonly shownYearName = computed(() => {
+    const s = this.scope();
+    return s && s !== 'all' ? (this.ownYears().find((y) => String(y.academicYearId) === s)?.yearName ?? '') : (this.followedYear()?.name ?? '');
+  });
   protected readonly yearScopeOptions = computed<SelectOption[]>(() => {
     const y = this.followedYear();
-    return [...(y ? [{ label: y.name, value: '' }] : []), { label: 'All years', value: 'all' }];
+    const others = this.ownYears()
+      .filter((o) => o.academicYearId !== y?.id)
+      .map((o) => ({ label: `${o.yearName} (${yearLabel(o)})`, value: String(o.academicYearId) }));
+    return [...(y ? [{ label: y.name, value: '' }] : []), ...others, { label: 'All years', value: 'all' }];
   });
   protected readonly classOptions = computed<SelectOption[]>(() => this.distinctOptions((a) => [a.appliedClassId, a.appliedClassName]));
   protected readonly sortKey = signal<string | null>('applicationDateText');
@@ -155,9 +165,10 @@ export class AdmissionListComponent implements OnInit {
     });
   }
 
-  /** Admission Staff have no header selector: they follow the school's current year. */
+  /** Admission Staff have no header selector: the list starts on the school's current year and offers the other years itself. */
   private followCurrentYear(): void {
     this.years.list().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef)).subscribe((list) => {
+      this.ownYears.set(list);
       const current = list.find((y) => y.isCurrent);
       this.followedYear.set(current ? { id: current.academicYearId, name: current.yearName } : null);
       this.load();
@@ -190,7 +201,8 @@ export class AdmissionListComponent implements OnInit {
   }
 
   protected load(): void {
-    const academicYearId = this.scope() === 'all' ? undefined : this.followedYear()?.id;
+    const scope = this.scope();
+    const academicYearId = scope === 'all' ? undefined : scope ? Number(scope) : this.followedYear()?.id;
     this.loading.set(true);
     this.loadFailed.set(false);
     this.service

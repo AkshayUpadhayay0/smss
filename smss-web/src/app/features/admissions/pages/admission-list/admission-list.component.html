@@ -20,7 +20,7 @@
       <app-select [options]="yearScopeOptions()" [formControl]="yearScopeControl" />
     </div>
     <span class="year-note" data-year-note>
-      @if (showingAll()) { Showing <b>all years</b> } @else { Academic year <b>{{ followedYear()?.name }}</b> }
+      @if (showingAll()) { Showing <b>all years</b> } @else { Academic year <b>{{ shownYearName() }}</b> }
     </span>
     <span class="count">{{ total() }} {{ total() === 1 ? 'application' : 'applications' }}</span>
   </div>
@@ -32,7 +32,7 @@
     [hasActions]="true"
     [sortKey]="sortKey()"
     [sortDirection]="sortDirection()"
-    [emptyMessage]="loadFailed() ? 'Could not load applications.' : search() || statusFilter() || classFilter() ? 'Nothing matches your filters.' : showingAll() ? 'No applications yet. Click New Application to add the first one.' : 'No applications for ' + followedYear()?.name + '. Choose All years to see other years.'"
+    [emptyMessage]="loadFailed() ? 'Could not load applications.' : search() || statusFilter() || classFilter() ? 'Nothing matches your filters.' : showingAll() ? 'No applications yet. Click New Application to add the first one.' : 'No applications for ' + shownYearName() + '. Choose another year or All years.'"
     (sortChange)="onSort($event)"
   >
     <ng-template #rowActions let-row>
