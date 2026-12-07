@@ -166,7 +166,8 @@ namespace smss_api_service_layer.service
                     CreatedAt = now,
                     UpdatedAt = now
                 };
-                await _repo.AddSchoolWithAdminUserAsync(school, user, subscription, currentYear);
+                var financeCategories = FinanceRules.Suggested(schoolId, FinanceRules.Expense, now).Concat(FinanceRules.Suggested(schoolId, FinanceRules.Income, now)).ToList();
+                await _repo.AddSchoolWithAdminUserAsync(school, user, subscription, currentYear, financeCategories);
 
                 var recipientEmail = school.Contacts.FirstOrDefault(c => c.IsPrimary)?.Email ?? school.Email;
                 var emailSent = false;

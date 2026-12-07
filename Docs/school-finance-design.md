@@ -363,6 +363,8 @@ These replace anything above that says otherwise.
 12. Bulk mark-paid: each salary its own record, per-row results, partial failure reported.
 13. Salary optional at employee creation; payroll flags "salary not set".
 
-**Built:** stage 1 (salary storage, employee form, revision history, leak tests) and stage 2 (payroll). Script 33; not applied to the real database. Category creation (10) belongs to the expense stage and is not built yet.
+**Built:** stage 1 (salary storage, employee form, revision history, leak tests) and stage 2 (payroll). Script 33; not applied to the real database. 
+
+**Built (7 Dec 2026):** stage 3 (categories (10), expenses, other income, bills). Script 34, which also holds the cash book tables of stage 4; not applied to the real database. Suggested categories are added automatically (registration, or first use), not by a button as section 3.1 proposed.
 
 **Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404.

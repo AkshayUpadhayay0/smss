@@ -149,6 +149,20 @@ namespace smss_api_service_layer.service
             return $"{schoolCode}/students/{studentId}/documents/{fileName}";
         }
 
+        public async Task<string> SaveFinanceAttachmentAsync(string schoolCode, long expenseId, Stream content, string extension, CancellationToken ct)
+        {
+            if (!SchoolCodeRules.IsFolderSafe(schoolCode)) throw new InvalidOperationException("School code is not a valid folder name.");
+            if (expenseId <= 0) throw new InvalidOperationException("Expense id is not valid.");
+            var folder = Path.Combine(_privateRootPath, schoolCode, "finance", "expenses", expenseId.ToString());
+            Directory.CreateDirectory(folder);
+
+            var fileName = $"bill_{Guid.NewGuid():N}{extension}";
+            await using var fs = new FileStream(Path.Combine(folder, fileName), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            await content.CopyToAsync(fs, ct);
+
+            return $"{schoolCode}/finance/expenses/{expenseId}/{fileName}";
+        }
+
         public async Task<string> SavePrincipalSignatureAsync(string schoolCode, Stream content, string extension, CancellationToken ct)
         {
             if (!SchoolCodeRules.IsFolderSafe(schoolCode)) throw new InvalidOperationException("School code is not a valid folder name.");

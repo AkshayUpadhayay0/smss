@@ -27,12 +27,19 @@ DECLARE
         'tb_tax_types',              'select jsonb_build_object(''rate_percent'', 5)',
         'tb_employee_salaries',      'select jsonb_build_object(''monthly_amount'', 1000)',
         'tb_salary_payments',        'select jsonb_build_object(''amount'', 1000, ''salary_amount'', 1000, ''period_month'', 1, ''period_year'', 2026, ''payment_mode'', ''Cash'')',
+        'tb_school_expenses',        'select jsonb_build_object(''category_id'', min(category_id), ''category_kind'', ''EXPENSE'', ''amount'', 100, ''payment_mode'', ''Cash'') from tb_finance_categories where school_id = {s} and kind = ''EXPENSE''',
+        'tb_school_incomes',         'select jsonb_build_object(''category_id'', c.category_id, ''category_kind'', ''INCOME'', ''amount'', 100, ''payment_mode'', ''Cash'') from tb_finance_categories c where c.school_id = {s} and c.kind = ''INCOME'' limit 1',
+        'tb_school_finance_settings','select jsonb_build_object(''opening_cash'', 100)',
+        'tb_cash_transfers',         'select jsonb_build_object(''direction'', ''CASH_TO_BANK'', ''amount'', 100)',
         'tb_transfer_certificate_copies', 'select jsonb_build_object(''kind'', ''ORIGINAL'', ''copy_no'', 0)',
         'tb_user_action_tokens',     'select jsonb_build_object(''expires_at'', now() + interval ''1 day'', ''token_hash'', md5({s}) || md5({s} || ''x''))',
         'tb_report_marks',           'select jsonb_build_object(''entry_state'', ''ENTERED'', ''marks'', 1)',
         'tb_report_subject_remarks', 'select jsonb_build_object(''remark'', ''seed remark'')',
         'tb_promotion_items',        'select jsonb_build_object(''skip_reason'', ''seed'', ''decision'', ''LEAVE'')');
 BEGIN
+    -- one finance category of each kind per school (an expense needs an expense category, an income an income one)
+    INSERT INTO public.tb_finance_categories (school_id, kind, category_name)
+    SELECT x, k, 'seed ' || k FROM unnest(p_schools) x, unnest(ARRAY['EXPENSE', 'INCOME']) k ON CONFLICT DO NOTHING;
     -- a second academic year per school (some tables need two different years)
     FOREACH s IN ARRAY p_schools LOOP
         INSERT INTO public.tb_academic_years (school_id, year_name, start_date, end_date, is_current, status_id)

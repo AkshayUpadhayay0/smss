@@ -3,6 +3,16 @@ import { Routes } from '@angular/router';
 // School finance (the school's own money; the Super Admin's company finance is a separate feature). Mounted at the root.
 export const SCHOOL_FINANCE_ROUTES: Routes = [
   {
+    path: 'finance/expenses',
+    data: { kind: 'EXPENSE' },
+    loadComponent: () => import('./pages/finance-book-page/finance-book-page.component').then((m) => m.FinanceBookPageComponent),
+  },
+  {
+    path: 'finance/income',
+    data: { kind: 'INCOME' },
+    loadComponent: () => import('./pages/finance-book-page/finance-book-page.component').then((m) => m.FinanceBookPageComponent),
+  },
+  {
     path: 'finance/payroll',
     loadComponent: () => import('./pages/payroll-page/payroll-page.component').then((m) => m.PayrollPageComponent),
   },

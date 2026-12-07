@@ -1500,3 +1500,13 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - Bulk mark-paid saves each salary separately and reports every row.
 - Closed academic years do not block finance. No period lock.
 - Screens: employee form and employee page (salary), Finance > Payroll (`/finance/payroll`). No mobile screens.
+
+
+## 48. School finance, stage 3: expenses and other income — BUILT, NOT DEPLOYED (scripts 33 and 34, scratch only)
+
+- School Admin and Accountant record, edit and void; everyone else (Principal included) has no access.
+- Categories belong to the school: suggested names are created with a new school (same transaction) and on first use for older schools; renamed or switched off, never deleted. No "Salary" expense category (payroll covers it).
+- No approval step. Amount, date, mode and category are locked: only description and reference can be edited. A mistake is voided with a reason; an entry dated in an earlier month only by the School Admin.
+- Vouchers `EXP-yyyy-nnnn` and `INC-yyyy-nnnn`, never reused. The same submit sent twice saves one entry.
+- An expense can carry up to 3 bill files (PDF or image), kept privately.
+- Closed academic years do not block finance. Screens: Finance > Expenses (`/finance/expenses`), Finance > Other Income (`/finance/income`). No mobile screens.

@@ -99,3 +99,71 @@ export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'Jun
 
 /** Today in the browser's own time zone, as yyyy-MM-dd. */
 export const localToday = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// ---- expenses and other income
+
+export type FinanceKind = 'EXPENSE' | 'INCOME';
+export const FINANCE_MODES = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Card', 'Online'] as const;
+
+export interface FinanceCategory {
+  categoryId: number;
+  kind: FinanceKind;
+  categoryName: string;
+  isActive: boolean;
+}
+
+export interface FinanceAttachment {
+  attachmentId: number;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+}
+
+export interface FinanceEntry {
+  entryId: number;
+  voucherNumber: string;
+  date: string;
+  categoryId: number;
+  categoryName: string;
+  amount: number;
+  party?: string | null;
+  description: string;
+  paymentMode: string;
+  reference?: string | null;
+  status: 'Active' | 'Voided';
+  recordedByName?: string | null;
+  voidedByName?: string | null;
+  voidReason?: string | null;
+  canVoid: boolean;
+  attachments: FinanceAttachment[];
+}
+
+export interface FinanceEntryPage {
+  items: FinanceEntry[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  activeTotal: number;
+}
+
+export interface FinanceEntryRequest {
+  date: string;
+  categoryId: number;
+  amount: number;
+  party: string | null;
+  description: string;
+  paymentMode: string;
+  reference: string | null;
+  requestId: string;
+}
+
+export interface FinanceEntryFilter {
+  from?: string;
+  to?: string;
+  categoryId?: string;
+  mode?: string;
+  status?: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+}

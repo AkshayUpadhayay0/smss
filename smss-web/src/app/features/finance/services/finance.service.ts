@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { BulkPayResult, EmployeeSalary, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { BulkPayResult, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
+const books = (kind: FinanceKind) => `${BASE}/${kind === 'EXPENSE' ? 'expenses' : 'incomes'}`;
 
 /** The signed-in user's own school only: the server takes the school from the token. */
 @Injectable({ providedIn: 'root' })
@@ -32,6 +33,51 @@ export class SchoolFinanceService {
 
   payBulk(header: PaymentHeader, items: PayItem[]): Observable<BulkPayResult> {
     return this.api.post<BulkPayResult>(`${BASE}/payroll/payments/bulk`, { ...header, items });
+  }
+
+  categories(kind: FinanceKind): Observable<FinanceCategory[]> {
+    return this.api.get<FinanceCategory[]>(`${BASE}/categories`, { kind });
+  }
+
+  addCategory(kind: FinanceKind, categoryName: string): Observable<FinanceCategory> {
+    return this.api.post<FinanceCategory>(`${BASE}/categories`, { kind, categoryName });
+  }
+
+  renameCategory(categoryId: number, categoryName: string): Observable<FinanceCategory> {
+    return this.api.put<FinanceCategory>(`${BASE}/categories/${categoryId}`, { categoryName });
+  }
+
+  toggleCategory(categoryId: number): Observable<FinanceCategory> {
+    return this.api.post<FinanceCategory>(`${BASE}/categories/${categoryId}/toggle-status`);
+  }
+
+  entries(kind: FinanceKind, filter: FinanceEntryFilter): Observable<FinanceEntryPage> {
+    const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined && v !== ''));
+    return this.api.get<FinanceEntryPage>(books(kind), params);
+  }
+
+  addEntry(kind: FinanceKind, request: FinanceEntryRequest): Observable<FinanceEntry> {
+    return this.api.post<FinanceEntry>(books(kind), request);
+  }
+
+  editEntry(kind: FinanceKind, entryId: number, description: string, reference: string | null): Observable<FinanceEntry> {
+    return this.api.put<FinanceEntry>(`${books(kind)}/${entryId}`, { description, reference });
+  }
+
+  voidEntry(kind: FinanceKind, entryId: number, reason: string): Observable<FinanceEntry> {
+    return this.api.post<FinanceEntry>(`${books(kind)}/${entryId}/void`, { reason });
+  }
+
+  attachBill(entryId: number, file: File): Observable<FinanceEntry> {
+    return this.api.upload<FinanceEntry>(`${BASE}/expenses/${entryId}/attachments`, file);
+  }
+
+  downloadBill(entryId: number, attachmentId: number): Observable<Blob> {
+    return this.api.download(`${BASE}/expenses/${entryId}/attachments/${attachmentId}/download`);
+  }
+
+  removeBill(entryId: number, attachmentId: number): Observable<FinanceEntry> {
+    return this.api.post<FinanceEntry>(`${BASE}/expenses/${entryId}/attachments/${attachmentId}/remove`);
   }
 
   voidPayment(salaryPaymentId: number, reason: string): Observable<SalaryPayment> {

@@ -249,9 +249,10 @@ A marketing site lives inside the SAME Angular app. Visitors submit Contact Us /
 
 ---
 
-## School finance (stages 1 and 2: salary and payroll)
+## School finance (stages 1 to 3: salary, payroll, expenses and other income)
 Script 33 (`Docs/smss-fin-s1-salary-payroll-RUN-ME.sql`) before this API build. `api/SchoolFinance` is the ONLY thing that returns a school employee's salary (School Admin, Accountant); never add a salary field to an employee DTO, list, report or export
-(`SchoolSalaryLeakTests` fails). Only a School Admin revises; an Accountant can't mark their own salary paid. Decisions and later stages: `Docs/school-finance-design.md` section 8.
+(`SchoolSalaryLeakTests` fails). Only a School Admin revises salaries; an Accountant can't mark or void their own salary payment.
+Script 34 too (registration writes finance categories). Expenses / income: amounts locked, void with reason, earlier month = School Admin only. Decisions and later stages: `Docs/school-finance-design.md` section 8.
 
 ## Production checklist (every new environment)
 - `Cors:AllowedOrigins` includes the website origin(s) (e.g. `https://smss-erp.digital`, plus `www` if used); the API refuses to start without any outside Development. Env: `Cors__AllowedOrigins__0`, `__1`, ...

@@ -94,7 +94,11 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Finance',
     icon: 'file-text',
-    children: [{ label: 'Payroll', route: '/finance/payroll' }],
+    children: [
+      { label: 'Payroll', route: '/finance/payroll' },
+      { label: 'Expenses', route: '/finance/expenses' },
+      { label: 'Other Income', route: '/finance/income' },
+    ],
   },
   {
     label: 'Inventory',

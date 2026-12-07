@@ -62,6 +62,13 @@ table {
   gap: var(--space-2);
 }
 
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
 .muted {
   color: var(--color-text-muted);
 }

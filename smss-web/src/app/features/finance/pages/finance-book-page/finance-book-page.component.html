@@ -1,0 +1,112 @@
+<app-page-header [title]="title()" [subtitle]="isExpense() ? 'Money the school has paid out (salaries are in Payroll)' : 'Money received other than fees'" icon="file-text" [breadcrumbs]="breadcrumbs()">
+  <app-button variant="secondary" (click)="managing.set(true)">Categories</app-button>
+  <app-button (click)="editing.set({ entry: null })">{{ isExpense() ? 'Add expense' : 'Add income' }}</app-button>
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <form class="toolbar" [formGroup]="filters">
+    <div class="filter"><app-input label="From" type="date" formControlName="from" /></div>
+    <div class="filter"><app-input label="To" type="date" formControlName="to" /></div>
+    <div class="filter"><app-select label="Category" [options]="categoryOptions()" formControlName="categoryId" /></div>
+    <div class="filter"><app-select label="Mode" [options]="modeOptions" formControlName="mode" /></div>
+    <div class="filter"><app-select label="Status" [options]="statusOptions" formControlName="status" /></div>
+    <div class="filter"><app-input label="Search" placeholder="Voucher, name, description" formControlName="search" /></div>
+    @if (data(); as d) {
+      <p class="totals">{{ d.totalCount }} entries · Total {{ inr(d.activeTotal) }} (voided not counted)</p>
+    }
+  </form>
+
+  @if (loading() && !data()) {
+    <p class="state">Loading…</p>
+  } @else if (failed()) {
+    <p class="state">Could not load the list. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (!data()?.items?.length) {
+    <p class="state">Nothing found for these filters.</p>
+  } @else {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Voucher</th>
+            <th>Category</th>
+            <th>Details</th>
+            <th>Mode</th>
+            <th class="num">Amount</th>
+            <th aria-label="Actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of data()!.items; track e.entryId) {
+            <tr [attr.data-voucher]="e.voucherNumber">
+              <td>{{ fmt(e.date) }}</td>
+              <td>
+                {{ e.voucherNumber }}
+                @if (e.status === 'Voided') {
+                  <div><span class="pill tone-red">Voided</span></div>
+                }
+              </td>
+              <td>{{ e.categoryName }}</td>
+              <td>
+                <div>{{ e.description }}</div>
+                <div class="muted">
+                  @if (e.party) {
+                    {{ e.party }} ·
+                  }
+                  @if (e.reference) {
+                    Ref {{ e.reference }} ·
+                  }
+                  by {{ e.recordedByName || '—' }}
+                </div>
+                @if (e.status === 'Voided') {
+                  <div class="muted">Voided by {{ e.voidedByName || '—' }}: {{ e.voidReason }}</div>
+                }
+                @for (f of e.attachments; track f.attachmentId) {
+                  <div class="file">
+                    <app-button variant="secondary" size="sm" (click)="download(e, f)">{{ f.fileName }}</app-button>
+                    @if (e.status === 'Active') {
+                      <app-button variant="danger-ghost" size="sm" (click)="removeBill(e, f)">Remove</app-button>
+                    }
+                  </div>
+                }
+              </td>
+              <td>{{ e.paymentMode }}</td>
+              <td class="num">{{ inr(e.amount) }}</td>
+              <td>
+                @if (e.status === 'Active') {
+                  <div class="actions">
+                    @if (isExpense() && e.attachments.length < 3) {
+                      <input #picker type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp" (change)="attach(e, $event)" />
+                      <app-button variant="secondary" size="sm" [disabled]="busy()" (click)="picker.click()">Attach bill</app-button>
+                    }
+                    <app-button variant="secondary" size="sm" (click)="editing.set({ entry: e })">Edit</app-button>
+                    @if (e.canVoid) {
+                      <app-button variant="danger-ghost" size="sm" (click)="voiding.set(e)">Void</app-button>
+                    }
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [currentPage]="page()" [totalItems]="data()!.totalCount" [pageSize]="pageSize()" (pageChange)="goTo($event)" (pageSizeChange)="resize($event)" />
+  }
+</app-card>
+
+@if (editing(); as ed) {
+  <app-finance-entry-modal [kind]="kind()" [categories]="categories()" [entry]="ed.entry" (saved)="load()" (closed)="editing.set(null)" />
+}
+@if (managing()) {
+  <app-finance-categories-modal [kind]="kind()" [categories]="categories()" (changed)="categoriesChanged()" (closed)="managing.set(false)" />
+}
+@if (voiding(); as v) {
+  <app-void-reason-modal
+    [title]="isExpense() ? 'Void expense' : 'Void income'"
+    [prompt]="'Void ' + v.voucherNumber + ' (' + inr(v.amount) + ')? It stays on record, marked Voided, and no longer counts in any total.'"
+    [busy]="voidBusy()"
+    (confirmed)="confirmVoid($event)"
+    (closed)="voiding.set(null)"
+  />
+}
