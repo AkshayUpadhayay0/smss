@@ -299,6 +299,26 @@ namespace smss_api_tests
         }
 
         [DbFact]
+        public async Task An_accountant_cannot_void_their_own_salary_payment_but_a_school_admin_can()
+        {
+            using var db = World();
+            await SetSalary(db, OwnEmployee, 20000, new DateOnly(2020, 1, 1));
+            await SetSalary(db, Emp, 18000, new DateOnly(2020, 1, 1));
+            var own = (await Payroll(db).PayAsync(School, Req(OwnEmployee, 20000), Admin, true, default)).Data!;
+            var other = (await Payroll(db).PayAsync(School, Req(Emp, 18000), Admin, true, default)).Data!;
+
+            Assert.False((await Row(db, OwnEmployee, user: Accountant, admin: false)).Payment!.CanVoid);
+            Assert.True((await Row(db, Emp, user: Accountant, admin: false)).Payment!.CanVoid);
+            var refused = await Payroll(db).VoidAsync(School, own.SalaryPaymentId, new FinanceVoidRequest { Reason = "mine" }, Accountant, false, default);
+            Assert.Equal(403, refused.StatusCode);
+            Assert.Equal(PayrollService.OwnVoidMessage, refused.Message);
+            Assert.Equal(2, db.Scalar<long>("select count(*) from tb_salary_payments where status = 'Active'"));
+
+            Assert.True((await Payroll(db).VoidAsync(School, other.SalaryPaymentId, new FinanceVoidRequest { Reason = "someone else's" }, Accountant, false, default)).Status);
+            Assert.True((await Payroll(db).VoidAsync(School, own.SalaryPaymentId, new FinanceVoidRequest { Reason = "admin" }, Accountant, true, default)).Status);
+        }
+
+        [DbFact]
         public async Task Bulk_pay_records_each_salary_on_its_own_and_reports_every_row()
         {
             using var db = World();

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ namespace smss_api_tests
     /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController.
     /// Three guards: (1) only the named source files touch the salary tables; (2) no response type outside school finance has a salary member;
     /// (3) every signed-in GET of the whole API is called, as every role, on a database holding a distinctive salary and payment, and the answers are searched for them.
+    /// Plus: the answers of the writes that handle salary, as every role; and the application log and error messages, on success, refusal and database failure.
     /// </summary>
     public class SchoolSalaryLeakTests
     {
@@ -70,14 +72,16 @@ namespace smss_api_tests
         private static readonly string[] Roles = { "Student", "Guardian", "Teacher", "Accountant", "Admission Staff", "Store Keeper", "Driver", "Principal", "School Admin", "Super Admin" };
         private static readonly string[] Needles = { "87654.32", "87654", "86123.45", "86123" };
 
-        private static ServiceProvider Services(TaxDb db)
+        private static ServiceProvider Services(TaxDb db, ILoggerProvider? log = null)
         {
             var s = new ServiceCollection();
-            s.AddLogging();
+            s.AddLogging(b => { if (log != null) b.SetMinimumLevel(LogLevel.Trace).AddProvider(log); });
             s.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
             s.AddSingleton(TimeProvider.System);
             s.AddOptions();
-            s.AddScoped(_ => db.Ctx());
+            if (log == null) s.AddScoped(_ => db.Ctx());
+            else   // EF Core's own log lines (the SQL it runs and its failures) go to the same capture, configured as the app configures it
+                s.AddScoped(sp => new dbContext(new DbContextOptionsBuilder<dbContext>().UseNpgsql(db.Conn).UseLoggerFactory(sp.GetRequiredService<ILoggerFactory>()).Options));
             s.AddMemoryCache();
             s.AddHttpClient();
             var assemblies = new[] { typeof(ApiResponse<object>).Assembly, typeof(dbContext).Assembly, typeof(AuthController).Assembly };
@@ -93,6 +97,164 @@ namespace smss_api_tests
                 else s.AddScoped(i, _ => typeof(Fake).GetMethod("Of")!.MakeGenericMethod(i).Invoke(null, new object?[] { null })!);
             }
             return s.BuildServiceProvider();
+        }
+
+        private sealed class Capture : ILoggerProvider, ILogger
+        {
+            public readonly System.Collections.Concurrent.ConcurrentQueue<string> Lines = new();
+            public ILogger CreateLogger(string categoryName) => this;
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull { Lines.Enqueue("scope: " + state); return null; }
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> formatter)
+            {
+                var values = state is IEnumerable<KeyValuePair<string, object?>> kv ? string.Join(" ", kv.Select(x => $"{x.Key}={x.Value}")) : state?.ToString();
+                Lines.Enqueue($"{level} {formatter(state, ex)} | {values} | {ex}");
+            }
+            public void Dispose() { }
+        }
+
+        private static async Task<(int Code, string Body)> Call<T>(ServiceProvider provider, string role, Func<T, Task<IActionResult>> action) where T : ControllerBase
+        {
+            using var scope = provider.CreateScope();
+            var c = ActivatorUtilities.CreateInstance<T>(scope.ServiceProvider);
+            c.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "121"), new Claim("school_id", School), new Claim(ClaimTypes.Role, role) }, "test")),
+                    RequestServices = scope.ServiceProvider
+                }
+            };
+            var result = await action(c);
+            var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            return result switch
+            {
+                ObjectResult o => (o.StatusCode ?? 200, JsonSerializer.Serialize(o.Value, json)),
+                StatusCodeResult s => (s.StatusCode, ""),
+                _ => (0, "")
+            };
+        }
+
+        private static EmployeeRequest Form(TaxDb db, string email, decimal salary, DateOnly? from = null) => new()
+        {
+            DesignationId = db.Scalar<long>($"select min(designation_id) from tb_employee_designations where school_id = '{School}'"),
+            DepartmentId = db.Scalar<long>($"select min(department_id) from tb_employee_departments where school_id = '{School}'"),
+            EmployeeType = "Teaching", FirstName = "Leak", LastName = "Check", DateOfBirth = new DateOnly(1990, 1, 1), MobileNumber = "9876500000", Email = email,
+            Address = "Street 1", DateOfJoining = new DateOnly(2021, 4, 1), MonthlySalary = salary, SalaryEffectiveFrom = from
+        };
+
+        private static bool HasSalary(string text) => text.Contains("87654") || text.Contains("86123");
+
+        /// <summary>Every write that handles salary, as every role, on success and refusal; then again with the database failing. Returns each answer.</summary>
+        private static async Task<List<(string Action, string Role, int Code, string Body)>> RunWrites(TaxDb db, ServiceProvider provider)
+        {
+            var today = SchoolClock.Today();
+            var answers = new List<(string, string, int, string)>();
+            async Task Add<T>(string action, string role, Func<T, Task<IActionResult>> run) where T : ControllerBase
+            {
+                var (code, body) = await Call(provider, role, run);
+                answers.Add((action, role, code, body));
+            }
+            PaySalaryRequest Pay(string employee, decimal amount, string? note = null) => new()
+            { EmployeeId = employee, Month = today.Month, Year = today.Year, Amount = amount, PaymentDate = today, PaymentMode = "Cash", DifferenceNote = note };
+
+            var n = 0;
+            foreach (var role in Roles)
+            {
+                // employee create and update, with a salary in the request
+                await Add<EmployeeController>("Employee.Create", role, c => c.Create(Form(db, $"leak{++n}@x.test", 87654.32m), default));
+                var made = db.Scalar<string>("select coalesce(max(employee_id), '') from tb_employees where email like 'leak%'");
+                var target = made.Length > 0 ? made : Emp;
+                await Add<EmployeeController>("Employee.Update", role, c => c.Update(target, Form(db, "upd" + target + "@x.test", 86123.45m, today), default));
+                await Add<EmployeeController>("Employee.Update.sameDate", role, c => c.Update(target, Form(db, "upd" + target + "@x.test", 87654m, today), default));   // refused: that date has a salary
+                // payroll: mark paid, again (refused), a different amount without a note (refused), bulk, void, void again (refused)
+                await Add<SchoolFinanceController>("Payroll.Pay", role, c => c.Pay(Pay(target, 86123.45m, "adjusted"), default));
+                await Add<SchoolFinanceController>("Payroll.Pay.twice", role, c => c.Pay(Pay(target, 86123.45m, "adjusted"), default));
+                await Add<SchoolFinanceController>("Payroll.Pay.noNote", role, c => c.Pay(Pay(Emp, 86123m), default));
+                await Add<SchoolFinanceController>("Payroll.PayBulk", role, c => c.PayBulk(new BulkPaySalaryRequest
+                {
+                    Month = today.Month, Year = today.Year, PaymentDate = today, PaymentMode = "Cash",
+                    Items = new() { new() { EmployeeId = Emp, Amount = 87654.32m }, new() { EmployeeId = target, Amount = 86123.45m }, new() { EmployeeId = "NOPE", Amount = 87654.32m } }
+                }, default));
+                var payment = db.Scalar<long>("select coalesce(max(salary_payment_id), 0) from tb_salary_payments where status = 'Active'");
+                await Add<SchoolFinanceController>("Payroll.Void", role, c => c.VoidPayment(payment, new FinanceVoidRequest { Reason = "check" }, default));
+                await Add<SchoolFinanceController>("Payroll.Void.twice", role, c => c.VoidPayment(payment, new FinanceVoidRequest { Reason = "check" }, default));
+            }
+            return answers;
+        }
+
+        private static TaxDb WriteWorld()
+        {
+            var db = new TaxDb();
+            db.Exec($"update tb_employees set date_of_joining = date '2020-01-01', date_of_leaving = null where employee_id = '{Emp}'");
+            db.Exec($"insert into tb_employee_salaries (school_id, employee_id, monthly_amount, effective_from, recorded_by) values ('{School}', '{Emp}', 87654.32, '2020-01-01', 121)");
+            return db;
+        }
+
+        [DbFact]
+        public async Task The_answers_of_the_salary_writes_carry_it_only_in_payroll_for_admin_and_accountant_and_never_in_a_message()
+        {
+            using var db = WriteWorld();
+            using var provider = Services(db);
+            var answers = await RunWrites(db, provider);
+
+            foreach (var (action, role, code, body) in answers)
+            {
+                var finance = role is "School Admin" or "Accountant";
+                if (action.StartsWith("Employee")) Assert.False(HasSalary(body), $"{action} as {role} returned the salary: {body}");   // nobody, not even the School Admin
+                else if (!finance) { Assert.True(code == 403, $"{action} as {role}: {code}"); Assert.False(HasSalary(body), $"{action} as {role}: {body}"); }
+                if (code >= 400) Assert.False(HasSalary(body), $"an error answer of {action} as {role} names an amount: {body}");
+                if (code > 0 && body.Length > 0) Assert.False(HasSalary(JsonDocument.Parse(body).RootElement.GetProperty("message").GetString()!), $"{action} as {role}: the message names an amount");
+            }
+            // not vacuous: the writes really happened, and payroll really answered the two roles with the amounts
+            Assert.Contains(answers, a => a.Action == "Employee.Create" && a.Role == "School Admin" && a.Code == 201);
+            Assert.Contains(answers, a => a.Action == "Employee.Update" && a.Role == "School Admin" && a.Code == 200);
+            Assert.Contains(answers, a => a.Action == "Employee.Update.sameDate" && a.Role == "School Admin" && a.Code == 409);
+            foreach (var role in new[] { "School Admin", "Accountant" })
+            {
+                Assert.Contains(answers, a => a.Action.StartsWith("Payroll.Pay") && a.Role == role && a.Code == 201 && HasSalary(a.Body));
+                Assert.Contains(answers, a => a.Action == "Payroll.Void" && a.Role == role && a.Code == 200 && HasSalary(a.Body));
+                Assert.Contains(answers, a => a.Action == "Payroll.PayBulk" && a.Role == role && a.Code == 200);
+            }
+        }
+
+        [DbFact]
+        public async Task The_application_log_never_holds_a_salary_amount_even_when_the_database_fails()
+        {
+            using var db = WriteWorld();
+            var log = new Capture();
+            using var provider = Services(db, log);
+            await RunWrites(db, provider);
+            await Call<SchoolFinanceController>(provider, "School Admin", c => c.AddSalary(Emp, new SalaryRevisionRequest { MonthlyAmount = 86123.45m, EffectiveFrom = new DateOnly(2022, 1, 1) }, default));
+
+            // now the database itself refuses the rows: PostgreSQL's error detail holds the whole failing row, amounts included
+            db.Exec("alter table tb_employee_salaries add constraint zz_fail check (monthly_amount <> 87654.32) not valid; alter table tb_salary_payments add constraint zz_fail check (amount <> 86123.45) not valid; update tb_salary_payments set status = status where false");
+            var today = SchoolClock.Today();
+            var failures = new[]
+            {
+                await Call<EmployeeController>(provider, "School Admin", c => c.Create(Form(db, "boom@x.test", 87654.32m), default)),
+                await Call<SchoolFinanceController>(provider, "School Admin", c => c.AddSalary(Emp, new SalaryRevisionRequest { MonthlyAmount = 87654.32m, EffectiveFrom = new DateOnly(2023, 1, 1) }, default)),
+                await Call<SchoolFinanceController>(provider, "School Admin", c => c.Pay(new PaySalaryRequest { EmployeeId = Emp, Month = today.Month == 1 ? 12 : today.Month - 1, Year = today.Month == 1 ? today.Year - 1 : today.Year, Amount = 86123.45m, PaymentDate = today, PaymentMode = "Cash", DifferenceNote = "n" }, default)),
+            };
+            foreach (var (code, body) in failures) { Assert.True(code == 500, $"{code} {body}"); Assert.False(HasSalary(body), body); }
+
+            var lines = log.Lines.ToList();
+            var bad = lines.Where(HasSalary).Take(3).ToList();
+            Assert.True(bad.Count == 0, "A salary amount reached the log: " + string.Join(" || ", bad));
+            // not vacuous: EF's SQL and the three failures were captured
+            Assert.Contains(lines, l => l.Contains("tb_employee_salaries"));
+            Assert.Contains(lines, l => l.StartsWith("Error") && l.Contains("zz_fail"));
+        }
+
+        [Fact]
+        public void The_app_never_asks_for_parameter_values_error_detail_or_request_bodies_in_its_logs()
+        {
+            var risky = new System.Text.RegularExpressions.Regex(@"EnableSensitiveDataLogging|Include\s*Error\s*Detail|IncludeErrorDetail|UseHttpLogging|AddHttpLogging|UseW3CLogging");
+            var offenders = new[] { "smss-api", "smss-api-service-layer", "smss-api-db-layer" }
+                .SelectMany(p => Directory.EnumerateFiles(Path.Combine(Root(), p), "*.*", SearchOption.AllDirectories))
+                .Where(f => (f.EndsWith(".cs") || (f.EndsWith(".json") && Path.GetFileName(f).StartsWith("appsettings"))) && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+                .Where(f => risky.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
+            Assert.True(offenders.Count == 0, "These would put salary values into logs: " + string.Join(", ", offenders));
         }
 
         private static object? Argument(ParameterInfo p, DateOnly today, long sectionId, long yearId)

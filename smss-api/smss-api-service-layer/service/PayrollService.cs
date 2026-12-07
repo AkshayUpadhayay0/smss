@@ -11,12 +11,13 @@ namespace smss_api_service_layer.service
 {
     /// <summary>
     /// Monthly payroll (Docs/school-finance-design.md). The School Admin and the Accountant pay and void, with two limits on a caller who is not a School Admin:
-    /// they can't mark their OWN salary paid, and they can't void an entry dated in an earlier month. No automatic pro-rating. Closed academic years play no part.
+    /// they can't mark their OWN salary paid or void their own salary payment, and they can't void an entry dated in an earlier month. No automatic pro-rating. Closed academic years play no part.
     /// </summary>
     public class PayrollService : IPayrollService
     {
         private const string OneActiveIndex = "uq_tb_salary_payments_one_active_per_month";
         public const string OwnSalaryMessage = "You can't mark your own salary as paid. Ask the School Admin.";
+        public const string OwnVoidMessage = "You can't void your own salary payment. Ask the School Admin.";
         public const string NotSetMessage = "Salary not set for this month. Add a salary that is effective by the end of the month.";
         public const string AlreadyPaidMessage = "This month's salary is already marked paid for this employee.";
         public const string EarlierMonthVoidMessage = "This entry is dated in an earlier month: only a School Admin can void it.";
@@ -58,8 +59,8 @@ namespace smss_api_service_layer.service
                     {
                         EmployeeId = e.EmployeeId, EmployeeName = Name(e), DesignationName = e.DesignationName,
                         SalaryAmount = salary?.MonthlyAmount, IsOwn = IsOwn(ownId, e.EmployeeId),
-                        Payment = paid == null ? null : Map(paid, names, isSchoolAdmin, today),
-                        VoidedPayments = own.Where(p => p.Status == SalaryRules.Voided).Select(p => Map(p, names, isSchoolAdmin, today)).ToList()
+                        Payment = paid == null ? null : Map(paid, names, isSchoolAdmin, today, IsOwn(ownId, e.EmployeeId)),
+                        VoidedPayments = own.Where(p => p.Status == SalaryRules.Voided).Select(p => Map(p, names, isSchoolAdmin, today, false)).ToList()
                     };
 
                     if (e.DateOfJoining > first && e.DateOfJoining <= last) row.Notices.Add($"Joined on {e.DateOfJoining:dd MMM yyyy}");
@@ -148,7 +149,7 @@ namespace smss_api_service_layer.service
                 await tx.CommitAsync(ct);
 
                 var names = await _repo.GetUserNamesAsync(new[] { userId }, ct);
-                return Result(201, "Salary marked paid.", Map(payment, names, isSchoolAdmin, today));
+                return Result(201, "Salary marked paid.", Map(payment, names, isSchoolAdmin, today, IsOwn(await _repo.GetUserLoginIdAsync(schoolId, userId, ct), payment.EmployeeId)));
             }
             catch (DbUpdateException ex) when ((ex.InnerException as PostgresException)?.ConstraintName == OneActiveIndex)
             {
@@ -198,6 +199,7 @@ namespace smss_api_service_layer.service
                 var payment = await _repo.GetPaymentForUpdateAsync(schoolId, salaryPaymentId, ct);
                 if (payment == null) return Result<SalaryPaymentDto>(404, "Salary payment not found.", null);
                 if (payment.Status == SalaryRules.Voided) return Result<SalaryPaymentDto>(404, $"{payment.VoucherNumber} has already been voided.", null);
+                if (!isSchoolAdmin && IsOwn(await _repo.GetUserLoginIdAsync(schoolId, userId, ct), payment.EmployeeId)) return Result<SalaryPaymentDto>(403, OwnVoidMessage, null);
                 if (!isSchoolAdmin && MonthOf(payment.PaymentDate) < MonthOf(today)) return Result<SalaryPaymentDto>(403, EarlierMonthVoidMessage, null);
 
                 payment.Status = SalaryRules.Voided;
@@ -209,7 +211,7 @@ namespace smss_api_service_layer.service
                 await tx.CommitAsync(ct);
 
                 var names = await _repo.GetUserNamesAsync(new[] { userId, payment.RecordedBy }.Distinct().ToList(), ct);
-                return Result(200, $"{payment.VoucherNumber} voided.", Map(payment, names, isSchoolAdmin, today));
+                return Result(200, $"{payment.VoucherNumber} voided.", Map(payment, names, isSchoolAdmin, today, false));
             }
             catch (Exception ex) { return Error<SalaryPaymentDto>(ex, "voiding a salary payment"); }
         }
@@ -246,13 +248,13 @@ namespace smss_api_service_layer.service
         private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         private static string Name(PayrollEmployeeRow e) => string.Join(' ', new[] { e.FirstName, e.MiddleName, e.LastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-        private static SalaryPaymentDto Map(TbSalaryPayment p, Dictionary<long, string> names, bool isSchoolAdmin, DateOnly today) => new()
+        private static SalaryPaymentDto Map(TbSalaryPayment p, Dictionary<long, string> names, bool isSchoolAdmin, DateOnly today, bool isOwn) => new()
         {
             SalaryPaymentId = p.SalaryPaymentId, VoucherNumber = p.VoucherNumber, Amount = p.Amount, SalaryAmount = p.SalaryAmount, DifferenceNote = p.DifferenceNote,
             PaymentDate = p.PaymentDate, PaymentMode = p.PaymentMode, Reference = p.Reference, Remarks = p.Remarks, Status = p.Status,
             RecordedByName = names.GetValueOrDefault(p.RecordedBy), VoidedByName = p.VoidedBy is long v ? names.GetValueOrDefault(v) : null,
             VoidedAt = p.VoidedAt, VoidReason = p.VoidReason,
-            CanVoid = p.Status == SalaryRules.Active && (isSchoolAdmin || MonthOf(p.PaymentDate) >= MonthOf(today))
+            CanVoid = p.Status == SalaryRules.Active && (isSchoolAdmin || (!isOwn && MonthOf(p.PaymentDate) >= MonthOf(today)))
         };
 
         private static ApiResponse<T> Result<T>(int code, string message, T? data) =>

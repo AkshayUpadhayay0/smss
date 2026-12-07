@@ -75,7 +75,7 @@ namespace smss_api.Controllers
             return Reply(await _payroll.PayBulkAsync(User.GetSchoolId(), request, userId, User.IsSchoolAdmin(), ct));
         }
 
-        // POST api/SchoolFinance/payroll/payments/{salaryPaymentId}/void   Body: { reason }   (dated in an earlier month: School Admin only)
+        // POST api/SchoolFinance/payroll/payments/{salaryPaymentId}/void   Body: { reason }   (the Accountant's own, or dated in an earlier month: School Admin only)
         [HttpPost("payroll/payments/{salaryPaymentId:long}/void")]
         public async Task<IActionResult> VoidPayment(long salaryPaymentId, [FromBody] FinanceVoidRequest request, CancellationToken ct)
         {

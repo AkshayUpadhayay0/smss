@@ -1491,7 +1491,7 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 | See salaries and payroll | yes | yes | no |
 | Set, revise, void a salary | yes | no | no |
 | Mark a salary paid (single or bulk) | yes, own included | yes, not their own | no |
-| Void a payment dated this month | yes | yes | no |
+| Void a payment dated this month | yes | yes, not their own | no |
 | Void a payment dated in an earlier month | yes, with reason | no | no |
 
 - A salary is a history of revisions (amount + effective from). A revision is never edited, only voided with a reason. Salary is optional on the employee form; payroll shows "salary not set".
