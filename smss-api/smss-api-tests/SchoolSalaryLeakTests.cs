@@ -174,7 +174,7 @@ namespace smss_api_tests
             _out.WriteLine($"{answered.Count} GET actions answered 2xx; controllers not built: {string.Join(", ", unbuildable)}");
             Assert.True(leaks.Count == 0, "SALARY LEAK: " + string.Join("; ", leaks));
             // the sweep is not vacuous: the salary really is there where it should be, and the employee-returning endpoints really answered
-            Assert.Equal(new[] { "SchoolFinanceController.GetSalary" }, allowedSeen.OrderBy(x => x));
+            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary" }, allowedSeen.OrderBy(x => x));
             var mustAnswer = new[]
             {
                 "EmployeeController.List", "EmployeeController.Get", "EmployeeController.GetMe", "EmployeeController.GetLookups", "EmployeeController.GetDocuments",

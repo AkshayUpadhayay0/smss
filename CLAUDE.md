@@ -249,6 +249,10 @@ A marketing site lives inside the SAME Angular app. Visitors submit Contact Us /
 
 ---
 
+## School finance (stages 1 and 2: salary and payroll)
+Script 33 (`Docs/smss-fin-s1-salary-payroll-RUN-ME.sql`) before this API build. `api/SchoolFinance` is the ONLY thing that returns a school employee's salary (School Admin, Accountant); never add a salary field to an employee DTO, list, report or export
+(`SchoolSalaryLeakTests` fails). Only a School Admin revises; an Accountant can't mark their own salary paid. Decisions and later stages: `Docs/school-finance-design.md` section 8.
+
 ## Production checklist (every new environment)
 - `Cors:AllowedOrigins` includes the website origin(s) (e.g. `https://smss-erp.digital`, plus `www` if used); the API refuses to start without any outside Development. Env: `Cors__AllowedOrigins__0`, `__1`, ...
 - `siteUrl` (and `apiUrl`) set to the real values in the production environment file (`src/environments/environment.ts`); build with `npm run build`.

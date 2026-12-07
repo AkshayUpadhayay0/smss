@@ -88,3 +88,19 @@ A new action without `[Authorize]` fails `Every_action_has_explicit_authorizatio
 | `POST api/StudentLeave/my/{id}/cancel` | 404 "Leave request not found." (already so) |
 
 Not covered, because no student or leave-request id is involved: the section-id routes (`GET api/Attendance/section/{sectionId}`, the monthly report, submit, the leave list by section) still tell a section that is not the caller's from one that does not exist.
+
+## 6. School finance: salary and payroll (5 Dec 2026)
+
+7 new actions in 1 new controller (`SchoolFinanceController`), so the totals in section 1 grow to 561 actions and 91 controllers. All need a signed-in user; the school and the recording user come from the token; another school's id answers 404.
+
+| Call | Allowed |
+|---|---|
+| `GET api/SchoolFinance/salaries/{employeeId}` | School Admin, Accountant |
+| `POST api/SchoolFinance/salaries/{employeeId}`, `POST api/SchoolFinance/salaries/revisions/{salaryId}/void` | School Admin |
+| `GET api/SchoolFinance/payroll` | School Admin, Accountant |
+| `POST api/SchoolFinance/payroll/payments`, `.../payments/bulk` | School Admin, Accountant (not the Accountant's own salary) |
+| `POST api/SchoolFinance/payroll/payments/{id}/void` | School Admin, Accountant (an entry dated in an earlier month: School Admin only) |
+
+`POST/PUT api/Employee` (School Admin) accept an optional write-only `monthlySalary` and `salaryEffectiveFrom`.
+
+**Salary is returned nowhere else.** `SchoolSalaryLeakTests`: (1) only the listed source files touch the salary tables; (2) no DTO outside school finance has a salary member (the two write-only request fields aside); (3) every GET action of every controller is called as each role against seeded salaries and the answers are searched for the amounts: only the salary and payroll reads for School Admin and Accountant contain them. Not covered by (3): non-GET answers (covered by (1) and (2)). The Principal gets no salary data; totals-only reporting comes with a later stage.

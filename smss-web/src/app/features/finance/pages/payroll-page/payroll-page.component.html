@@ -1,0 +1,107 @@
+<app-page-header title="Payroll" subtitle="Salaries month by month" icon="file-text" [breadcrumbs]="breadcrumbs">
+  @if (selected().size) {
+    <app-button (click)="paySelected()">Mark {{ selected().size }} paid</app-button>
+  }
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    <div class="filter"><app-select label="Month" [options]="monthOptions" [formControl]="monthControl" /></div>
+    <div class="filter"><app-select label="Year" [options]="yearOptions" [formControl]="yearControl" /></div>
+    @if (data(); as d) {
+      <p class="totals">Paid {{ d.paidCount }} ({{ inr(d.paidAmount) }}) · Unpaid {{ d.unpaidCount }} ({{ inr(d.unpaidAmount) }}) · Salary not set {{ d.salaryNotSetCount }}</p>
+    }
+  </div>
+
+  @if (data()?.voidedAfterMonthCount) {
+    <p class="notice" role="status">
+      {{ data()!.voidedAfterMonthCount }} salary payment(s) listed here were voided in a later month than their payment date, so that earlier month's totals have changed.
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="state">Loading payroll…</p>
+  } @else if (failed()) {
+    <p class="state">Could not load the payroll. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (!data()?.rows?.length) {
+    <p class="state">No employees for this month.</p>
+  } @else {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" aria-label="Select all payable" [checked]="allSelected()" [disabled]="!payable().length" (change)="toggleAll()" /></th>
+            <th>Employee</th>
+            <th class="num">Salary</th>
+            <th>Status</th>
+            <th>Details</th>
+            <th aria-label="Actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of data()!.rows; track r.employeeId) {
+            <tr [attr.data-employee]="r.employeeId">
+              <td>
+                @if (r.canPay) {
+                  <input type="checkbox" [attr.aria-label]="'Select ' + r.employeeName" [checked]="selected().has(r.employeeId)" (change)="toggle(r.employeeId)" />
+                }
+              </td>
+              <td>
+                <strong>{{ r.employeeName }}</strong>
+                <div class="muted">{{ r.employeeId }} · {{ r.designationName }}</div>
+              </td>
+              <td class="num">{{ r.salaryAmount === null || r.salaryAmount === undefined ? '—' : inr(r.salaryAmount) }}</td>
+              <td><span class="pill tone-{{ tone[r.status] }}">{{ label[r.status] }}</span></td>
+              <td>
+                @if (r.payment; as p) {
+                  <div>{{ inr(p.amount) }} on {{ fmt(p.paymentDate) }} · {{ p.paymentMode }} · {{ p.voucherNumber }}</div>
+                  @if (p.differenceNote) {
+                    <div class="muted">{{ p.differenceNote }}</div>
+                  }
+                }
+                @if (r.blockedReason) {
+                  <div class="muted">{{ r.blockedReason }}</div>
+                }
+                @for (n of r.notices; track n) {
+                  <div class="muted">{{ n }}</div>
+                }
+                @for (v of r.voidedPayments; track v.salaryPaymentId) {
+                  <div class="muted">{{ v.voucherNumber }} ({{ inr(v.amount) }}) voided by {{ v.voidedByName || '—' }}: {{ v.voidReason }}</div>
+                }
+              </td>
+              <td>
+                <div class="actions">
+                  @if (r.canPay) {
+                    <app-button size="sm" (click)="pay([r])">Mark paid</app-button>
+                  }
+                  @if (r.payment?.canVoid) {
+                    <app-button variant="danger-ghost" size="sm" (click)="voiding.set({ row: r, payment: r.payment! })">Void</app-button>
+                  }
+                  @if (canRevise()) {
+                    <app-button variant="secondary" size="sm" (click)="revising.set(r)">{{ r.salaryAmount ? 'Revise salary' : 'Set salary' }}</app-button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</app-card>
+
+@if (paying(); as p) {
+  <app-pay-salary-modal [rows]="p.rows" [month]="p.month" [year]="p.year" (saved)="load()" (closed)="paying.set(null)" />
+}
+@if (revising(); as r) {
+  <app-salary-revision-modal [employeeId]="r.employeeId" [employeeName]="r.employeeName" (saved)="onRevised()" (closed)="revising.set(null)" />
+}
+@if (voiding(); as v) {
+  <app-void-reason-modal
+    title="Void salary payment"
+    [prompt]="'Void ' + v.payment.voucherNumber + ' (' + inr(v.payment.amount) + ' to ' + v.row.employeeName + ')? It stays on record, marked Voided, and the month can be paid again.'"
+    [busy]="voidBusy()"
+    (confirmed)="confirmVoid($event)"
+    (closed)="voiding.set(null)"
+  />
+}

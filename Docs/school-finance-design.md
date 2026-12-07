@@ -344,3 +344,25 @@ S1 to S3 come first so that S4 has data to show. Refunds are late because they a
 - The role reach of the existing `ClassTeacher/Check` and `Timetable` teacher-grid endpoints is enforced inside their services; those rules were not re-read. They return no salary data either way.
 - Cheque bounce handling for fees relies on the existing void and was not exercised.
 - Tax and accounting treatment (GST on income, statutory payroll) is not covered and needs the owner's accountant if it matters.
+
+## 8. Owner decisions (5 Dec 2026) and what is built
+
+These replace anything above that says otherwise.
+
+1. No expense approval in v1 (every entry records who made it; a void needs a reason).
+2. Principal: summary totals only, never a per-employee salary.
+3. Both financial year (April to March by default) and academic year.
+4. **Changed:** only the School Admin revises salaries. An Accountant cannot mark their own salary paid; the School Admin may pay their own.
+5. No bank accounts in v1, but the cash book has an opening balance and "deposited to bank / withdrawn from bank" entries.
+6. Salary slips in v1, printed from the browser, last stage.
+7. **Changed:** refunds are built; dues stay unchanged; School Admin only with a reason; never above the unrefunded amount; voiding a payment with an active refund is refused.
+8. No period lock. Voiding an entry dated in an earlier month needs the School Admin and a reason; reports show a notice.
+9. Combined read-only query; no copied transactions table; no double entry.
+10. Per-school categories with suggested names, created at school registration (same transaction) and lazily for existing schools.
+11. No automatic pro-rating; the amount is editable with a note.
+12. Bulk mark-paid: each salary its own record, per-row results, partial failure reported.
+13. Salary optional at employee creation; payroll flags "salary not set".
+
+**Built:** stage 1 (salary storage, employee form, revision history, leak tests) and stage 2 (payroll). Script 33; not applied to the real database. Category creation (10) belongs to the expense stage and is not built yet.
+
+**Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404.
