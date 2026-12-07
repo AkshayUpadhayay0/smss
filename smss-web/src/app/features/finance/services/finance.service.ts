@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { BulkPayResult, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const books = (kind: FinanceKind) => `${BASE}/${kind === 'EXPENSE' ? 'expenses' : 'incomes'}`;
@@ -78,6 +78,31 @@ export class SchoolFinanceService {
 
   removeBill(entryId: number, attachmentId: number): Observable<FinanceEntry> {
     return this.api.post<FinanceEntry>(`${BASE}/expenses/${entryId}/attachments/${attachmentId}/remove`);
+  }
+
+  transactions(filter: LedgerFilter): Observable<LedgerPage> {
+    const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined && v !== '' && v !== false));
+    return this.api.get<LedgerPage>(`${BASE}/transactions`, params);
+  }
+
+  cashBook(date: string): Observable<CashBook> {
+    return this.api.get<CashBook>(`${BASE}/cashbook`, { date });
+  }
+
+  settings(): Observable<FinanceSettings> {
+    return this.api.get<FinanceSettings>(`${BASE}/settings`);
+  }
+
+  saveSettings(openingCash: number, openingDate: string): Observable<FinanceSettings> {
+    return this.api.put<FinanceSettings>(`${BASE}/settings`, { openingCash, openingDate });
+  }
+
+  addTransfer(request: CashTransferRequest): Observable<CashTransfer> {
+    return this.api.post<CashTransfer>(`${BASE}/transfers`, request);
+  }
+
+  voidTransfer(transferId: number, reason: string): Observable<CashTransfer> {
+    return this.api.post<CashTransfer>(`${BASE}/transfers/${transferId}/void`, { reason });
   }
 
   voidPayment(salaryPaymentId: number, reason: string): Observable<SalaryPayment> {

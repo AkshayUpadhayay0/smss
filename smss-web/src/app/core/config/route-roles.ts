@@ -153,6 +153,8 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/finance/payroll': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
   '/finance/expenses': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
   '/finance/income': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
+  '/finance/transactions': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
+  '/finance/cash-book': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
 
   '/employees': [ROLES.SCHOOL_ADMIN],
   '/employees/new': [ROLES.SCHOOL_ADMIN],

@@ -1,0 +1,87 @@
+<app-page-header title="Transactions" subtitle="Fees, salaries, expenses and other income in one list" icon="file-text" [breadcrumbs]="breadcrumbs">
+  @for (p of presets; track p.key) {
+    <app-button variant="secondary" size="sm" (click)="preset(p.key)">{{ p.label }}</app-button>
+  }
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <form class="toolbar" [formGroup]="filters">
+    <div class="filter"><app-input label="From" type="date" formControlName="from" /></div>
+    <div class="filter"><app-input label="To" type="date" formControlName="to" /></div>
+    <div class="filter"><app-select label="Type" [options]="typeOptions" formControlName="type" /></div>
+    <div class="filter"><app-select label="Direction" [options]="directionOptions" formControlName="direction" /></div>
+    <div class="filter"><app-select label="Mode" [options]="modeOptions" formControlName="mode" /></div>
+    <div class="filter"><app-input label="Search" placeholder="Voucher, name, description" formControlName="search" /></div>
+    <label class="check"><input type="checkbox" formControlName="includeVoided" /> Show voided</label>
+  </form>
+
+  @if (data(); as d) {
+    <p class="summary" data-totals>
+      <strong>In {{ inr(d.moneyIn) }}</strong> · <strong>Out {{ inr(d.moneyOut) }}</strong> · Net {{ inr(d.net) }} <span class="muted">(voided not counted)</span>
+    </p>
+    @if (d.byType.length) {
+      <p class="summary muted">
+        @for (t of d.byType; track t.sourceType) {
+          <span class="type">{{ typeLabel[t.sourceType] }} {{ inr(t.amount) }}</span>
+        }
+      </p>
+    }
+    @if (d.voidedAfterPeriodCount) {
+      <p class="notice" role="status">{{ d.voidedAfterPeriodCount }} line(s) of this period were voided after it ended, so its totals have changed since.</p>
+    }
+  }
+
+  @if (loading() && !data()) {
+    <p class="state">Loading…</p>
+  } @else if (failed()) {
+    <p class="state">Could not load the transactions. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (!data()?.items?.length) {
+    <p class="state">Nothing found for these filters.</p>
+  } @else {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Voucher / receipt</th>
+            <th>Type</th>
+            <th>Details</th>
+            <th>Mode</th>
+            <th class="num">In</th>
+            <th class="num">Out</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of data()!.items; track l.sourceType + l.sourceId) {
+            <tr>
+              <td>{{ fmt(l.date) }}</td>
+              <td>
+                {{ l.voucherNumber }}
+                @if (l.status === 'Voided') {
+                  <div><span class="pill tone-red">Voided</span></div>
+                }
+              </td>
+              <td>
+                {{ typeLabel[l.sourceType] }}
+                @if (l.sourceType === 'EXPENSE' || l.sourceType === 'INCOME') {
+                  <div class="muted">{{ l.categoryName }}</div>
+                }
+              </td>
+              <td>
+                <div>{{ l.party }}</div>
+                <div class="muted">{{ l.description }}</div>
+                @if (l.status === 'Voided') {
+                  <div class="muted">{{ l.voidReason }}</div>
+                }
+              </td>
+              <td>{{ l.paymentMode }}</td>
+              <td class="num">{{ l.direction === 'IN' ? inr(l.amount) : '' }}</td>
+              <td class="num">{{ l.direction === 'OUT' ? inr(l.amount) : '' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [currentPage]="page()" [totalItems]="data()!.totalCount" [pageSize]="pageSize()" (pageChange)="goTo($event)" (pageSizeChange)="resize($event)" />
+  }
+</app-card>

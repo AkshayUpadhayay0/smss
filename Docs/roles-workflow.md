@@ -1510,3 +1510,13 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - Vouchers `EXP-yyyy-nnnn` and `INC-yyyy-nnnn`, never reused. The same submit sent twice saves one entry.
 - An expense can carry up to 3 bill files (PDF or image), kept privately.
 - Closed academic years do not block finance. Screens: Finance > Expenses (`/finance/expenses`), Finance > Other Income (`/finance/income`). No mobile screens.
+
+
+## 49. School finance, stage 4: transactions and cash book — BUILT, NOT DEPLOYED (script 34, scratch only)
+
+- School Admin and Accountant only. The Principal's totals-only view is the reports stage.
+- Transactions: one read over fee receipts, salary payments, expenses and other income (nothing is copied). A fee receipt shows as separate fee, late fee and tax lines that add up to the receipt. Voided lines are hidden unless asked for and are never in a total. A notice says when lines of the period were voided after it ended.
+- Cash book per day: opening, cash received and paid, deposited to bank, withdrawn from bank, closing; other modes shown apart. The School Admin sets the opening cash and its date; before that (or before the date) balances show as not available, never 0. A balance below zero is shown with a warning.
+- Bank deposits and withdrawals (`TRF-yyyy-nnnn`) are neither income nor expense and are not in the transactions list. Void with a reason; earlier month: School Admin only.
+- The earlier-month rule is for finance entries. Fee receipt voids are unchanged.
+- Screens: Finance > Transactions (`/finance/transactions`), Finance > Cash Book (`/finance/cash-book`). No export or print yet.

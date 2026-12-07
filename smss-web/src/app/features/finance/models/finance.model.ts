@@ -167,3 +167,113 @@ export interface FinanceEntryFilter {
   page: number;
   pageSize: number;
 }
+
+// ---- transactions and cash book
+
+export type LedgerType = 'FEE' | 'LATE_FEE' | 'FEE_TAX' | 'SALARY' | 'EXPENSE' | 'INCOME';
+export const LEDGER_TYPE_LABEL: Record<LedgerType, string> = { FEE: 'Fees', LATE_FEE: 'Late fee', FEE_TAX: 'Tax on fees', SALARY: 'Salary', EXPENSE: 'Expense', INCOME: 'Other income' };
+
+export interface LedgerLine {
+  sourceType: LedgerType;
+  sourceId: number;
+  voucherNumber: string;
+  date: string;
+  direction: 'IN' | 'OUT';
+  amount: number;
+  paymentMode: string;
+  reference?: string | null;
+  categoryName: string;
+  party?: string | null;
+  description?: string | null;
+  status: 'Active' | 'Voided';
+  voidReason?: string | null;
+  recordedByName?: string | null;
+}
+
+export interface LedgerPage {
+  from: string;
+  to: string;
+  items: LedgerLine[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  moneyIn: number;
+  moneyOut: number;
+  net: number;
+  byType: { sourceType: LedgerType; direction: 'IN' | 'OUT'; amount: number; count: number }[];
+  voidedAfterPeriodCount: number;
+}
+
+export interface LedgerFilter {
+  from?: string;
+  to?: string;
+  type?: string;
+  direction?: string;
+  mode?: string;
+  search?: string;
+  includeVoided?: boolean;
+  page: number;
+  pageSize: number;
+}
+
+export type TransferDirection = 'CASH_TO_BANK' | 'BANK_TO_CASH';
+
+export interface CashTransfer {
+  transferId: number;
+  voucherNumber: string;
+  date: string;
+  direction: TransferDirection;
+  amount: number;
+  reference?: string | null;
+  note?: string | null;
+  status: 'Active' | 'Voided';
+  recordedByName?: string | null;
+  voidReason?: string | null;
+  canVoid: boolean;
+}
+
+export interface CashBook {
+  date: string;
+  openingDate?: string | null;
+  openingBalance?: number | null;
+  cashReceived: number;
+  cashPaid: number;
+  deposited: number;
+  withdrawn: number;
+  closingBalance?: number | null;
+  entries: LedgerLine[];
+  transfers: CashTransfer[];
+  otherModes: { paymentMode: string; received: number; paid: number }[];
+}
+
+export interface FinanceSettings {
+  openingCash?: number | null;
+  openingDate?: string | null;
+  canEdit: boolean;
+}
+
+export interface CashTransferRequest {
+  date: string;
+  direction: TransferDirection;
+  amount: number;
+  reference: string | null;
+  note: string | null;
+  requestId: string;
+}
+
+const iso = (y: number, m: number, d: number): string => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+
+/** Quick periods, counted from `today` (yyyy-MM-dd). The financial year runs April to March. */
+export function periodOf(preset: 'today' | 'month' | 'last-month' | 'financial-year', today: string): { from: string; to: string } {
+  const [y, m] = today.split('-').map(Number);
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'month':
+      return { from: iso(y, m - 1, 1), to: today };
+    case 'last-month':
+      return { from: iso(y, m - 2, 1), to: iso(y, m - 1, 0) };
+    case 'financial-year':
+      return { from: iso(m >= 4 ? y : y - 1, 3, 1), to: today };
+  }
+}

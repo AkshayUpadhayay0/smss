@@ -109,3 +109,8 @@ Not covered, because no student or leave-request id is involved: the section-id 
 ## 7. School finance: expenses and other income (7 Dec 2026)
 
 17 new actions in 1 new controller (`SchoolFinanceBooksController`): 578 actions and 92 controllers in total. School Admin and Accountant only (categories, expenses, other income, bill upload, download and remove); the Principal and everyone else get 403. The school and the recording user come from the token; another school's id answers 404. Voiding an entry dated in an earlier month: School Admin only. Bill files are in the private store and are served only by the download call (`nosniff`, `private, no-store`). Fee receipts and their void rules are unchanged.
+
+
+## 8. School finance: transactions and cash book (7 Dec 2026)
+
+6 new actions in 1 new controller (`SchoolLedgerController`): 584 actions and 93 controllers in total. School Admin and Accountant only (`transactions`, `cashbook`, `settings` read, `transfers` and their void); `PUT settings` (opening cash) is School Admin only. The Principal and everyone else get 403. The school and the recording user come from the token. `transactions` and `cashbook` carry salary lines with the employee's name: they are the only places besides salary and payroll that do, and `SchoolSalaryLeakTests` lists exactly these two.

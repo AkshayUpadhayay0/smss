@@ -365,6 +365,6 @@ These replace anything above that says otherwise.
 
 **Built:** stage 1 (salary storage, employee form, revision history, leak tests) and stage 2 (payroll). Script 33; not applied to the real database. 
 
-**Built (7 Dec 2026):** stage 3 (categories (10), expenses, other income, bills). Script 34, which also holds the cash book tables of stage 4; not applied to the real database. Suggested categories are added automatically (registration, or first use), not by a button as section 3.1 proposed.
+**Built (7 Dec 2026):** stage 3 (categories (10), expenses, other income, bills). Script 34, which also holds the cash book tables of stage 4; not applied to the real database. Suggested categories are added automatically (registration, or first use), not by a button as section 3.1 proposed. Stage 4 (transactions list, cash book, opening balance, bank entries) is also built; refunds will add their branch to the same query (`SchoolLedgerRepository`).
 
 **Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404.

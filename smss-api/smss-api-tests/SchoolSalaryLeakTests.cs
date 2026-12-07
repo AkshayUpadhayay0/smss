@@ -18,7 +18,7 @@ using Xunit.Abstractions;
 namespace smss_api_tests
 {
     /// <summary>
-    /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController.
+    /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController and the transactions list / cash book of SchoolLedgerController.
     /// Three guards: (1) only the named source files touch the salary tables; (2) no response type outside school finance has a salary member;
     /// (3) every signed-in GET of the whole API is called, as every role, on a database holding a distinctive salary and payment, and the answers are searched for them.
     /// Plus: the answers of the writes that handle salary, as every role; and the application log and error messages, on success, refusal and database failure.
@@ -41,6 +41,7 @@ namespace smss_api_tests
             var allowed = new[]
             {
                 "SchoolFinanceEntities.cs", "dbContext.cs", "ISchoolPayrollRepository.cs", "SchoolPayrollRepository.cs", "SalaryRules.cs", "EmployeeSalaryService.cs", "PayrollService.cs",
+                "SchoolLedgerRepository.cs",   // the transactions list and cash book: School Admin and Accountant only
                 "IEmployeeRepository.cs", "EmployeeRepository.cs", "EmployeeService.cs",   // the form's write path only (the response tests below cover what comes back)
             };
             var touches = new System.Text.RegularExpressions.Regex(@"\b(TbEmployeeSalary|TbSalaryPayment|EmployeeSalaries|SalaryPayments|tb_employee_salaries|tb_salary_payments)\b");
@@ -263,7 +264,7 @@ namespace smss_api_tests
             var t = Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType;
             if (n == "sectionid") return (object)sectionId;
             if (n == "academicyearid") return (object)yearId;
-            if (n == "type" && t == typeof(string)) return "STAFF";
+            if (n == "type" && t == typeof(string)) return p.Member.DeclaringType == typeof(SchoolLedgerController) ? null : "STAFF";   // the transactions list: no type = everything
             if (t == typeof(CancellationToken)) return default(CancellationToken);
             if (t == typeof(string)) return n == "schoolid" ? School : n == "employeeid" ? Emp : n == "studentid" ? "GHS001ST001" : p.HasDefaultValue ? p.DefaultValue : null;
             if (n == "month") return (object)today.Month;
@@ -329,14 +330,15 @@ namespace smss_api_tests
                         var key = $"{type.Name}.{m.Name}";
                         if (code is >= 200 and < 300) answered.Add(key);
                         if (!Needles.Any(body.Contains)) continue;
-                        if (type == typeof(SchoolFinanceController) && role is "School Admin" or "Accountant") allowedSeen.Add(key);
+                        var financeRead = type == typeof(SchoolFinanceController) || (type == typeof(SchoolLedgerController) && m.Name is "GetTransactions" or "GetCashBook");
+                        if (financeRead && role is "School Admin" or "Accountant") allowedSeen.Add(key);
                         else leaks.Add($"{key} as {role}");
                     }
 
             _out.WriteLine($"{answered.Count} GET actions answered 2xx; controllers not built: {string.Join(", ", unbuildable)}");
             Assert.True(leaks.Count == 0, "SALARY LEAK: " + string.Join("; ", leaks));
             // the sweep is not vacuous: the salary really is there where it should be, and the employee-returning endpoints really answered
-            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary" }, allowedSeen.OrderBy(x => x));
+            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary", "SchoolLedgerController.GetCashBook", "SchoolLedgerController.GetTransactions" }, allowedSeen.OrderBy(x => x));
             var mustAnswer = new[]
             {
                 "EmployeeController.List", "EmployeeController.Get", "EmployeeController.GetMe", "EmployeeController.GetLookups", "EmployeeController.GetDocuments",

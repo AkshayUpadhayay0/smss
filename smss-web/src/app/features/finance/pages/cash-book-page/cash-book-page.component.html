@@ -1,0 +1,117 @@
+<app-page-header title="Cash book" subtitle="The day's cash in hand" icon="file-text" [breadcrumbs]="breadcrumbs">
+  @if (settings()?.canEdit) {
+    <app-button variant="secondary" (click)="settingOpening.set(true)">Opening balance</app-button>
+  }
+  <app-button (click)="transferring.set(true)">Bank deposit / withdrawal</app-button>
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    <div class="filter"><app-input label="Date" type="date" [formControl]="date" /></div>
+  </div>
+
+  @if (loading()) {
+    <p class="state">Loading…</p>
+  } @else if (failed()) {
+    <p class="state">Could not load the cash book. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (data(); as d) {
+    @if (d.openingBalance === null || d.openingBalance === undefined) {
+      <p class="notice" role="status">
+        @if (d.openingDate) {
+          This day is before the opening balance of {{ fmt(d.openingDate) }}, so there is no balance to show.
+        } @else {
+          No opening balance is set yet, so there is no balance to show. The School Admin sets it with "Opening balance".
+        }
+      </p>
+    } @else if (d.closingBalance! < 0) {
+      <p class="notice" role="alert">The closing balance is below zero: more cash went out than the book shows came in. Check the entries.</p>
+    }
+
+    <dl class="balances">
+      <div><dt>Opening</dt><dd data-opening>{{ d.openingBalance === null || d.openingBalance === undefined ? '—' : inr(d.openingBalance) }}</dd></div>
+      <div><dt>Cash received</dt><dd>{{ inr(d.cashReceived) }}</dd></div>
+      <div><dt>Cash paid</dt><dd>{{ inr(d.cashPaid) }}</dd></div>
+      <div><dt>Deposited to bank</dt><dd>{{ inr(d.deposited) }}</dd></div>
+      <div><dt>Withdrawn from bank</dt><dd>{{ inr(d.withdrawn) }}</dd></div>
+      <div><dt>Closing</dt><dd data-closing>{{ d.closingBalance === null || d.closingBalance === undefined ? '—' : inr(d.closingBalance) }}</dd></div>
+    </dl>
+
+    @if (!d.entries.length && !d.transfers.length) {
+      <p class="state">No cash on this day.</p>
+    } @else {
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Voucher / receipt</th>
+              <th>Details</th>
+              <th class="num">In</th>
+              <th class="num">Out</th>
+              <th aria-label="Actions"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of d.entries; track l.sourceType + l.sourceId) {
+              <tr>
+                <td>{{ l.voucherNumber }}</td>
+                <td>{{ typeLabel[l.sourceType] }} · {{ l.party || l.categoryName }}<div class="muted">{{ l.description }}</div></td>
+                <td class="num">{{ l.direction === 'IN' ? inr(l.amount) : '' }}</td>
+                <td class="num">{{ l.direction === 'OUT' ? inr(l.amount) : '' }}</td>
+                <td></td>
+              </tr>
+            }
+            @for (t of d.transfers; track t.transferId) {
+              <tr [attr.data-voucher]="t.voucherNumber">
+                <td>
+                  {{ t.voucherNumber }}
+                  @if (t.status === 'Voided') {
+                    <div><span class="pill tone-red">Voided</span></div>
+                  }
+                </td>
+                <td>
+                  {{ transferLabel[t.direction] }}
+                  <div class="muted">{{ t.note }}@if (t.reference) { · Ref {{ t.reference }} }</div>
+                  @if (t.status === 'Voided') {
+                    <div class="muted">{{ t.voidReason }}</div>
+                  }
+                </td>
+                <td class="num">{{ t.direction === 'BANK_TO_CASH' ? inr(t.amount) : '' }}</td>
+                <td class="num">{{ t.direction === 'CASH_TO_BANK' ? inr(t.amount) : '' }}</td>
+                <td>
+                  @if (t.canVoid) {
+                    <div class="actions"><app-button variant="danger-ghost" size="sm" (click)="voiding.set(t)">Void</app-button></div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (d.otherModes.length) {
+      <p class="summary muted">
+        Not cash today:
+        @for (m of d.otherModes; track m.paymentMode) {
+          <span class="type">{{ m.paymentMode }} in {{ inr(m.received) }}, out {{ inr(m.paid) }}</span>
+        }
+      </p>
+    }
+  }
+</app-card>
+
+@if (transferring()) {
+  <app-cash-transfer-modal [date]="date.value" (saved)="load()" (closed)="transferring.set(false)" />
+}
+@if (settingOpening()) {
+  <app-opening-balance-modal [settings]="settings()!" (saved)="openingSaved()" (closed)="settingOpening.set(false)" />
+}
+@if (voiding(); as v) {
+  <app-void-reason-modal
+    title="Void bank entry"
+    [prompt]="'Void ' + v.voucherNumber + ' (' + inr(v.amount) + ')? It stays on record, marked Voided, and no longer counts.'"
+    [busy]="voidBusy()"
+    (confirmed)="confirmVoid($event)"
+    (closed)="voiding.set(null)"
+  />
+}
