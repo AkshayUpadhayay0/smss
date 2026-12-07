@@ -19,6 +19,8 @@ const EMP = {
   statusName: 'Active', loginId: null as string | null, loginRoles: [] as string[], createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
 };
 
+const NO_SALARY = { employeeId: 'DPS001EM001', employeeName: 'Asha Verma', dateOfJoining: '2020-04-01', current: null, upcoming: null, history: [] };
+
 describe('EmployeeDetailComponent', () => {
   let fixture: ComponentFixture<EmployeeDetailComponent>;
   let http: HttpTestingController;
@@ -38,6 +40,7 @@ describe('EmployeeDetailComponent', () => {
     http.expectOne(`${API}/api/Employee/lookups`).flush(env(LOOKUPS));
     fixture.detectChanges();
     http.expectOne(`${API}/api/Employee/DPS001EM001/documents`).flush(env([]));
+    http.expectOne(`${API}/api/SchoolFinance/salaries/DPS001EM001`).flush(env(NO_SALARY));
     fixture.detectChanges();
   }
   afterEach(() => { http.verify(); clearSessions(); });

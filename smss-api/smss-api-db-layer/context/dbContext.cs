@@ -79,6 +79,9 @@ namespace smss_api_db_layer.context
         public DbSet<LutEmploymentStatus> LutEmploymentStatuses { get; set; } = null!;
         public DbSet<TbEmployee> Employees { get; set; } = null!;
         public DbSet<TbEmployeeDocument> EmployeeDocuments { get; set; } = null!;
+        // School finance (salary storage and payroll)
+        public DbSet<TbEmployeeSalary> EmployeeSalaries { get; set; } = null!;
+        public DbSet<TbSalaryPayment> SalaryPayments { get; set; } = null!;
         // Transport (stage 1)
         public DbSet<LutVehicleType> LutVehicleTypes { get; set; } = null!;
         public DbSet<LutVehicleOwnership> LutVehicleOwnerships { get; set; } = null!;

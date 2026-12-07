@@ -29,6 +29,13 @@ namespace smss_api_db_layer.repository
             return last != null && int.TryParse(last[prefix.Length..], out var n) ? n : 0;
         }
 
+        public Task LockFinanceAsync(string schoolId, CancellationToken ct) => _db.LockSchoolFinanceAsync(schoolId, ct);
+
+        public Task<List<TbEmployeeSalary>> GetActiveSalariesAsync(string schoolId, string employeeId, CancellationToken ct) =>
+            _db.EmployeeSalaries.AsNoTracking().Where(s => s.SchoolId == schoolId && s.EmployeeId == employeeId && s.Status == "Active").ToListAsync(ct);
+
+        public async Task AddSalaryAsync(TbEmployeeSalary salary, CancellationToken ct) => await _db.EmployeeSalaries.AddAsync(salary, ct);
+
         public Task<TbSchools?> GetSchoolAsync(string schoolId, CancellationToken ct) =>
             _db.Schools.AsNoTracking().Where(s => s.SchoolId == schoolId).FirstOrDefaultAsync(ct);
 

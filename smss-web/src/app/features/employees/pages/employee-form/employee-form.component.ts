@@ -4,6 +4,7 @@ import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validatio
 import { Router } from '@angular/router';
 import { catchError, finalize, of, switchMap, map } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
+import { SchoolFinanceService } from '../../../finance/services/finance.service';
 import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { LogoChange, LogoUploadComponent } from '../../../schools/components/logo-upload/logo-upload.component';
 import { firstErrorMessage, mobileValidator, requiredTrimmed } from '../../../schools/utils/school-validators';
@@ -27,6 +28,7 @@ function pastDate(c: AbstractControl): ValidationErrors | null {
 export class EmployeeFormComponent implements OnInit {
   private readonly service = inject(EmployeeService);
   private readonly toast = inject(ToastService);
+  private readonly finance = inject(SchoolFinanceService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -62,6 +64,9 @@ export class EmployeeFormComponent implements OnInit {
     mobileNumber: new FormControl('', { nonNullable: true, validators: [requiredTrimmed, mobileValidator] }),
     alternateMobile: new FormControl('', { nonNullable: true, validators: [mobileValidator] }),
     address: new FormControl('', { nonNullable: true, validators: [requiredTrimmed, Validators.maxLength(1000)] }),
+    // salary is optional; blank = no change
+    monthlySalary: new FormControl<number | string | null>(null, { validators: [Validators.min(0.01)] }),
+    salaryEffectiveFrom: new FormControl('', { nonNullable: true }),
   });
 
   protected readonly submitted = signal(false);
@@ -71,6 +76,8 @@ export class EmployeeFormComponent implements OnInit {
   protected readonly existing = signal<Employee | null>(null);
   /** The photo picked for a NEW employee: uploaded right after the record is created. */
   private photo: File | null = null;
+  /** The salary in force when the form was opened (edit only): only a different figure is sent. */
+  private currentSalary: number | null = null;
   protected readonly currentPhoto = computed(() => this.existing()?.photoUrl ?? null);
 
   ngOnInit(): void {
@@ -86,7 +93,24 @@ export class EmployeeFormComponent implements OnInit {
       error: () => this.loadFailed.set(true),
     });
     const id = this.employeeId();
-    if (id) this.loadEmployee(id);
+    if (id) {
+      this.loadEmployee(id);
+      this.loadSalary(id);
+    }
+  }
+
+  private loadSalary(id: string): void {
+    this.finance
+      .salary(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (s) => {
+          this.currentSalary = s.current?.monthlyAmount ?? null;
+          const control = this.form.controls.monthlySalary;
+          if (control.pristine) control.setValue(this.currentSalary);
+        },
+        error: () => undefined, // the field stays blank, which changes nothing
+      });
   }
 
   private loadEmployee(id: string): void {
@@ -128,6 +152,15 @@ export class EmployeeFormComponent implements OnInit {
     void this.router.navigate(this.editing() ? ['/employees', this.employeeId()] : ['/employees']);
   }
 
+  /** The salary fields, only when there is a new figure (or a new date for it). */
+  private salaryChange(): Pick<EmployeeRequest, 'monthlySalary' | 'salaryEffectiveFrom'> {
+    const { monthlySalary, salaryEffectiveFrom } = this.form.getRawValue();
+    if (monthlySalary === null || monthlySalary === '') return {};
+    const amount = Number(monthlySalary);
+    if (amount === this.currentSalary && !salaryEffectiveFrom) return {};
+    return { monthlySalary: amount, ...(salaryEffectiveFrom ? { salaryEffectiveFrom } : {}) };
+  }
+
   private request(): EmployeeRequest {
     const v = this.form.getRawValue();
     const num = (s: string) => (s ? Number(s) : null);
@@ -137,6 +170,7 @@ export class EmployeeFormComponent implements OnInit {
       genderId: num(v.genderId), bloodGroupId: num(v.bloodGroupId), dateOfBirth: v.dateOfBirth, email: v.email.trim() || null,
       mobileNumber: v.mobileNumber.trim(), alternateMobile: v.alternateMobile.trim() || null, address: v.address.trim(),
       dateOfJoining: v.dateOfJoining, dateOfLeaving: v.dateOfLeaving || null, qualification: v.qualification.trim() || null,
+      ...this.salaryChange(),
     };
   }
 

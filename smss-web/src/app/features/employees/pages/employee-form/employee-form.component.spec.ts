@@ -27,6 +27,8 @@ const EMP = {
   statusName: 'Active', loginId: null, loginRoles: [] as string[], createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
 };
 
+const SALARY = { employeeId: 'DPS001EM001', employeeName: 'Asha Verma', dateOfJoining: '2020-04-01', upcoming: null, history: [] };
+
 describe('EmployeeFormComponent', () => {
   let fixture: ComponentFixture<EmployeeFormComponent>;
   let http: HttpTestingController;
@@ -34,7 +36,7 @@ describe('EmployeeFormComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const cmp = () => fixture.componentInstance as unknown as Record<string, any>;
 
-  function open(employeeId?: string) {
+  function open(employeeId?: string, salary: number | null = null) {
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['School Admin'] }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
@@ -44,7 +46,10 @@ describe('EmployeeFormComponent', () => {
     if (employeeId) fixture.componentRef.setInput('employeeId', employeeId);
     fixture.detectChanges();
     http.expectOne(`${API}/api/Employee/lookups`).flush(env(LOOKUPS));
-    if (employeeId) http.expectOne(`${API}/api/Employee/${employeeId}`).flush(env(EMP));
+    if (employeeId) {
+      http.expectOne(`${API}/api/Employee/${employeeId}`).flush(env(EMP));
+      http.expectOne(`${API}/api/SchoolFinance/salaries/${employeeId}`).flush(env({ ...SALARY, current: salary === null ? null : { monthlyAmount: salary } }));
+    }
     fixture.detectChanges();
   }
   afterEach(() => { http.verify(); clearSessions(); });
@@ -118,5 +123,48 @@ describe('EmployeeFormComponent', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toMatchObject({ employmentStatusId: 3, dateOfLeaving: '2026-09-30' });
     req.flush(env({ ...EMP, employmentStatusId: 3 }));
+  });
+
+  it('salary is optional: nothing about it is sent when left blank', () => {
+    open();
+    fill();
+    cmp()['submit']();
+    const req = http.expectOne(`${API}/api/Employee`);
+    expect('monthlySalary' in req.request.body).toBe(false);
+    expect('salaryEffectiveFrom' in req.request.body).toBe(false);
+    req.flush(env(EMP, 201));
+  });
+
+  it('a salary typed for a new employee is sent as a number, with the date only when chosen', () => {
+    open();
+    fill();
+    cmp()['form'].patchValue({ monthlySalary: '25000', salaryEffectiveFrom: '2020-05-01' });
+    cmp()['submit']();
+    const req = http.expectOne(`${API}/api/Employee`);
+    expect(req.request.body).toMatchObject({ monthlySalary: 25000, salaryEffectiveFrom: '2020-05-01' });
+    req.flush(env(EMP, 201));
+  });
+
+  it('a salary that is zero or negative is not submitted', () => {
+    open();
+    fill();
+    cmp()['form'].patchValue({ monthlySalary: 0 });
+    cmp()['submit']();
+    http.expectNone(`${API}/api/Employee`);
+  });
+
+  it('edit shows the current salary, and sends it only when it changed', () => {
+    open('DPS001EM001', 20000);
+    expect(cmp()['form'].controls.monthlySalary.value).toBe(20000);
+    cmp()['submit']();
+    const same = http.expectOne(`${API}/api/Employee/DPS001EM001`);
+    expect('monthlySalary' in same.request.body).toBe(false);
+    same.flush(env(EMP));
+
+    cmp()['form'].patchValue({ monthlySalary: 22000 });
+    cmp()['submit']();
+    const changed = http.expectOne(`${API}/api/Employee/DPS001EM001`);
+    expect(changed.request.body).toMatchObject({ monthlySalary: 22000 });
+    changed.flush(env(EMP));
   });
 });

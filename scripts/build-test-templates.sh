@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the two TEST TEMPLATE databases the backend database tests clone from, on a SCRATCH PostgreSQL cluster (never the real database):
 #   smss_tpl_1a  the 14Nov project dump + the deploy-order scripts 1 to 15 (up to and including Stage 1a)   -> needed by YearContinuity1bTests
-#   smss_tpl     the same + scripts 16 to 32 (every script of Docs/deploy-order.md section 2)               -> what every other database test uses
+#   smss_tpl     the same + scripts 16 to 33 (every script of Docs/deploy-order.md section 2)               -> what every other database test uses
 # The order is the one in Docs/deploy-order.md; each script runs with ON_ERROR_STOP=1 and is then run a second time (it must say ALREADY MIGRATED / change nothing).
 # Usage:   scripts/build-test-templates.sh <cluster-data-dir> [port]       (default port 55440; the folder is created if it does not exist, and must be OUTSIDE the repository)
 # Needs:   PostgreSQL 18 binaries (initdb, pg_ctl, psql, pg_restore) in PGBIN (default: C:/Program Files/PostgreSQL/18/bin), bash (Git Bash on Windows).
@@ -17,7 +17,7 @@ win() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 P() { "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U scratch "$@"; }
 
-# the 32 scripts of Docs/deploy-order.md section 2, in order (the 15th is Stage 1a)
+# the 33 scripts of Docs/deploy-order.md section 2, in order (the 15th is Stage 1a)
 SCRIPTS=(
  smss-fee-tax-types-RUN-ME.sql smss-fee-concession-at-payment-RUN-ME.sql smss-fee-effective-from-RUN-ME.sql smss-fee-line-removal-log-RUN-ME.sql
  smss-inventory-stage1.sql smss-push-notifications.sql smss-partner-schools.sql
@@ -28,8 +28,9 @@ SCRIPTS=(
  smss-st-3a-RUN-ME.sql smss-st-3d-RUN-ME.sql smss-st-4b1-RUN-ME.sql smss-st-4b4-RUN-ME.sql smss-st-5a1-RUN-ME.sql smss-st-6a-RUN-ME.sql
  smss-st-8a-RUN-ME.sql smss-st-8b-RUN-ME.sql smss-st-8b2-RUN-ME.sql smss-st-8c-RUN-ME.sql
  smss-fee-receipt-snapshot-RUN-ME.sql smss-late-fee-versions-RUN-ME.sql
+ smss-fin-s1-salary-payroll-RUN-ME.sql
 )
-[ "${#SCRIPTS[@]}" -eq 32 ] || { say "script list is not 32 long"; exit 1; }
+[ "${#SCRIPTS[@]}" -eq 33 ] || { say "script list is not 33 long"; exit 1; }
 [ -f "$DUMP" ] || { say "missing $DUMP"; exit 1; }
 case "$(cd "$(dirname "$DATA")" 2>/dev/null && pwd)/$(basename "$DATA")" in "$(cd "$HERE/.." && pwd)"/*) say "the cluster folder must be outside the repository"; exit 1;; esac
 
@@ -67,9 +68,9 @@ P -d postgres -c 'create database smss_tpl_1a' >/dev/null || exit 1
 "$PGBIN/pg_restore" -h 127.0.0.1 -p "$PORT" -U scratch -d smss_tpl_1a --no-owner --no-privileges "$(win "$DUMP")" >/dev/null 2>&1   # warnings about roles are expected
 apply smss_tpl_1a 1 15
 
-say "smss_tpl: a copy of smss_tpl_1a, then scripts 16 to 32"
+say "smss_tpl: a copy of smss_tpl_1a, then scripts 16 to 33"
 P -d postgres -c 'create database smss_tpl template smss_tpl_1a' >/dev/null || exit 1
-apply smss_tpl 16 32
+apply smss_tpl 16 33
 
 say "check"
 P -d smss_tpl -Atc "select to_regclass('public.tb_message_deliveries') is not null and to_regclass('public.tb_promotion_corrections') is not null and to_regclass('public.tb_year_copy_log') is not null and to_regclass('public.tb_tax_types') is not null and to_regclass('public.tb_inv_items') is not null and to_regclass('public.tb_user_devices') is not null" | grep -q t || { say "the quick check of Docs/deploy-order.md failed"; exit 3; }

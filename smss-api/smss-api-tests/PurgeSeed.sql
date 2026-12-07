@@ -25,6 +25,8 @@ DECLARE
         'tb_student_documents',      'select jsonb_build_object(''status'', ''WAIVED'', ''waiver_reason'', ''seed'', ''waived_by'', (select min(user_id) from tb_users where school_id = {s}), ''waived_at'', now())',
         'tb_student_section_changes','select jsonb_build_object(''from_section_id'', min(section_id), ''to_section_id'', max(section_id)) from tb_sections where school_id = {s}',
         'tb_tax_types',              'select jsonb_build_object(''rate_percent'', 5)',
+        'tb_employee_salaries',      'select jsonb_build_object(''monthly_amount'', 1000)',
+        'tb_salary_payments',        'select jsonb_build_object(''amount'', 1000, ''salary_amount'', 1000, ''period_month'', 1, ''period_year'', 2026, ''payment_mode'', ''Cash'')',
         'tb_transfer_certificate_copies', 'select jsonb_build_object(''kind'', ''ORIGINAL'', ''copy_no'', 0)',
         'tb_user_action_tokens',     'select jsonb_build_object(''expires_at'', now() + interval ''1 day'', ''token_hash'', md5({s}) || md5({s} || ''x''))',
         'tb_report_marks',           'select jsonb_build_object(''entry_state'', ''ENTERED'', ''marks'', 1)',

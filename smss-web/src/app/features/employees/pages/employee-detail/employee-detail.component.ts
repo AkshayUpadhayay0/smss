@@ -8,16 +8,17 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, SecureImageComponent } from '../../../../shared/components';
 import { formatDate } from '../../../admissions/models/admission.model';
 import { ResetPasswordDialogComponent } from '../../../password-reset/reset-password-dialog/reset-password-dialog.component';
+import { SalaryCardComponent } from '../../../finance/components/salary-card/salary-card.component';
 import { EmployeeDocumentsComponent } from '../../components/employee-documents/employee-documents.component';
 import { EmployeeLoginDialogComponent } from '../../components/employee-login-dialog/employee-login-dialog.component';
 import { EmployeePhotoDialogComponent } from '../../components/employee-photo-dialog/employee-photo-dialog.component';
 import { Employee, EmployeeLoginCreated, EmployeeLookups, EmployeePhoto, employmentStatusTone } from '../../models/employee.model';
 import { EmployeeService } from '../../services/employee.service';
 
-/** One employee: details, photo, documents and the login. */
+/** One employee: details, salary, photo, documents and the login. A School Admin page. */
 @Component({
   selector: 'app-employee-detail',
-  imports: [ButtonComponent, CardComponent, EmployeeDocumentsComponent, EmployeeLoginDialogComponent, EmployeePhotoDialogComponent, IconComponent, PageHeaderComponent, ResetPasswordDialogComponent, SecureImageComponent],
+  imports: [ButtonComponent, CardComponent, EmployeeDocumentsComponent, EmployeeLoginDialogComponent, EmployeePhotoDialogComponent, IconComponent, PageHeaderComponent, ResetPasswordDialogComponent, SalaryCardComponent, SecureImageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './employee-detail.component.scss',
   templateUrl: './employee-detail.component.html',

@@ -27,6 +27,11 @@ namespace smss_api_db_layer.@interface
         Task<EmployeeDetailRow?> GetDetailAsync(string schoolId, string employeeId, CancellationToken ct);
         Task<TbEmployee?> GetForUpdateAsync(string schoolId, string employeeId, CancellationToken ct);
         Task AddAsync(TbEmployee employee, CancellationToken ct);
+        // Salary: only for the optional write-only fields of the employee form. No employee read returns it.
+        /// <summary>The per-school finance lock (held until the transaction ends).</summary>
+        Task LockFinanceAsync(string schoolId, CancellationToken ct);
+        Task<List<TbEmployeeSalary>> GetActiveSalariesAsync(string schoolId, string employeeId, CancellationToken ct);
+        Task AddSalaryAsync(TbEmployeeSalary salary, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
         Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptEmployeeId, CancellationToken ct);
 

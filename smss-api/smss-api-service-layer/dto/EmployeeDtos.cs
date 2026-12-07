@@ -27,6 +27,12 @@ namespace smss_api_service_layer.dto
         [Required(ErrorMessage = "Date of joining is required.")] public DateOnly? DateOfJoining { get; set; }
         public DateOnly? DateOfLeaving { get; set; }
         [MaxLength(1000)] public string? Qualification { get; set; }
+
+        // WRITE-ONLY (school finance): saved as a salary revision in the same transaction. No employee response carries them; they are read from api/SchoolFinance/salaries.
+        /// <summary>Optional. Left out: no change.</summary>
+        public decimal? MonthlySalary { get; set; }
+        /// <summary>Left out: the date of joining for the first salary, today for later ones. Ignored without MonthlySalary.</summary>
+        public DateOnly? SalaryEffectiveFrom { get; set; }
     }
 
     public class EmployeeListItemDto

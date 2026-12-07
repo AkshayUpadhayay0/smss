@@ -81,6 +81,9 @@ export interface EmployeeRequest {
   dateOfJoining: string;
   dateOfLeaving?: string | null;
   qualification?: string | null;
+  /** Write-only: saved as a salary revision. Employee responses never carry salary. Left out: no change. */
+  monthlySalary?: number;
+  salaryEffectiveFrom?: string;
 }
 
 export interface EmployeePhoto {

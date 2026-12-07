@@ -121,7 +121,7 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------------------------------------------------------- create / update
-        public async Task<ApiResponse<EmployeeDto>> CreateAsync(string? schoolId, EmployeeRequest req, CancellationToken ct)
+        public async Task<ApiResponse<EmployeeDto>> CreateAsync(string? schoolId, EmployeeRequest req, CancellationToken ct, long actorUserId = 0)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<EmployeeDto>(400, TenantMessages.NoSchool, null);
             try
@@ -138,6 +138,9 @@ namespace smss_api_service_layer.service
 
                 var error = await ValidateAsync(schoolId, req, employmentStatusId.Value, activeId.Value, null, ct);
                 if (error != null) return Result<EmployeeDto>(error.Value.Code, error.Value.Message, null);
+                var salaryFrom = req.SalaryEffectiveFrom ?? req.DateOfJoining!.Value;
+                if (req.MonthlySalary is { } pay && (SalaryRules.CheckAmount(pay) ?? SalaryRules.CheckEffectiveFrom(salaryFrom, req.DateOfJoining!.Value)) is { } badSalary)
+                    return Result<EmployeeDto>(400, badSalary, null);
 
                 await using var tx = await _repo.BeginTransactionAsync(ct);
                 await _repo.LockEmployeeIdsAsync(schoolId, ct);   // one new employee at a time per school gets the next number
@@ -149,6 +152,12 @@ namespace smss_api_service_layer.service
                 Apply(employee, req, employmentStatusId.Value);
                 await _repo.AddAsync(employee, ct);
                 await _repo.SaveChangesAsync(ct);
+                if (req.MonthlySalary is { } amount)
+                {
+                    await _repo.LockFinanceAsync(schoolId, ct);
+                    await _repo.AddSalaryAsync(NewSalary(schoolId, employeeId, amount, salaryFrom, actorUserId, now), ct);
+                    await _repo.SaveChangesAsync(ct);   // same transaction as the employee: both or neither
+                }
                 await tx.CommitAsync(ct);
 
                 return await GetCreatedAsync(schoolId, employeeId, 201, "Employee created successfully.", ct);
@@ -160,7 +169,7 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<EmployeeDto>(ex, "creating an employee"); }
         }
 
-        public async Task<ApiResponse<EmployeeDto>> UpdateAsync(string? schoolId, string employeeId, EmployeeRequest req, CancellationToken ct)
+        public async Task<ApiResponse<EmployeeDto>> UpdateAsync(string? schoolId, string employeeId, EmployeeRequest req, CancellationToken ct, long actorUserId = 0)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<EmployeeDto>(400, TenantMessages.NoSchool, null);
             try
@@ -175,11 +184,17 @@ namespace smss_api_service_layer.service
                 var error = await ValidateAsync(schoolId, req, employmentStatusId, activeId.Value, employee, ct);
                 if (error != null) return Result<EmployeeDto>(error.Value.Code, error.Value.Message, null);
 
+                await using var tx = await _repo.BeginTransactionAsync(ct);
+                await _repo.LockFinanceAsync(schoolId, ct);
+                var salaryError = await ApplySalaryAsync(schoolId, employeeId, req, actorUserId, ct);
+                if (salaryError != null) return Result<EmployeeDto>(salaryError.Value.Code, salaryError.Value.Message, null);
+
                 Apply(employee, req, employmentStatusId);
                 employee.UpdatedAt = DateTime.UtcNow;
                 // a change to Resigned / Terminated / Retired (or back out of them) re-evaluates the login
                 await SyncLoginAsync(schoolId, employee, activeId.Value, ct);
                 await _repo.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
 
                 return await GetCreatedAsync(schoolId, employeeId, 200, "Employee updated successfully.", ct);
             }
@@ -458,6 +473,32 @@ namespace smss_api_service_layer.service
             login.StatusId = wanted;
             login.UpdatedAt = DateTime.UtcNow;
         }
+
+        /// <summary>
+        /// The employee form's salary on update: an amount equal to the salary already in force on that date changes nothing; otherwise a NEW revision is added (never an edit).
+        /// The joining date may not move past a salary's effective date. Adds to the context; the caller saves and commits.
+        /// </summary>
+        private async Task<(int Code, string Message)?> ApplySalaryAsync(string schoolId, string employeeId, EmployeeRequest req, long actorUserId, CancellationToken ct)
+        {
+            var salaries = await _repo.GetActiveSalariesAsync(schoolId, employeeId, ct);
+            var joining = req.DateOfJoining!.Value;
+            if (salaries.Any(s => s.EffectiveFrom < joining))
+                return (409, "A salary is effective before this date of joining. Void it first, or keep the earlier joining date.");
+            if (req.MonthlySalary is not { } amount) return null;
+
+            var effective = req.SalaryEffectiveFrom ?? (salaries.Count == 0 ? joining : SchoolClock.Today());
+            if ((SalaryRules.CheckAmount(amount) ?? SalaryRules.CheckEffectiveFrom(effective, joining)) is { } bad) return (400, bad);
+            if (SalaryRules.InForceOn(salaries, effective)?.MonthlyAmount == amount) return null;
+            if (salaries.Any(s => s.EffectiveFrom == effective)) return (409, SalaryRules.SameDateMessage(effective));
+            await _repo.AddSalaryAsync(NewSalary(schoolId, employeeId, amount, effective, actorUserId, DateTime.UtcNow), ct);
+            return null;
+        }
+
+        private static TbEmployeeSalary NewSalary(string schoolId, string employeeId, decimal amount, DateOnly effectiveFrom, long actorUserId, DateTime now) => new()
+        {
+            SchoolId = schoolId, EmployeeId = employeeId, MonthlyAmount = amount, EffectiveFrom = effectiveFrom,
+            Status = SalaryRules.Active, RecordedBy = actorUserId, CreatedAt = now, UpdatedAt = now
+        };
 
         private Task<int?> ActiveStatusIdAsync(CancellationToken ct) => _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
 

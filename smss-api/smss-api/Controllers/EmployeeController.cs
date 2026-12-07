@@ -23,6 +23,8 @@ namespace smss_api.Controllers
         private IActionResult? Refuse() =>
             User.IsSchoolAdmin() ? null : this.Forbidden("Only a School Admin can manage employees.");
         private IActionResult Reply<T>(ApiResponse<T> response) => StatusCode(response.StatusCode, response);
+        // who recorded a salary typed into the form (the database refuses a salary row without a real user)
+        private long ActorId() => long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
         private IActionResult BadRequestMessage(string message) =>
             StatusCode(400, new ApiResponse<object> { Status = false, StatusCode = 400, Message = message, Data = null });
 
@@ -72,13 +74,13 @@ namespace smss_api.Controllers
         {
             if (Refuse() is { } refused) return refused;
             if (await this.RequireSetupAsync(_onboarding, ct) is { } setupIncomplete) return setupIncomplete;
-            return Reply(await _service.CreateAsync(User.GetSchoolId(), request, ct));
+            return Reply(await _service.CreateAsync(User.GetSchoolId(), request, ct, ActorId()));
         }
 
         // PUT api/Employee/{employeeId}
         [HttpPut("{employeeId:length(1,20)}")]
         public async Task<IActionResult> Update(string employeeId, [FromBody] EmployeeRequest request, CancellationToken ct) =>
-            Refuse() ?? Reply(await _service.UpdateAsync(User.GetSchoolId(), employeeId, request, ct));
+            Refuse() ?? Reply(await _service.UpdateAsync(User.GetSchoolId(), employeeId, request, ct, ActorId()));
 
         // POST api/Employee/{employeeId}/toggle-status   (POST, not PATCH: PATCH is blocked in this environment)
         [HttpPost("{employeeId:length(1,20)}/toggle-status")]
