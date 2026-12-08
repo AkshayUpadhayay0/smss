@@ -180,6 +180,10 @@ namespace smss_api_service_layer.service
                 var employee = await _repo.GetForUpdateAsync(schoolId, employeeId, ct);
                 if (employee == null) return Result<EmployeeDto>(404, "Employee not found.", null);
 
+                var driver = await _repo.GetDriverRecordAsync(schoolId, employeeId, ct);
+                if (driver != null && (req.DesignationId != employee.DesignationId || req.EmployeeType != DriverPost.EmployeeType))
+                    return Result<EmployeeDto>(409, "This employee is a driver: the designation stays \"Driver\" and the type stays Non-Teaching.", null);
+
                 var employmentStatusId = req.EmploymentStatusId ?? employee.EmploymentStatusId;
                 var error = await ValidateAsync(schoolId, req, employmentStatusId, activeId.Value, employee, ct);
                 if (error != null) return Result<EmployeeDto>(error.Value.Code, error.Value.Message, null);
@@ -193,6 +197,7 @@ namespace smss_api_service_layer.service
                 employee.UpdatedAt = DateTime.UtcNow;
                 // a change to Resigned / Terminated / Retired (or back out of them) re-evaluates the login
                 await SyncLoginAsync(schoolId, employee, activeId.Value, ct);
+                await StopDrivingIfNotWorkingAsync(schoolId, employee, activeId.Value, ct);
                 await _repo.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
 
@@ -222,8 +227,11 @@ namespace smss_api_service_layer.service
                 employee.StatusId = target;
                 employee.UpdatedAt = DateTime.UtcNow;
                 // activating the row does NOT by itself re-enable a login that the employment status (Resigned, ...) is holding off
+                await using var tx = await _repo.BeginTransactionAsync(ct);
                 await SyncLoginAsync(schoolId, employee, activeId.Value, ct);
+                await StopDrivingIfNotWorkingAsync(schoolId, employee, activeId.Value, ct);
                 await _repo.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
 
                 return await GetCreatedAsync(schoolId, employeeId, 200, target == activeId ? "Employee activated." : "Employee deactivated.", ct);
             }
@@ -414,6 +422,9 @@ namespace smss_api_service_layer.service
                 if (await _repo.EmploymentStatusBlocksLoginAsync(employee.EmploymentStatusId, ct))
                     return Result<EmployeeLoginCreatedDto>(409, "This employee's employment status (Resigned, Terminated or Retired) does not allow a login.", null);
 
+                if (await _repo.GetDriverRecordAsync(schoolId, employeeId, ct) != null)
+                    return Result<EmployeeLoginCreatedDto>(409, "This employee is a driver. Create their sign-in from the Drivers page.", null);
+
                 if (await _repo.HasLoginAsync(schoolId, employeeId, ct)) return Result<EmployeeLoginCreatedDto>(409, "This employee already has a login.", null);
 
                 // roles: read from lut_roles; each must exist, be active and be on the employee allow-list (by role_code; never Super Admin, Student or Guardian)
@@ -468,10 +479,22 @@ namespace smss_api_service_layer.service
             if (inactiveId == null) throw new InvalidOperationException($"Status '{StatusNames.Inactive}' ({StatusNames.GeneralType}) is missing in lut_status");
 
             var enabled = employee.StatusId == activeStatusId && !await _repo.EmploymentStatusBlocksLoginAsync(employee.EmploymentStatusId, ct);
+            // a driver's login also needs the driver record to be Active (deactivated on the Drivers page = no sign-in)
+            if (enabled && await _repo.GetDriverRecordAsync(schoolId, employee.EmployeeId, ct) is { } driver) enabled = driver.StatusId == activeStatusId;
             var wanted = enabled ? activeStatusId : inactiveId.Value;
             if (login.StatusId == wanted) return;
             login.StatusId = wanted;
             login.UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>A driver who is no longer working is taken off duty at once, and their sign-in cannot be renewed.</summary>
+        private async Task StopDrivingIfNotWorkingAsync(string schoolId, TbEmployee employee, int activeStatusId, CancellationToken ct)
+        {
+            if (employee.StatusId == activeStatusId && !await _repo.EmploymentStatusBlocksLoginAsync(employee.EmploymentStatusId, ct)) return;
+            if (await _repo.GetDriverRecordAsync(schoolId, employee.EmployeeId, ct) == null) return;
+            var now = DateTime.UtcNow;
+            await _repo.EndDriverDutyAsync(schoolId, employee.EmployeeId, now, ct);
+            if (await _repo.GetLoginUserAsync(schoolId, employee.EmployeeId, ct) is { } login) await _repo.RevokeRefreshTokensAsync(login.UserId, now, ct);
         }
 
         /// <summary>

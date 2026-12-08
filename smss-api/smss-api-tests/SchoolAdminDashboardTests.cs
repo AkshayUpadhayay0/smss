@@ -197,7 +197,7 @@ namespace smss_api_tests
             Mark(A, "ZDA1", "2026-11-29", "ABSENT");                                   // another day
             Mark(B, "ZDB1", "2026-11-30", "PRESENT");                                  // another school
 
-            // employees: grouped by employee type and designation name; the inactive one is in no count
+            // employees: grouped by employee type and designation name (drivers = exactly "Driver", so a "Driver Helper" is "other"); the inactive one is in no count
             db.Exec($"insert into tb_employee_departments (school_id, department_name, status_id) values ('{A}', 'Dept', {Active}), ('{B}', 'Dept', {Active})");
             int e = 0;
             void Designation(string school, string name) => db.Exec($"insert into tb_employee_designations (school_id, designation_name, status_id) values ('{school}', '{name}', {Active})");
@@ -205,10 +205,10 @@ namespace smss_api_tests
                 db.Exec($@"insert into tb_employees (employee_id, school_id, designation_id, department_id, employment_status_id, employee_type, first_name, last_name, date_of_birth, mobile_number, address, date_of_joining, status_id)
                            values ('ZE{school[^2..]}{++e:D3}', '{school}', (select designation_id from tb_employee_designations where school_id='{school}' and designation_name='{designation}'),
                                    (select department_id from tb_employee_departments where school_id='{school}'), (select min(employment_status_id) from lut_employment_status), '{type}', 'E', 'E{e}', '1990-01-01', '9876543210', 'x', '2020-01-01', {(active ? Active : Inactive)})");
-            foreach (var n in new[] { "Class Teacher", "Senior Accountant", "Admission Counsellor", "School Driver", "Peon", "Teacher" }) Designation(A, n);
+            foreach (var n in new[] { "Class Teacher", "Senior Accountant", "Admission Counsellor", "Driver", "Driver Helper", "Teacher" }) Designation(A, n);
             Designation(B, "Teacher");
             Emp(A, "Class Teacher", "Teaching"); Emp(A, "Teacher", "Teaching"); Emp(A, "Teacher", "Teaching", active: false);
-            Emp(A, "Senior Accountant", "Non-Teaching"); Emp(A, "Admission Counsellor", "Non-Teaching"); Emp(A, "School Driver", "Non-Teaching"); Emp(A, "Peon", "Non-Teaching");
+            Emp(A, "Senior Accountant", "Non-Teaching"); Emp(A, "Admission Counsellor", "Non-Teaching"); Emp(A, "Driver", "Non-Teaching"); Emp(A, "Driver Helper", "Non-Teaching");
             Emp(B, "Teacher", "Teaching");
 
             // vehicles

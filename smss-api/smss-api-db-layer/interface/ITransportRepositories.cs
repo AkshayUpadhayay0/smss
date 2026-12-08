@@ -14,8 +14,8 @@ namespace smss_api_db_layer.@interface
 
     public record AreaRow(TbTransportArea Area, string StatusName, int ActiveDriverCount);
     public record VehicleRow(TbVehicle Vehicle, string TypeName, string OwnershipName, string OwnershipCode, string StatusName, int ActiveDriverCount);
-    public record DriverListRow(TbDriver Driver, string StatusName, string? VehicleLabel, string? VehiclePlate, bool HasLogin, List<string> AreaNames);
-    public record DriverDetailRow(TbDriver Driver, string StatusName, string? VehicleLabel, string? VehiclePlate, string? LoginId, List<AreaRef> Areas);
+    public record DriverListRow(TbDriver Driver, TbEmployee Person, bool Working, string StatusName, string? VehicleLabel, string? VehiclePlate, bool HasLogin, List<string> AreaNames);
+    public record DriverDetailRow(TbDriver Driver, TbEmployee Person, bool Working, string StatusName, string? VehicleLabel, string? VehiclePlate, string? LoginId, List<AreaRef> Areas);
 
     // Every method takes the school id: there is no way to read another school's transport data through these repositories.
     public interface ITransportAreaRepository
@@ -64,7 +64,8 @@ namespace smss_api_db_layer.@interface
         Task AddAsync(TbDriver driver, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
 
-        Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptDriverId, CancellationToken ct);
+        /// <summary>The school's "Driver" designation and "Transport" department, added (or switched back on) when missing. Call under the driver id lock.</summary>
+        Task<(long DesignationId, long DepartmentId)> EnsureDriverPostAsync(string schoolId, int activeStatusId, CancellationToken ct);
         /// <summary>Whether another ACTIVE driver of this school already has this licence number (case-insensitive).</summary>
         Task<bool> ActiveDlTakenAsync(string schoolId, string dlNumber, int activeStatusId, string? exceptDriverId, CancellationToken ct);
 

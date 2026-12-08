@@ -119,7 +119,8 @@ export class DriverListComponent implements OnInit {
       dlBadge: expiryLabel(d.dlStatus, d.dlDaysLeft),
       vehicle: d.vehicleLabel ? `${d.vehicleLabel}${d.vehiclePlate ? ` (${d.vehiclePlate})` : ''}` : '',
       areas: d.areaNames.join(', '),
-      statusName: d.statusName,
+      // switched on as a driver but the employee record is off or the person has left
+      statusName: d.statusName === 'Active' && d.isWorking === false ? 'Not working' : d.statusName,
       login: d.hasLogin ? 'Yes' : 'No',
       isActive: d.statusName === 'Active',
       hasLogin: d.hasLogin,

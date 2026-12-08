@@ -40,7 +40,7 @@ describe('Transport list searches show the answer to the LATEST search only', ()
     {
       name: 'drivers', url: '/api/Drivers', component: DriverListComponent,
       row: (n) => ({
-        driverId: 'D1', fullName: n, mobileNumber: '9876543210', dlNumber: 'X', dlValidUpto: '2030-01-31', dlStatus: 'OK', dlDaysLeft: 900, vehicleId: null, vehicleLabel: null,
+        driverId: 'D1', fullName: n, isWorking: true, mobileNumber: '9876543210', dlNumber: 'X', dlValidUpto: '2030-01-31', dlStatus: 'OK', dlDaysLeft: 900, vehicleId: null, vehicleLabel: null,
         vehiclePlate: null, areaNames: [], statusName: 'Active', photoUrl: null, hasLogin: false,
       }),
     },

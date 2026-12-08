@@ -24,7 +24,9 @@
       <app-button variant="secondary" size="sm" aria-label="Edit" title="Edit" (click)="openEdit(row)">
         <app-icon name="pencil" [size]="14" />
       </app-button>
-      @if (row.isActive) {
+      @if (row.isActive && row.isProtected) {
+        <span class="count" title="Used by the Drivers page and the dashboards">Protected</span>
+      } @else if (row.isActive) {
         <app-button variant="danger-ghost" size="sm" [disabled]="busyId() === idOf(row)" (click)="toggleStatus(row)">
           <app-icon name="toggle-left" [size]="14" />Deactivate
         </app-button>

@@ -11,16 +11,20 @@ namespace smss_api_service_layer.service
 {
     public class DriverService : TransportServiceBase, IDriverService
     {
-        private const string EmailIndex = "uq_tb_drivers_school_email";
+        private const string EmailIndex = "uq_tb_employees_school_email";   // the e-mail is on the employee record
         private const string DlIndex = "uq_tb_drivers_active_dl";
 
+        private const string NotWorkingMessage = "their employee record is inactive or their employment has ended. Update the employee record first.";
+
         private readonly IDriverRepository _repo;
+        private readonly IEmployeeRepository _people;   // same DbContext: its writes join the transaction opened here
         private readonly IFileStorageService _storage;
         private readonly INotificationService _notify;
 
-        public DriverService(IDriverRepository repo, IFileStorageService storage, INotificationService notify, ILogger<DriverService> logger) : base(logger)
+        public DriverService(IDriverRepository repo, IEmployeeRepository people, IFileStorageService storage, INotificationService notify, ILogger<DriverService> logger) : base(logger)
         {
             _repo = repo;
+            _people = people;
             _storage = storage;
             _notify = notify;
         }
@@ -63,9 +67,9 @@ namespace smss_api_service_layer.service
                         var dl = TransportRules.Expiry(r.Driver.DlValidUpto, today, out var days);
                         return new DriverListItemDto
                         {
-                            DriverId = r.Driver.DriverId, FullName = r.Driver.FullName, MobileNumber = r.Driver.MobileNumber, DlNumber = r.Driver.DlNumber,
+                            DriverId = r.Driver.DriverId, FullName = PersonName.Full(r.Person), MobileNumber = r.Person.MobileNumber, IsWorking = r.Working, DlNumber = r.Driver.DlNumber,
                             DlValidUpto = r.Driver.DlValidUpto, DlStatus = dl, DlDaysLeft = days, VehicleId = r.Driver.VehicleId, VehicleLabel = r.VehicleLabel, VehiclePlate = r.VehiclePlate,
-                            AreaNames = r.AreaNames, StatusName = r.StatusName, PhotoUrl = DriverPhotos.ApiPath(r.Driver.DriverId, r.Driver.PhotoPath), HasLogin = r.HasLogin
+                            AreaNames = r.AreaNames, StatusName = r.StatusName, PhotoUrl = DriverPhotos.ApiPath(r.Driver.DriverId, r.Person.PhotoPath), HasLogin = r.HasLogin
                         };
                     }).ToList()
                 });
@@ -104,6 +108,8 @@ namespace smss_api_service_layer.service
                 if (refs != null) return Result<DriverDto>(refs.Value.Code, refs.Value.Message, null);
                 var clash = await CheckUniqueAsync(schoolId, input, activeId.Value, null, true, ct);
                 if (clash != null) return Result<DriverDto>(409, clash, null);
+                var employmentStatusId = await _people.GetEmploymentStatusIdByCodeAsync(EmploymentStatusCodes.Active, ct);
+                if (employmentStatusId == null) return ConfigError<DriverDto>("Employment status 'ACTIVE' is missing in lut_employment_status");
 
                 await using var tx = await _repo.BeginTransactionAsync(ct);
                 await _repo.LockDriverIdsAsync(schoolId, ct);   // one new driver at a time per school gets the next number
@@ -111,6 +117,17 @@ namespace smss_api_service_layer.service
                 var driverId = DriverIdHelper.Build(school.SchoolShortCode!, await _repo.GetMaxIdSequenceAsync(schoolId, prefix, ct) + 1);
 
                 var now = DateTime.UtcNow;
+                // the person first: the driver row references the employee record
+                var (designationId, departmentId) = await _repo.EnsureDriverPostAsync(schoolId, activeId.Value, ct);
+                var person = new TbEmployee
+                {
+                    EmployeeId = driverId, SchoolId = schoolId, DesignationId = designationId, DepartmentId = departmentId, EmploymentStatusId = employmentStatusId.Value,
+                    EmployeeType = DriverPost.EmployeeType, StatusId = activeId.Value, CreatedAt = now, UpdatedAt = now
+                };
+                Apply(person, input);
+                await _people.AddAsync(person, ct);
+                await _people.SaveChangesAsync(ct);
+
                 var driver = new TbDriver { DriverId = driverId, SchoolId = schoolId, StatusId = activeId.Value, CreatedAt = now, UpdatedAt = now };
                 Apply(driver, input);
                 await _repo.AddAsync(driver, ct);
@@ -138,6 +155,8 @@ namespace smss_api_service_layer.service
 
                 var driver = await _repo.GetForUpdateAsync(schoolId, driverId, ct);
                 if (driver == null) return Result<DriverDto>(404, "Driver not found.", null);
+                var person = await _people.GetForUpdateAsync(schoolId, driverId, ct);
+                if (person == null) return ConfigError<DriverDto>($"Driver {driverId} has no employee record (script 35 has not been run)");
 
                 var (input, error) = Normalize(req);
                 if (input == null) return Result<DriverDto>(400, error!, null);
@@ -146,7 +165,16 @@ namespace smss_api_service_layer.service
                 var clash = await CheckUniqueAsync(schoolId, input, activeId.Value, driverId, driver.StatusId == activeId, ct);
                 if (clash != null) return Result<DriverDto>(409, clash, null);
 
+                if (person.DateOfLeaving is { } leaving && leaving < input.Joining)
+                    return Result<DriverDto>(400, "Date of joining cannot be after the date of leaving on the employee record.", null);
+
                 await using var tx = await _repo.BeginTransactionAsync(ct);
+                await _people.LockFinanceAsync(schoolId, ct);
+                if ((await _people.GetActiveSalariesAsync(schoolId, driverId, ct)).Any(s => s.EffectiveFrom < input.Joining))
+                    return Result<DriverDto>(409, "A salary is effective before this date of joining. Void it first, or keep the earlier joining date.", null);
+                Apply(person, input);
+                person.UpdatedAt = DateTime.UtcNow;
+                await _people.SaveChangesAsync(ct);
                 Apply(driver, input);
                 driver.UpdatedAt = DateTime.UtcNow;
                 await _repo.ReplaceAreasAsync(schoolId, driverId, input.Areas, ct);   // the new set replaces the old one: unlisted link rows are deleted, listed ones take the times sent
@@ -178,9 +206,14 @@ namespace smss_api_service_layer.service
                 var driver = await _repo.GetForUpdateAsync(schoolId, driverId, ct);
                 if (driver == null) return Result<DriverDto>(404, "Driver not found.", null);
 
+                var person = await _people.GetForUpdateAsync(schoolId, driverId, ct);
+                if (person == null) return ConfigError<DriverDto>($"Driver {driverId} has no employee record (script 35 has not been run)");
+
                 var deactivating = driver.StatusId == activeId;
                 if (!deactivating)
                 {
+                    if (!await IsWorkingAsync(person, activeId.Value, ct))
+                        return Result<DriverDto>(409, "This driver can't be activated: " + NotWorkingMessage, null);
                     var problems = new List<string>();
                     if (driver.VehicleId != null)
                     {
@@ -197,7 +230,7 @@ namespace smss_api_service_layer.service
 
                 driver.StatusId = deactivating ? inactiveId.Value : activeId.Value;
                 driver.UpdatedAt = DateTime.UtcNow;
-                var login = await SyncLoginAsync(schoolId, driver, activeId.Value, inactiveId.Value, ct);
+                var login = await SyncLoginAsync(schoolId, driver, person, activeId.Value, inactiveId.Value, ct);
                 await _repo.SaveChangesAsync(ct);
                 // a deactivated driver's session cannot be renewed: every refresh token of the login is revoked
                 if (deactivating && login != null) await _repo.RevokeRefreshTokensAsync(login.UserId, DateTime.UtcNow, ct);
@@ -224,16 +257,17 @@ namespace smss_api_service_layer.service
                 using var _ = image;
 
                 var driver = await _repo.GetForUpdateAsync(schoolId, driverId, ct);
-                if (driver == null) return Result<DriverPhotoDto>(404, "Driver not found.", null);
+                var person = driver == null ? null : await _people.GetForUpdateAsync(schoolId, driverId, ct);
+                if (driver == null || person == null) return Result<DriverPhotoDto>(404, "Driver not found.", null);
 
                 var school = await _repo.GetSchoolAsync(schoolId, ct);
                 if (!SchoolCodeRules.IsFolderSafe(school?.SchoolCode))
                     return Result<DriverPhotoDto>(400, "This school's code can't be used as a folder name. Please contact support.", null);
 
                 savedKey = await _storage.SaveDriverPhotoAsync(school!.SchoolCode, driverId, image.Content, image.Extension, ct);
-                var oldKey = driver.PhotoPath;
-                driver.PhotoPath = savedKey;
-                driver.UpdatedAt = DateTime.UtcNow;
+                var oldKey = person.PhotoPath;
+                person.PhotoPath = savedKey;
+                person.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync(ct);
                 committed = true;
 
@@ -253,11 +287,12 @@ namespace smss_api_service_layer.service
             try
             {
                 var driver = await _repo.GetForUpdateAsync(schoolId, driverId, ct);
-                if (driver == null) return Result<DriverPhotoDto>(404, "Driver not found.", null);
+                var person = driver == null ? null : await _people.GetForUpdateAsync(schoolId, driverId, ct);
+                if (driver == null || person == null) return Result<DriverPhotoDto>(404, "Driver not found.", null);
 
-                var oldKey = driver.PhotoPath;
-                driver.PhotoPath = null;
-                driver.UpdatedAt = DateTime.UtcNow;
+                var oldKey = person.PhotoPath;
+                person.PhotoPath = null;
+                person.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync(ct);
                 if (!string.IsNullOrEmpty(oldKey)) _storage.DeletePhoto(oldKey);
                 return Result(200, "Photo removed.", new DriverPhotoDto { DriverId = driverId, PhotoUrl = null });
@@ -284,6 +319,9 @@ namespace smss_api_service_layer.service
                 var activeId = await ActiveStatusIdAsync(ct);
                 if (activeId == null) return ConfigError<DriverLoginCreatedDto>($"Status '{StatusNames.Active}' ({StatusNames.GeneralType}) is missing in lut_status");
                 if (driver.StatusId != activeId) return Result<DriverLoginCreatedDto>(409, "This driver record is inactive, so a login cannot be created.", null);
+                var person = await _people.GetForUpdateAsync(schoolId, driverId, ct);
+                if (person == null) return ConfigError<DriverLoginCreatedDto>($"Driver {driverId} has no employee record (script 35 has not been run)");
+                if (!await IsWorkingAsync(person, activeId.Value, ct)) return Result<DriverLoginCreatedDto>(409, "A login cannot be created: " + NotWorkingMessage, null);
 
                 if (await _repo.HasLoginAsync(schoolId, driverId, ct)) return Result<DriverLoginCreatedDto>(409, "This driver already has a login.", null);
 
@@ -294,11 +332,12 @@ namespace smss_api_service_layer.service
 
                 var tempPassword = PasswordHelper.GenerateTemporaryPassword();
                 var now = DateTime.UtcNow;
-                var displayName = driver.FullName.Length > 100 ? driver.FullName[..100] : driver.FullName;   // tb_users.display_name is 100 characters
+                var fullName = PersonName.Full(person);
+                var displayName = fullName.Length > 100 ? fullName[..100] : fullName;   // tb_users.display_name is 100 characters
                 var user = new TbUsers
                 {
                     SchoolId = schoolId, UserType = UserTypes.Driver, OrgUserId = driver.DriverId, DisplayName = displayName,
-                    Email = driver.Email, MobileNumber = driver.MobileNumber,
+                    Email = person.Email, MobileNumber = person.MobileNumber,
                     PasswordHash = PasswordHelper.Hash(tempPassword), IsFirstLogin = true, StatusId = activeId, CreatedAt = now, UpdatedAt = now
                 };
                 user.UserRoles.Add(new TbUserRoles { RoleId = role.RoleId, CreatedAt = now });
@@ -306,7 +345,7 @@ namespace smss_api_service_layer.service
 
                 // a failed email never fails the login creation (the password is shown on screen once anyway)
                 var sentTo = await _notify.SendAsync(user.Email, null,
-                    EmailTemplates.DriverCredentials(driver.FullName, school.SchoolName, driver.DriverId, tempPassword, _notify.LoginUrl),
+                    EmailTemplates.DriverCredentials(fullName, school.SchoolName, driver.DriverId, tempPassword, _notify.LoginUrl),
                     $"driver login credentials for {driver.DriverId}", ct);
 
                 return Result(201, "Driver login created successfully.", new DriverLoginCreatedDto
@@ -325,14 +364,14 @@ namespace smss_api_service_layer.service
 
         // ---------------------------------------------------------------- helpers
         /// <summary>
-        /// A login works only while the driver row is Active. The login's status is recomputed from the driver's every time it changes. Returns the login
+        /// A login works only while the driver row is Active and the employee is working. Recomputed every time the driver's status changes. Returns the login
         /// (null when the driver has none). The caller saves.
         /// </summary>
-        private async Task<TbUsers?> SyncLoginAsync(string schoolId, TbDriver driver, int activeStatusId, int inactiveStatusId, CancellationToken ct)
+        private async Task<TbUsers?> SyncLoginAsync(string schoolId, TbDriver driver, TbEmployee person, int activeStatusId, int inactiveStatusId, CancellationToken ct)
         {
             var login = await _repo.GetLoginUserAsync(schoolId, driver.DriverId, ct);
             if (login == null) return null;
-            var wanted = driver.StatusId == activeStatusId ? activeStatusId : inactiveStatusId;
+            var wanted = driver.StatusId == activeStatusId && await IsWorkingAsync(person, activeStatusId, ct) ? activeStatusId : inactiveStatusId;
             if (login.StatusId != wanted)
             {
                 login.StatusId = wanted;
@@ -341,13 +380,20 @@ namespace smss_api_service_layer.service
             return login;
         }
 
-        private sealed record Input(string FullName, string Mobile, string? Email, string Address, string Dl, DateOnly DlValidUpto, long? VehicleId, List<DriverAreaInput> Areas);
+        private async Task<bool> IsWorkingAsync(TbEmployee person, int activeStatusId, CancellationToken ct) =>
+            person.StatusId == activeStatusId && !await _people.EmploymentStatusBlocksLoginAsync(person.EmploymentStatusId, ct);
+
+        private sealed record Input(string First, string? Middle, string Last, DateOnly Born, DateOnly Joining, string Mobile, string? Email, string Address, string Dl, DateOnly DlValidUpto, long? VehicleId, List<DriverAreaInput> Areas);
 
         /// <summary>Trims and normalises the request. Blank optional text becomes null; the licence number is stored without spaces, upper-cased.</summary>
         private static (Input? Input, string? Error) Normalize(DriverRequest r)
         {
-            var name = r.FullName?.Trim() ?? string.Empty;
-            if (name.Length == 0) return (null, "Full name is required.");
+            var first = r.FirstName?.Trim() ?? string.Empty;
+            if (first.Length == 0) return (null, "First name is required.");
+            var last = r.LastName?.Trim() ?? string.Empty;
+            if (last.Length == 0) return (null, "Last name is required.");
+            if (r.DateOfBirth is not { } born || born >= SchoolClock.Today()) return (null, "Date of birth must be in the past.");
+            if (r.DateOfJoining is not { } joining || joining < born) return (null, "Date of joining cannot be before the date of birth.");
             var address = r.Address?.Trim() ?? string.Empty;
             if (address.Length == 0) return (null, "Address is required.");
             var dl = TransportRules.NormalizeDl(r.DlNumber);
@@ -358,7 +404,7 @@ namespace smss_api_service_layer.service
             if (r.AreaIds != null) return (null, "Areas are now sent as 'areas' (each with an areaId and optional times). 'areaIds' is not accepted.");
             var (areas, areaError) = NormalizeAreas(r.Areas);
             if (areas == null) return (null, areaError);
-            return (new Input(name, r.MobileNumber!.Trim(), Clean(r.Email), address, dl, r.DlValidUpto.Value, r.VehicleId, areas), null);
+            return (new Input(first, Clean(r.MiddleName), last, born, joining, r.MobileNumber!.Trim(), Clean(r.Email), address, dl, r.DlValidUpto.Value, r.VehicleId, areas), null);
         }
 
         /// <summary>Each area needs a valid id (listed once); the optional times are "HH:mm" and, when both are set, the pickup is earlier than the drop.</summary>
@@ -377,9 +423,15 @@ namespace smss_api_service_layer.service
             return (result, null);
         }
 
+        /// <summary>The fields the Drivers page owns. Designation, department, employment status and the rest are edited on the employee record.</summary>
+        private static void Apply(TbEmployee e, Input i)
+        {
+            e.FirstName = i.First; e.MiddleName = i.Middle; e.LastName = i.Last; e.DateOfBirth = i.Born; e.DateOfJoining = i.Joining;
+            e.MobileNumber = i.Mobile; e.Email = i.Email; e.Address = i.Address;
+        }
+
         private static void Apply(TbDriver d, Input i)
         {
-            d.FullName = i.FullName; d.MobileNumber = i.Mobile; d.Email = i.Email; d.Address = i.Address;
             d.DlNumber = i.Dl; d.DlValidUpto = i.DlValidUpto; d.VehicleId = i.VehicleId;
         }
 
@@ -409,16 +461,16 @@ namespace smss_api_service_layer.service
             return null;
         }
 
-        /// <summary>The 409 message when the email (per school) or, for an Active driver, the licence number (among Active drivers) is already used; null when free.</summary>
+        /// <summary>The 409 message when the email (among the school's employees) or, for an Active driver, the licence number (among Active drivers) is already used; null when free.</summary>
         private async Task<string?> CheckUniqueAsync(string schoolId, Input i, int activeId, string? exceptDriverId, bool driverIsActive, CancellationToken ct)
         {
-            if (i.Email != null && await _repo.EmailTakenAsync(schoolId, i.Email, exceptDriverId, ct)) return ConstraintMessage(EmailIndex);
+            if (i.Email != null && await _people.EmailTakenAsync(schoolId, i.Email, exceptDriverId, ct)) return ConstraintMessage(EmailIndex);
             if (driverIsActive && await _repo.ActiveDlTakenAsync(schoolId, i.Dl, activeId, exceptDriverId, ct)) return ConstraintMessage(DlIndex);
             return null;
         }
 
         private static string ConstraintMessage(string? constraint) => constraint == EmailIndex
-            ? "Another driver in this school already uses this email."
+            ? "Another employee in this school already uses this email."
             : "Another active driver in this school already has this licence number.";
 
         private async Task<ApiResponse<DriverDto>> ReplyAsync(string schoolId, string driverId, int code, string message, CancellationToken ct)
@@ -430,14 +482,16 @@ namespace smss_api_service_layer.service
         private static DriverDto ToDto(DriverDetailRow r, int? activeStatusId)
         {
             var d = r.Driver;
+            var p = r.Person;
             var dl = TransportRules.Expiry(d.DlValidUpto, SchoolClock.Today(), out var days);
             return new DriverDto
             {
-                DriverId = d.DriverId, FullName = d.FullName, MobileNumber = d.MobileNumber, Email = d.Email, Address = d.Address, DlNumber = d.DlNumber,
+                DriverId = d.DriverId, FullName = PersonName.Full(p), FirstName = p.FirstName, MiddleName = p.MiddleName, LastName = p.LastName, DateOfBirth = p.DateOfBirth, DateOfJoining = p.DateOfJoining,
+                MobileNumber = p.MobileNumber, Email = p.Email, Address = p.Address, IsWorking = r.Working, DlNumber = d.DlNumber,
                 DlValidUpto = d.DlValidUpto, DlStatus = dl, DlDaysLeft = days, VehicleId = d.VehicleId, VehicleLabel = r.VehicleLabel, VehiclePlate = r.VehiclePlate,
                 Areas = r.Areas.Select(a => new DriverAreaDto { AreaId = a.AreaId, AreaName = a.Name, IsActive = a.StatusId == activeStatusId,
                     MorningPickupTime = TransportRules.FormatTime(a.MorningPickupTime), AfternoonDropTime = TransportRules.FormatTime(a.AfternoonDropTime) }).ToList(),
-                StatusName = r.StatusName, PhotoUrl = DriverPhotos.ApiPath(d.DriverId, d.PhotoPath), HasLogin = r.LoginId != null, LoginId = r.LoginId,
+                StatusName = r.StatusName, PhotoUrl = DriverPhotos.ApiPath(d.DriverId, p.PhotoPath), HasLogin = r.LoginId != null, LoginId = r.LoginId,
                 CreatedAt = d.CreatedAt, UpdatedAt = d.UpdatedAt
             };
         }

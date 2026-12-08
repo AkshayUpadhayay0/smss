@@ -105,7 +105,12 @@ namespace smss_api_service_layer.dto
     // ---------------------------------------------------------------- drivers
     public class DriverRequest
     {
-        [Required(ErrorMessage = "Full name is required."), MaxLength(150)] public string? FullName { get; set; }
+        // a driver is an employee: these are saved on the employee record (employee id = driver id)
+        [Required(ErrorMessage = "First name is required."), MaxLength(100)] public string? FirstName { get; set; }
+        [MaxLength(100)] public string? MiddleName { get; set; }
+        [Required(ErrorMessage = "Last name is required."), MaxLength(100)] public string? LastName { get; set; }
+        [Required(ErrorMessage = "Date of birth is required.")] public DateOnly? DateOfBirth { get; set; }
+        [Required(ErrorMessage = "Date of joining is required.")] public DateOnly? DateOfJoining { get; set; }
         [Required(ErrorMessage = "Mobile number is required."), RegularExpression(Rx.Mobile, ErrorMessage = "Enter a valid 10-digit mobile number.")] public string? MobileNumber { get; set; }
         [EmailAddress, MaxLength(150)] public string? Email { get; set; }
         [Required(ErrorMessage = "Address is required."), MaxLength(500)] public string? Address { get; set; }
@@ -154,6 +159,8 @@ namespace smss_api_service_layer.dto
         public string? VehiclePlate { get; set; }
         public List<string> AreaNames { get; set; } = new();
         public string StatusName { get; set; } = null!;
+        /// <summary>False when the employee record is inactive or the person has left: they cannot drive or sign in, whatever the driver status says.</summary>
+        public bool IsWorking { get; set; } = true;
         public string? PhotoUrl { get; set; }
         public bool HasLogin { get; set; }
     }
@@ -170,6 +177,11 @@ namespace smss_api_service_layer.dto
     {
         public string DriverId { get; set; } = null!;
         public string FullName { get; set; } = null!;
+        public string FirstName { get; set; } = null!;
+        public string? MiddleName { get; set; }
+        public string LastName { get; set; } = null!;
+        public DateOnly DateOfBirth { get; set; }
+        public DateOnly DateOfJoining { get; set; }
         public string MobileNumber { get; set; } = null!;
         public string? Email { get; set; }
         public string Address { get; set; } = null!;
@@ -182,6 +194,7 @@ namespace smss_api_service_layer.dto
         public string? VehiclePlate { get; set; }
         public List<DriverAreaDto> Areas { get; set; } = new();
         public string StatusName { get; set; } = null!;
+        public bool IsWorking { get; set; } = true;
         public string? PhotoUrl { get; set; }
         public bool HasLogin { get; set; }
         public string? LoginId { get; set; }

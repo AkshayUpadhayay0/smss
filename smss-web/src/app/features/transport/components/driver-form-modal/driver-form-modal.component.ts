@@ -7,7 +7,7 @@ import { ButtonComponent, InputComponent, ModalComponent, SelectComponent, Selec
 import { Driver, DriverLookups, normalizeCode } from '../../models/transport.model';
 import { TransportService } from '../../services/transport.service';
 
-type Field = 'fullName' | 'mobileNumber' | 'email' | 'address' | 'dlNumber' | 'dlValidUpto';
+type Field = 'firstName' | 'middleName' | 'lastName' | 'dateOfBirth' | 'dateOfJoining' | 'mobileNumber' | 'email' | 'address' | 'dlNumber' | 'dlValidUpto';
 
 const MOBILE = /^[6-9]\d{9}$/;
 const DL = /^[A-Z0-9/-]{5,30}$/;
@@ -23,8 +23,13 @@ const DL = /^[A-Z0-9/-]{5,30}$/;
         <p class="hint">Loading…</p>
       } @else {
         <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <p class="hint">A driver is also an employee (designation “Driver”), listed under All Employees and in Payroll.</p>
           <div class="grid">
-            <app-input label="Full name" [required]="true" formControlName="fullName" [errorText]="error('fullName')" />
+            <app-input label="First name" [required]="true" formControlName="firstName" [errorText]="error('firstName')" />
+            <app-input label="Middle name" placeholder="Optional" formControlName="middleName" [errorText]="error('middleName')" />
+            <app-input label="Last name" [required]="true" formControlName="lastName" [errorText]="error('lastName')" />
+            <app-input label="Date of birth" type="date" [required]="true" formControlName="dateOfBirth" [errorText]="error('dateOfBirth')" />
+            <app-input label="Date of joining" type="date" [required]="true" formControlName="dateOfJoining" [errorText]="error('dateOfJoining')" />
             <app-input label="Mobile number" type="tel" [required]="true" placeholder="10 digits" formControlName="mobileNumber" [errorText]="error('mobileNumber')" />
             <app-input label="Email" type="email" placeholder="Optional" helpText="Login details are emailed here when you create a login." formControlName="email" [errorText]="error('email')" />
             <app-input
@@ -151,7 +156,11 @@ export class DriverFormModalComponent implements OnInit {
   protected readonly timeRows = signal<{ id: string; name: string }[]>([]);
 
   protected readonly form = new FormGroup({
-    fullName: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(150)] }),
+    firstName: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(100)] }),
+    middleName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
+    lastName: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(100)] }),
+    dateOfBirth: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    dateOfJoining: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     mobileNumber: new FormControl('', { nonNullable: true, validators: [Validators.required, mobile] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(150)] }),
     address: new FormControl('', { nonNullable: true, validators: [Validators.required, notBlank, Validators.maxLength(500)] }),
@@ -198,7 +207,11 @@ export class DriverFormModalComponent implements OnInit {
           this.current.set(d);
           const activeVehicle = this.lookups().vehicles.some((v) => v.id === d.vehicleId);
           this.form.patchValue({
-            fullName: d.fullName,
+            firstName: d.firstName,
+            middleName: d.middleName ?? '',
+            lastName: d.lastName,
+            dateOfBirth: d.dateOfBirth,
+            dateOfJoining: d.dateOfJoining,
             mobileNumber: d.mobileNumber,
             email: d.email ?? '',
             address: d.address,
@@ -235,7 +248,11 @@ export class DriverFormModalComponent implements OnInit {
 
     const v = this.form.getRawValue();
     const body = {
-      fullName: v.fullName.trim(),
+      firstName: v.firstName.trim(),
+      middleName: v.middleName.trim() || null,
+      lastName: v.lastName.trim(),
+      dateOfBirth: v.dateOfBirth,
+      dateOfJoining: v.dateOfJoining,
       mobileNumber: v.mobileNumber.trim(),
       email: v.email.trim() || null,
       address: v.address.trim(),

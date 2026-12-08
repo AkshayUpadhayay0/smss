@@ -57,6 +57,7 @@ namespace smss_api_db_layer.repository
             return await (from da in _db.DriverAreas.AsNoTracking()
                           join d in _db.Drivers.AsNoTracking() on new { da.SchoolId, da.DriverId } equals new { d.SchoolId, d.DriverId }
                           where da.SchoolId == schoolId && areaIds.Contains(da.AreaId) && d.StatusId == activeId
+                                && _db.WorkingEmployees().Any(e => e.SchoolId == d.SchoolId && e.EmployeeId == d.DriverId)
                           group da by da.AreaId into g
                           select new { AreaId = g.Key, N = g.Count() }).ToDictionaryAsync(x => x.AreaId, x => x.N, ct);
         }
@@ -73,12 +74,17 @@ namespace smss_api_db_layer.repository
             return _db.TransportAreas.AnyAsync(a => a.SchoolId == schoolId && a.StatusId == activeStatusId && a.AreaName.ToLower() == lower && a.AreaId != exceptAreaId, ct);
         }
 
-        public Task<List<DriverRef>> GetActiveDriversOfAreaAsync(string schoolId, long areaId, int activeStatusId, CancellationToken ct) =>
-            (from da in _db.DriverAreas.AsNoTracking()
-             join d in _db.Drivers.AsNoTracking() on new { da.SchoolId, da.DriverId } equals new { d.SchoolId, d.DriverId }
-             where da.SchoolId == schoolId && da.AreaId == areaId && d.StatusId == activeStatusId
-             orderby d.FullName, d.DriverId
-             select new DriverRef(d.DriverId, d.FullName)).ToListAsync(ct);
+        public async Task<List<DriverRef>> GetActiveDriversOfAreaAsync(string schoolId, long areaId, int activeStatusId, CancellationToken ct)
+        {
+            var rows = await (from da in _db.DriverAreas.AsNoTracking()
+                              where da.SchoolId == schoolId && da.AreaId == areaId
+                              join d in _db.Drivers.AsNoTracking() on new { da.SchoolId, da.DriverId } equals new { d.SchoolId, d.DriverId }
+                              where d.StatusId == activeStatusId
+                              join e in _db.WorkingEmployees() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                              orderby e.FirstName, e.LastName, d.DriverId
+                              select new { d.DriverId, e.FirstName, e.MiddleName, e.LastName }).ToListAsync(ct);
+            return rows.Select(r => new DriverRef(r.DriverId, PersonName.Full(r.FirstName, r.MiddleName, r.LastName))).ToList();
+        }
     }
 
     public class VehicleRepository : IVehicleRepository
@@ -121,7 +127,8 @@ namespace smss_api_db_layer.repository
             var ids = rows.Select(r => r.Vehicle.VehicleId).ToList();
             var activeId = await GetStatusIdByNameAsync("Active", "general status", ct);
             var counts = ids.Count == 0 ? new Dictionary<long, int>()
-                : await _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.StatusId == activeId && d.VehicleId != null && ids.Contains(d.VehicleId.Value))
+                : await _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.StatusId == activeId && d.VehicleId != null && ids.Contains(d.VehicleId.Value)
+                        && _db.WorkingEmployees().Any(e => e.SchoolId == d.SchoolId && e.EmployeeId == d.DriverId))
                     .GroupBy(d => d.VehicleId!.Value).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.N, ct);
             return rows.Select(r => new VehicleRow(r.Vehicle, r.TypeName, r.OwnershipName, r.OwnershipCode, r.StatusName, counts.GetValueOrDefault(r.Vehicle.VehicleId))).ToList();
         }
@@ -159,9 +166,15 @@ namespace smss_api_db_layer.repository
         public Task<TransportLookupRow?> GetActiveOwnershipAsync(long id, CancellationToken ct) =>
             _db.LutVehicleOwnerships.AsNoTracking().Where(o => o.OwnershipId == id && o.IsActive).Select(o => new TransportLookupRow(o.OwnershipId, o.OwnershipCode, o.OwnershipName)).FirstOrDefaultAsync(ct);
 
-        public Task<List<DriverRef>> GetActiveDriversOfVehicleAsync(string schoolId, long vehicleId, int activeStatusId, CancellationToken ct) =>
-            _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.VehicleId == vehicleId && d.StatusId == activeStatusId)
-                .OrderBy(d => d.FullName).ThenBy(d => d.DriverId).Select(d => new DriverRef(d.DriverId, d.FullName)).ToListAsync(ct);
+        public async Task<List<DriverRef>> GetActiveDriversOfVehicleAsync(string schoolId, long vehicleId, int activeStatusId, CancellationToken ct)
+        {
+            var rows = await (from d in _db.Drivers.AsNoTracking()
+                              where d.SchoolId == schoolId && d.VehicleId == vehicleId && d.StatusId == activeStatusId
+                              join e in _db.WorkingEmployees() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                              orderby e.FirstName, e.LastName, d.DriverId
+                              select new { d.DriverId, e.FirstName, e.MiddleName, e.LastName }).ToListAsync(ct);
+            return rows.Select(r => new DriverRef(r.DriverId, PersonName.Full(r.FirstName, r.MiddleName, r.LastName))).ToList();
+        }
     }
 
     public class DriverRepository : IDriverRepository
@@ -200,18 +213,25 @@ namespace smss_api_db_layer.repository
             if (vehicleId != null) q = q.Where(d => d.VehicleId == vehicleId);
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var like = TransportSearch.Like(search);
-                q = q.Where(d => EF.Functions.ILike(d.DriverId, like) || EF.Functions.ILike(d.FullName, like) || EF.Functions.ILike(d.MobileNumber, like) || EF.Functions.ILike(d.DlNumber, like));
+                // every typed word must match the id, the licence, a name part or the mobile
+                foreach (var pattern in SearchWords.LikePatterns(search))
+                {
+                    var like = pattern;
+                    q = q.Where(d => EF.Functions.ILike(d.DriverId, like) || EF.Functions.ILike(d.DlNumber, like)
+                        || _db.Employees.Any(e => e.SchoolId == d.SchoolId && e.EmployeeId == d.DriverId
+                            && (EF.Functions.ILike(e.FirstName, like) || (e.MiddleName != null && EF.Functions.ILike(e.MiddleName, like)) || EF.Functions.ILike(e.LastName, like) || EF.Functions.ILike(e.MobileNumber, like))));
+                }
             }
 
             var total = await q.CountAsync(ct);
             var rows = await (
                 from d in q
                 join st in _db.LutStatus.AsNoTracking() on d.StatusId equals st.Sid
-                orderby d.FullName, d.DriverId
+                join e in _db.Employees.AsNoTracking() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                orderby e.FirstName, e.LastName, d.DriverId
                 select new
                 {
-                    d, StatusName = st.Sname,
+                    d, e, StatusName = st.Sname, Working = _db.WorkingEmployees().Any(w => w.SchoolId == d.SchoolId && w.EmployeeId == d.DriverId),
                     VehicleLabel = _db.Vehicles.Where(v => v.SchoolId == d.SchoolId && v.VehicleId == d.VehicleId).Select(v => v.VehicleLabel).FirstOrDefault(),
                     VehiclePlate = _db.Vehicles.Where(v => v.SchoolId == d.SchoolId && v.VehicleId == d.VehicleId).Select(v => v.RegistrationNumber).FirstOrDefault()
                 }).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
@@ -226,7 +246,7 @@ namespace smss_api_db_layer.repository
                           orderby a.AreaName
                           select new { da.DriverId, a.AreaName }).ToListAsync(ct)).GroupBy(x => x.DriverId).ToDictionary(g => g.Key, g => g.Select(x => x.AreaName).ToList());
 
-            return (rows.Select(r => new DriverListRow(r.d, r.StatusName, r.VehicleLabel, r.VehiclePlate, withLogin.Contains(r.d.DriverId),
+            return (rows.Select(r => new DriverListRow(r.d, r.e, r.Working, r.StatusName, r.VehicleLabel, r.VehiclePlate, withLogin.Contains(r.d.DriverId),
                 areaNames.GetValueOrDefault(r.d.DriverId) ?? new List<string>())).ToList(), total);
         }
 
@@ -236,15 +256,16 @@ namespace smss_api_db_layer.repository
                 from d in _db.Drivers.AsNoTracking()
                 where d.SchoolId == schoolId && d.DriverId == driverId
                 join st in _db.LutStatus.AsNoTracking() on d.StatusId equals st.Sid
+                join e in _db.Employees.AsNoTracking() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
                 select new
                 {
-                    d, StatusName = st.Sname,
+                    d, e, StatusName = st.Sname, Working = _db.WorkingEmployees().Any(w => w.SchoolId == d.SchoolId && w.EmployeeId == d.DriverId),
                     VehicleLabel = _db.Vehicles.Where(v => v.SchoolId == d.SchoolId && v.VehicleId == d.VehicleId).Select(v => v.VehicleLabel).FirstOrDefault(),
                     VehiclePlate = _db.Vehicles.Where(v => v.SchoolId == d.SchoolId && v.VehicleId == d.VehicleId).Select(v => v.RegistrationNumber).FirstOrDefault()
                 }).FirstOrDefaultAsync(ct);
             if (r == null) return null;
             var loginId = await _db.Users.AsNoTracking().Where(u => u.SchoolId == schoolId && u.OrgUserId == driverId).Select(u => u.OrgUserId).FirstOrDefaultAsync(ct);
-            return new DriverDetailRow(r.d, r.StatusName, r.VehicleLabel, r.VehiclePlate, loginId, await GetAssignedAreasAsync(schoolId, driverId, ct));
+            return new DriverDetailRow(r.d, r.e, r.Working, r.StatusName, r.VehicleLabel, r.VehiclePlate, loginId, await GetAssignedAreasAsync(schoolId, driverId, ct));
         }
 
         public Task<TbDriver?> GetForUpdateAsync(string schoolId, string driverId, CancellationToken ct) =>
@@ -253,10 +274,25 @@ namespace smss_api_db_layer.repository
         public async Task AddAsync(TbDriver driver, CancellationToken ct) => await _db.Drivers.AddAsync(driver, ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
 
-        public Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptDriverId, CancellationToken ct)
+        public async Task<(long DesignationId, long DepartmentId)> EnsureDriverPostAsync(string schoolId, int activeStatusId, CancellationToken ct)
         {
-            var lower = email.ToLower();
-            return _db.Drivers.AnyAsync(d => d.SchoolId == schoolId && d.Email != null && d.Email.ToLower() == lower && d.DriverId != exceptDriverId, ct);
+            var now = DateTime.UtcNow;
+            var wantedDesignation = DriverPost.Designation.ToLower();
+            var designation = await _db.EmployeeDesignations.AsTracking().Where(x => x.SchoolId == schoolId && x.DesignationName.ToLower() == wantedDesignation)
+                .OrderBy(x => x.DesignationId).FirstOrDefaultAsync(ct);
+            if (designation == null)
+                _db.EmployeeDesignations.Add(designation = new TbEmployeeDesignations { SchoolId = schoolId, DesignationName = DriverPost.Designation, StatusId = activeStatusId, CreatedAt = now, UpdatedAt = now });
+            else if (designation.StatusId != activeStatusId) { designation.StatusId = activeStatusId; designation.UpdatedAt = now; }
+
+            var wantedDepartment = DriverPost.Department.ToLower();
+            var department = await _db.EmployeeDepartments.AsTracking().Where(x => x.SchoolId == schoolId && x.DepartmentName.ToLower() == wantedDepartment)
+                .OrderBy(x => x.DepartmentId).FirstOrDefaultAsync(ct);
+            if (department == null)
+                _db.EmployeeDepartments.Add(department = new TbEmployeeDepartments { SchoolId = schoolId, DepartmentName = DriverPost.Department, StatusId = activeStatusId, CreatedAt = now, UpdatedAt = now });
+            else if (department.StatusId != activeStatusId) { department.StatusId = activeStatusId; department.UpdatedAt = now; }
+
+            await _db.SaveChangesAsync(ct);
+            return (designation.DesignationId, department.DepartmentId);
         }
 
         public Task<bool> ActiveDlTakenAsync(string schoolId, string dlNumber, int activeStatusId, string? exceptDriverId, CancellationToken ct)
@@ -324,7 +360,10 @@ namespace smss_api_db_layer.repository
 
         public async Task<(bool Exists, string? Stored)> GetPhotoKeyAsync(string schoolId, string driverId, CancellationToken ct)
         {
-            var row = await _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.DriverId == driverId).Select(d => new { d.PhotoPath }).FirstOrDefaultAsync(ct);
+            var row = await (from d in _db.Drivers.AsNoTracking()
+                             where d.SchoolId == schoolId && d.DriverId == driverId
+                             join e in _db.Employees.AsNoTracking() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                             select new { e.PhotoPath }).FirstOrDefaultAsync(ct);
             return (row != null, row?.PhotoPath);
         }
     }

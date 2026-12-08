@@ -22,7 +22,10 @@ namespace smss_api_db_layer.repository
                 from u in _db.Users.AsNoTracking()
                 where u.UserId == userId && u.UserType == "Driver" && u.SchoolId == schoolId
                 join d in _db.Drivers.AsNoTracking() on new { S = u.SchoolId!, Id = u.OrgUserId! } equals new { S = d.SchoolId, Id = d.DriverId }
-                select new { u.UserId, d.SchoolId, d.DriverId, d.FullName, d.StatusId, d.VehicleId }).FirstOrDefaultAsync(ct);
+                join e in _db.Employees.AsNoTracking() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                // a status of 0 is never "Active": a driver whose employee record is not working may not drive
+                select new { u.UserId, d.SchoolId, d.DriverId, e.FirstName, e.MiddleName, e.LastName, d.VehicleId,
+                             StatusId = _db.WorkingEmployees().Any(w => w.SchoolId == d.SchoolId && w.EmployeeId == d.DriverId) ? d.StatusId : 0 }).FirstOrDefaultAsync(ct);
             if (row == null) return null;
 
             string? label = null, plate = null;
@@ -33,7 +36,7 @@ namespace smss_api_db_layer.repository
                     .Select(x => new { x.VehicleLabel, x.RegistrationNumber, x.StatusId }).FirstOrDefaultAsync(ct);
                 if (v != null) { label = v.VehicleLabel; plate = v.RegistrationNumber; vehicleStatus = v.StatusId; }
             }
-            return new DutyDriver(row.UserId, row.SchoolId, row.DriverId, row.FullName, row.StatusId, row.VehicleId, label, plate, vehicleStatus);
+            return new DutyDriver(row.UserId, row.SchoolId, row.DriverId, PersonName.Full(row.FirstName, row.MiddleName, row.LastName), row.StatusId, row.VehicleId, label, plate, vehicleStatus);
         }
 
         public Task<List<AreaRef>> GetAssignedAreasAsync(string schoolId, string driverId, CancellationToken ct) =>
@@ -55,8 +58,10 @@ namespace smss_api_db_layer.repository
                 from s in _db.DriverDutySessions.AsNoTracking()
                 where s.TrackingTokenHash == tokenHash
                 join d in _db.Drivers.AsNoTracking() on new { s.SchoolId, s.DriverId } equals new { d.SchoolId, d.DriverId }
-                select new { s, d.FullName, d.StatusId }).FirstOrDefaultAsync(ct);
-            return r == null ? null : new DutySessionContext(r.s, r.FullName, r.StatusId);
+                join e in _db.Employees.AsNoTracking() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                select new { s, e.FirstName, e.MiddleName, e.LastName,
+                             StatusId = _db.WorkingEmployees().Any(w => w.SchoolId == d.SchoolId && w.EmployeeId == d.DriverId) ? d.StatusId : 0 }).FirstOrDefaultAsync(ct);
+            return r == null ? null : new DutySessionContext(r.s, PersonName.Full(r.FirstName, r.MiddleName, r.LastName), r.StatusId);
         }
 
         public async Task<TbDriverDutySession?> StartSessionAsync(string schoolId, string driverId, long vehicleId, string tokenHash, long? staleSessionId, DateTime now, CancellationToken ct)
@@ -120,14 +125,15 @@ WHERE live.session_id = EXCLUDED.session_id AND live.recorded_at < EXCLUDED.reco
                     where s.SchoolId == schoolId && s.EndedAt == null
                     join d in _db.Drivers.AsNoTracking() on new { s.SchoolId, s.DriverId } equals new { d.SchoolId, d.DriverId }
                     where d.StatusId == activeStatusId
-                    select new { s, d };
+                    join e in _db.WorkingEmployees() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                    select new { s, d, e };
             if (vehicleId != null) q = q.Where(x => x.s.VehicleId == vehicleId);
             if (areaId != null) q = q.Where(x => _db.DriverAreas.Any(da => da.SchoolId == schoolId && da.DriverId == x.d.DriverId && da.AreaId == areaId));
 
             var rows = await (from x in q
                               join v in _db.Vehicles.AsNoTracking() on new { x.s.SchoolId, x.s.VehicleId } equals new { v.SchoolId, v.VehicleId }
-                              orderby x.d.FullName, x.d.DriverId
-                              select new { x.d.DriverId, x.d.FullName, v.VehicleId, v.VehicleLabel, v.RegistrationNumber, x.s.SessionId, x.s.StartedAt }).ToListAsync(ct);
+                              orderby x.e.FirstName, x.e.LastName, x.d.DriverId
+                              select new { x.d.DriverId, x.e.FirstName, x.e.MiddleName, x.e.LastName, v.VehicleId, v.VehicleLabel, v.RegistrationNumber, x.s.SessionId, x.s.StartedAt }).ToListAsync(ct);
             if (rows.Count == 0) return new();
 
             var sessionIds = rows.Select(r => r.SessionId).ToList();
@@ -135,7 +141,7 @@ WHERE live.session_id = EXCLUDED.session_id AND live.recorded_at < EXCLUDED.reco
             return rows.Select(r =>
             {
                 fixes.TryGetValue(r.SessionId, out var l);
-                return new LiveRow(r.DriverId, r.FullName, r.VehicleId, r.VehicleLabel, r.RegistrationNumber, r.SessionId, r.StartedAt,
+                return new LiveRow(r.DriverId, PersonName.Full(r.FirstName, r.MiddleName, r.LastName), r.VehicleId, r.VehicleLabel, r.RegistrationNumber, r.SessionId, r.StartedAt,
                     l?.Latitude, l?.Longitude, l?.AccuracyM, l?.SpeedMps, l?.HeadingDeg, l?.ReceivedAt);
             }).ToList();
         }
@@ -147,15 +153,20 @@ WHERE live.session_id = EXCLUDED.session_id AND live.recorded_at < EXCLUDED.reco
                 .Select(da => new AreaTimesRow(da.DriverId, da.MorningPickupTime, da.AfternoonDropTime)).ToListAsync(ct);
         }
 
-        public Task<List<ScheduledRow>> ListScheduledAsync(string schoolId, long areaId, int activeStatusId, CancellationToken ct) =>
-            (from da in _db.DriverAreas.AsNoTracking()
-             where da.SchoolId == schoolId && da.AreaId == areaId && (da.MorningPickupTime != null || da.AfternoonDropTime != null)
-             join d in _db.Drivers.AsNoTracking() on new { da.SchoolId, da.DriverId } equals new { d.SchoolId, d.DriverId }
-             where d.StatusId == activeStatusId
-             join v in _db.Vehicles.AsNoTracking() on new { d.SchoolId, VehicleId = d.VehicleId } equals new { v.SchoolId, VehicleId = (long?)v.VehicleId }
-             where v.StatusId == activeStatusId
-             orderby d.FullName, d.DriverId
-             select new ScheduledRow(d.DriverId, d.FullName, v.VehicleLabel, v.RegistrationNumber, da.MorningPickupTime, da.AfternoonDropTime)).ToListAsync(ct);
+        public async Task<List<ScheduledRow>> ListScheduledAsync(string schoolId, long areaId, int activeStatusId, CancellationToken ct)
+        {
+            var rows = await (
+                from da in _db.DriverAreas.AsNoTracking()
+                where da.SchoolId == schoolId && da.AreaId == areaId && (da.MorningPickupTime != null || da.AfternoonDropTime != null)
+                join d in _db.Drivers.AsNoTracking() on new { da.SchoolId, da.DriverId } equals new { d.SchoolId, d.DriverId }
+                where d.StatusId == activeStatusId
+                join e in _db.WorkingEmployees() on new { d.SchoolId, Id = d.DriverId } equals new { e.SchoolId, Id = e.EmployeeId }
+                join v in _db.Vehicles.AsNoTracking() on new { d.SchoolId, VehicleId = d.VehicleId } equals new { v.SchoolId, VehicleId = (long?)v.VehicleId }
+                where v.StatusId == activeStatusId
+                orderby e.FirstName, e.LastName, d.DriverId
+                select new { d.DriverId, e.FirstName, e.MiddleName, e.LastName, v.VehicleLabel, v.RegistrationNumber, da.MorningPickupTime, da.AfternoonDropTime }).ToListAsync(ct);
+            return rows.Select(r => new ScheduledRow(r.DriverId, PersonName.Full(r.FirstName, r.MiddleName, r.LastName), r.VehicleLabel, r.RegistrationNumber, r.MorningPickupTime, r.AfternoonDropTime)).ToList();
+        }
 
         public async Task<Dictionary<string, List<string>>> GetAreaNamesAsync(string schoolId, IReadOnlyCollection<string> driverIds, CancellationToken ct)
         {

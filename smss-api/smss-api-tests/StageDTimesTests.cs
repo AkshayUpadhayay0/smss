@@ -59,12 +59,12 @@ namespace smss_api_tests
         private static (DriverService Svc, TransportStore Store) Make()
         {
             var s = new TransportStore();
-            return (new DriverService(new FakeDriverRepo(s), Fake.Of<IFileStorageService>(), new FakeNotifier(), NullLogger<DriverService>.Instance), s);
+            return (new DriverService(new FakeDriverRepo(s), FakePeople.Over(s), Fake.Of<IFileStorageService>(), new FakeNotifier(), NullLogger<DriverService>.Instance), s);
         }
 
         private static DriverRequest Req(string name = "Ramesh Kumar", string dl = "DL-0420110149646", params DriverAreaRequest[] areas) => new()
         {
-            FullName = name, MobileNumber = "9876543210", Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), Areas = areas.ToList()
+            FirstName = name.Split(' ')[0], LastName = name.Split(' ')[^1], DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2020, 4, 1), MobileNumber = "9876543210", Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), Areas = areas.ToList()
         };
         private static DriverRequest ReqAreas(params DriverAreaRequest[] areas) => Req(areas: areas);
         private static DriverAreaRequest Area(long id, string? pickup = null, string? drop = null) => new() { AreaId = id, MorningPickupTime = pickup, AfternoonDropTime = drop };

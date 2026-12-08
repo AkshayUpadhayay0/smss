@@ -12,6 +12,7 @@ namespace smss_api_service_layer.service
     public class EmployeeDesignationService : IEmployeeDesignationService
     {
         private const string DuplicateMessage = "A designation with this name already exists for your school.";
+        private const string ProtectedMessage = "The \"Driver\" designation is used by the Drivers page and the dashboards: it cannot be renamed or deactivated.";
 
         private readonly IEmployeeDesignationRepository _repo;
         private readonly ILogger<EmployeeDesignationService> _logger;
@@ -86,6 +87,7 @@ namespace smss_api_service_layer.service
                 if (entity == null) return Fail(404, "Designation not found");
 
                 var name = req.DesignationName.Trim();
+                if (DriverPost.IsDriverDesignation(entity.DesignationName) && !DriverPost.IsDriverDesignation(name)) return Fail(409, ProtectedMessage);
                 if (await _repo.ExistsAsync(schoolId, name, excludeId: id)) return Fail(409, DuplicateMessage);
 
                 entity.DesignationName = name;
@@ -113,6 +115,7 @@ namespace smss_api_service_layer.service
                     return ConfigError("'Active'/'Inactive' general status is missing in lut_status");
 
                 var deactivating = entity.StatusId == activeId;
+                if (deactivating && DriverPost.IsDriverDesignation(entity.DesignationName)) return Fail(409, ProtectedMessage);
                 entity.StatusId = deactivating ? inactiveId : activeId;
                 entity.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync();
@@ -134,6 +137,7 @@ namespace smss_api_service_layer.service
             DesignationId = x.DesignationId,
             SchoolId = x.SchoolId,
             DesignationName = x.DesignationName,
+            IsProtected = DriverPost.IsDriverDesignation(x.DesignationName),
             Description = x.Description,
             StatusId = x.StatusId,
             StatusName = x.StatusId is int sid && statusNames.TryGetValue(sid, out var n) ? n : null,

@@ -147,7 +147,7 @@ describe('Transport dialogs', () => {
     let fixture: ComponentFixture<DriverFormModalComponent>;
     const LOOKUPS = { vehicles: [{ id: 3, name: 'Bus 1 (UP32AB1234)' }], areas: [{ id: 1, name: 'Civil Lines' }, { id: 2, name: 'Ring Road' }] };
     const DRIVER = {
-      driverId: 'DPS001DR001', fullName: 'Ramesh Kumar', mobileNumber: '9876543210', email: null, address: '12 Main Road', dlNumber: 'UP32-2020-001',
+      driverId: 'DPS001DR001', fullName: 'Ramesh Kumar', firstName: 'Ramesh', middleName: null, lastName: 'Kumar', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', isWorking: true, mobileNumber: '9876543210', email: null, address: '12 Main Road', dlNumber: 'UP32-2020-001',
       dlValidUpto: '2030-01-31', dlStatus: 'OK', dlDaysLeft: 900, vehicleId: 3, vehicleLabel: 'Bus 1', vehiclePlate: 'UP32AB1234',
       areas: [
         { areaId: 1, areaName: 'Civil Lines', isActive: true, morningPickupTime: '07:30', afternoonDropTime: '14:15' },
@@ -166,14 +166,14 @@ describe('Transport dialogs', () => {
     it('creates: numbers for the ids, the licence normalised, blank email as null', () => {
       open();
       cmp().form.patchValue({
-        fullName: ' Ramesh Kumar ', mobileNumber: '9876543210', address: '12 Main Road', dlNumber: 'up32 2020 001', dlValidUpto: '2030-01-31',
+        firstName: ' Ramesh ', lastName: ' Kumar ', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '9876543210', address: '12 Main Road', dlNumber: 'up32 2020 001', dlValidUpto: '2030-01-31',
         vehicleId: '3', areaIds: ['1', '2'],
       });
       cmp().submit();
       const req = http.expectOne(`${API}/api/Drivers`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
-        fullName: 'Ramesh Kumar', mobileNumber: '9876543210', email: null, address: '12 Main Road', dlNumber: 'UP322020001', dlValidUpto: '2030-01-31',
+        firstName: 'Ramesh', middleName: null, lastName: 'Kumar', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '9876543210', email: null, address: '12 Main Road', dlNumber: 'UP322020001', dlValidUpto: '2030-01-31',
         vehicleId: 3,
         areas: [
           { areaId: 1, morningPickupTime: null, afternoonDropTime: null },
@@ -185,7 +185,7 @@ describe('Transport dialogs', () => {
 
     it('refuses a bad mobile number and a bad licence', () => {
       open();
-      cmp().form.patchValue({ fullName: 'A', mobileNumber: '12345', address: 'x', dlNumber: 'ab', dlValidUpto: '2030-01-31' });
+      cmp().form.patchValue({ firstName: 'A', lastName: 'B', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '12345', address: 'x', dlNumber: 'ab', dlValidUpto: '2030-01-31' });
       cmp().submit();
       http.expectNone(`${API}/api/Drivers`);
       expect([cmp().form.controls.mobileNumber.hasError('mobile'), cmp().form.controls.dlNumber.hasError('dl')]).toEqual([true, true]);
@@ -200,7 +200,7 @@ describe('Transport dialogs', () => {
       cmp().submit();
       const req = http.expectOne(`${API}/api/Drivers/DPS001DR001`);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toMatchObject({ fullName: 'Ramesh Kumar', vehicleId: 3, areas: [{ areaId: 1, morningPickupTime: '07:30', afternoonDropTime: '14:15' }] });
+      expect(req.request.body).toMatchObject({ firstName: 'Ramesh', lastName: 'Kumar', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', vehicleId: 3, areas: [{ areaId: 1, morningPickupTime: '07:30', afternoonDropTime: '14:15' }] });
       expect(req.request.body.areaIds).toBeUndefined();   // the old shape is gone
       req.flush(env(DRIVER));
     });
@@ -208,7 +208,7 @@ describe('Transport dialogs', () => {
     describe('approximate pickup and drop times', () => {
       const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
       const fillBase = () =>
-        cmp().form.patchValue({ fullName: 'Ramesh Kumar', mobileNumber: '9876543210', address: '12 Main Road', dlNumber: 'UP32-2020-001', dlValidUpto: '2030-01-31' });
+        cmp().form.patchValue({ firstName: 'Ramesh', lastName: 'Kumar', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '9876543210', address: '12 Main Road', dlNumber: 'UP32-2020-001', dlValidUpto: '2030-01-31' });
 
       it('shows a pair of inputs per SELECTED area, with the approximate wording and the help text', () => {
         open();

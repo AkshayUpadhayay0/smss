@@ -448,11 +448,11 @@ namespace smss_api_tests
         private static (DriverService Svc, TransportStore Store, FakeNotifier Notify) Make()
         {
             var s = new TransportStore(); var n = new FakeNotifier();
-            return (new DriverService(new FakeDriverRepo(s), Fake.Of<IFileStorageService>(), n, NullLogger<DriverService>.Instance), s, n);
+            return (new DriverService(new FakeDriverRepo(s), FakePeople.Over(s), Fake.Of<IFileStorageService>(), n, NullLogger<DriverService>.Instance), s, n);
         }
         private static DriverRequest Req(string name = "Ramesh Kumar", string dl = "DL-0420110149646", string? email = null, long? vehicle = null, params long[] areas) => new()
         {
-            FullName = name, MobileNumber = "9876543210", Email = email, Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), VehicleId = vehicle, Areas = areas.Select(id => new DriverAreaRequest { AreaId = id }).ToList()
+            FirstName = name.Split(' ')[0], LastName = name.Split(' ')[^1], DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2020, 4, 1), MobileNumber = "9876543210", Email = email, Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), VehicleId = vehicle, Areas = areas.Select(id => new DriverAreaRequest { AreaId = id }).ToList()
         };
 
         [Fact]
@@ -534,7 +534,7 @@ namespace smss_api_tests
             Assert.Equal(404, (await svc.CreateLoginAsync(A, theirs.DriverId, default)).StatusCode);
             var photos = new DriverPhotoService(new FakeDriverRepo(s), Fake.Of<IFileStorageService>(), NullLogger<DriverPhotoService>.Instance);
             Assert.Equal(404, (await photos.GetAsync(A, theirs.DriverId, default)).StatusCode);
-            Assert.Equal("Their Driver", theirs.FullName); Assert.Empty(s.Users);
+            Assert.Equal("Their Driver", s.NameOf(B, theirs.DriverId)); Assert.Empty(s.Users);
             Assert.Empty((await svc.ListAsync(A, null, "All", null, 1, 10, default)).Data!.Items);
         }
 

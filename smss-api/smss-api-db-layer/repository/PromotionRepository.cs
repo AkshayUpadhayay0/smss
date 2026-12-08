@@ -126,6 +126,7 @@ SELECT enrollment_id AS ""Value"" FROM ins",
                                   join d in _db.Drivers.AsNoTracking() on l.DriverId equals d.DriverId
                                   join v in _db.Vehicles.AsNoTracking() on d.VehicleId equals (long?)v.VehicleId
                                   where l.SchoolId == schoolId && d.SchoolId == schoolId && v.SchoolId == schoolId && d.StatusId == active && areaIds.Contains(l.AreaId)
+                                        && _db.WorkingEmployees().Any(e => e.SchoolId == schoolId && e.EmployeeId == d.DriverId)
                                   select new { l.AreaId, v.StatusId }).ToListAsync(ct);
             var taken = (await _db.StudentTransports.AsNoTracking().Where(x => x.SchoolId == schoolId && x.AcademicYearId == targetYearId && ids.Contains(x.StudentId)).Select(x => x.StudentId).ToListAsync(ct)).ToHashSet();
             return rows.Select(r => new PromoTransportRow(r.StudentId, r.AreaId, r.AreaName, r.StatusId == active,

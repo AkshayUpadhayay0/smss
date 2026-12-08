@@ -23,6 +23,14 @@ namespace smss_api_tests
         public List<TbTransportArea> Areas = new();
         public List<TbVehicle> Vehicles = new();
         public List<TbDriver> Drivers = new();
+        /// <summary>The employee record of each driver (same id): name, mobile, e-mail, address and photo live here.</summary>
+        public List<TbEmployee> People = new();
+        public List<TbEmployeeSalary> Salaries = new();
+        /// <summary>Employment status 1 is Active; 4 (Resigned) blocks sign-in.</summary>
+        public const long Employed = 1, Resigned = 4;
+        public TbEmployee Person(string school, string id) => People.First(p => p.SchoolId == school && p.EmployeeId == id);
+        public bool Working(string school, string id) => People.Any(p => p.SchoolId == school && p.EmployeeId == id && p.StatusId == Active && p.EmploymentStatusId != Resigned);
+        public string NameOf(string school, string id) => PersonName.Full(Person(school, id));
         public List<TbDriverArea> Links = new();
         public List<TbUsers> Users = new();
         public List<TbRefreshTokens> Tokens = new();
@@ -40,7 +48,10 @@ namespace smss_api_tests
         public TbVehicle AddVehicle(string school, string label, string plate, int status = Active) { var v = new TbVehicle { VehicleId = NextVehicle(), SchoolId = school, VehicleLabel = label, RegistrationNumber = plate, VehicleTypeId = 1, OwnershipId = 1, StatusId = status }; Vehicles.Add(v); return v; }
         public TbDriver AddDriver(string school, string id, string name, int status = Active, long? vehicleId = null, string dl = "DL12345", string? email = null)
         {
-            var d = new TbDriver { DriverId = id, SchoolId = school, FullName = name, MobileNumber = "9876543210", Email = email, Address = "addr", DlNumber = dl, DlValidUpto = new DateOnly(2035, 1, 1), VehicleId = vehicleId, StatusId = status };
+            var d = new TbDriver { DriverId = id, SchoolId = school, DlNumber = dl, DlValidUpto = new DateOnly(2035, 1, 1), VehicleId = vehicleId, StatusId = status };
+            var words = name.Split(' ', 2);
+            People.Add(new TbEmployee { EmployeeId = id, SchoolId = school, FirstName = words[0], LastName = words.Length > 1 ? words[1] : "K", MobileNumber = "9876543210", Email = email, Address = "addr",
+                DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2020, 4, 1), EmployeeType = DriverPost.EmployeeType, EmploymentStatusId = Employed, StatusId = Active });
             Drivers.Add(d); return d;
         }
         public void Link(string school, string driverId, long areaId, string? pickup = null, string? drop = null) =>
@@ -79,7 +90,7 @@ namespace smss_api_tests
             Task.FromResult(_s.Areas.Any(a => a.SchoolId == schoolId && a.StatusId == activeStatusId && string.Equals(a.AreaName, name, StringComparison.OrdinalIgnoreCase) && a.AreaId != exceptAreaId));
         public Task<List<DriverRef>> GetActiveDriversOfAreaAsync(string schoolId, long areaId, int activeStatusId, CancellationToken ct) =>
             Task.FromResult(_s.Links.Where(l => l.SchoolId == schoolId && l.AreaId == areaId).Select(l => _s.Drivers.First(d => d.SchoolId == schoolId && d.DriverId == l.DriverId))
-                .Where(d => d.StatusId == activeStatusId).OrderBy(d => d.FullName).Select(d => new DriverRef(d.DriverId, d.FullName)).ToList());
+                .Where(d => d.StatusId == activeStatusId && _s.Working(schoolId, d.DriverId)).Select(d => new DriverRef(d.DriverId, _s.NameOf(schoolId, d.DriverId))).OrderBy(d => d.FullName).ToList());
     }
 
     public class FakeVehicleRepo : IVehicleRepository
@@ -112,7 +123,7 @@ namespace smss_api_tests
         public Task<TransportLookupRow?> GetActiveTypeAsync(long id, CancellationToken ct) => Task.FromResult(_s.Types.Where(t => t.VehicleTypeId == id && t.IsActive).Select(t => new TransportLookupRow(t.VehicleTypeId, t.TypeCode, t.TypeName)).Cast<TransportLookupRow?>().FirstOrDefault());
         public Task<TransportLookupRow?> GetActiveOwnershipAsync(long id, CancellationToken ct) => Task.FromResult(_s.Ownerships.Where(o => o.OwnershipId == id && o.IsActive).Select(o => new TransportLookupRow(o.OwnershipId, o.OwnershipCode, o.OwnershipName)).Cast<TransportLookupRow?>().FirstOrDefault());
         public Task<List<DriverRef>> GetActiveDriversOfVehicleAsync(string schoolId, long vehicleId, int activeStatusId, CancellationToken ct) =>
-            Task.FromResult(_s.Drivers.Where(d => d.SchoolId == schoolId && d.VehicleId == vehicleId && d.StatusId == activeStatusId).OrderBy(d => d.FullName).Select(d => new DriverRef(d.DriverId, d.FullName)).ToList());
+            Task.FromResult(_s.Drivers.Where(d => d.SchoolId == schoolId && d.VehicleId == vehicleId && d.StatusId == activeStatusId && _s.Working(schoolId, d.DriverId)).Select(d => new DriverRef(d.DriverId, _s.NameOf(schoolId, d.DriverId))).OrderBy(d => d.FullName).ToList());
     }
 
     public class FakeDriverRepo : IDriverRepository
@@ -136,10 +147,10 @@ namespace smss_api_tests
 
         public Task<(List<DriverListRow> Rows, int Total)> ListAsync(string schoolId, string? search, int? statusId, long? vehicleId, int page, int pageSize, CancellationToken ct)
         {
-            bool Match(TbDriver d) => string.IsNullOrWhiteSpace(search) || new[] { d.DriverId, d.FullName, d.MobileNumber, d.DlNumber }.Any(x => x.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+            bool Match(TbDriver d) => string.IsNullOrWhiteSpace(search) || new[] { d.DriverId, _s.NameOf(d.SchoolId, d.DriverId), _s.Person(d.SchoolId, d.DriverId).MobileNumber, d.DlNumber }.Any(x => x.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
             var q = _s.Drivers.Where(d => d.SchoolId == schoolId && (statusId == null || d.StatusId == statusId) && (vehicleId == null || d.VehicleId == vehicleId) && Match(d));
-            var rows = q.OrderBy(d => d.FullName).Skip((page - 1) * pageSize).Take(pageSize).Select(d =>
-                new DriverListRow(d, TransportStore.StatusName(d.StatusId), Veh(schoolId, d.VehicleId)?.Label, Veh(schoolId, d.VehicleId)?.Plate,
+            var rows = q.OrderBy(d => _s.NameOf(schoolId, d.DriverId)).Skip((page - 1) * pageSize).Take(pageSize).Select(d =>
+                new DriverListRow(d, _s.Person(schoolId, d.DriverId), _s.Working(schoolId, d.DriverId), TransportStore.StatusName(d.StatusId), Veh(schoolId, d.VehicleId)?.Label, Veh(schoolId, d.VehicleId)?.Plate,
                     _s.Users.Any(u => u.SchoolId == schoolId && u.OrgUserId == d.DriverId), AreasOf(schoolId, d.DriverId).Select(a => a.Name).ToList())).ToList();
             return Task.FromResult((rows, q.Count()));
         }
@@ -148,13 +159,12 @@ namespace smss_api_tests
             var d = _s.Drivers.FirstOrDefault(x => x.SchoolId == schoolId && x.DriverId == driverId);
             if (d == null) return Task.FromResult<DriverDetailRow?>(null);
             var login = _s.Users.FirstOrDefault(u => u.SchoolId == schoolId && u.OrgUserId == driverId)?.OrgUserId;
-            return Task.FromResult<DriverDetailRow?>(new DriverDetailRow(d, TransportStore.StatusName(d.StatusId), Veh(schoolId, d.VehicleId)?.Label, Veh(schoolId, d.VehicleId)?.Plate, login, AreasOf(schoolId, driverId)));
+            return Task.FromResult<DriverDetailRow?>(new DriverDetailRow(d, _s.Person(schoolId, driverId), _s.Working(schoolId, driverId), TransportStore.StatusName(d.StatusId), Veh(schoolId, d.VehicleId)?.Label, Veh(schoolId, d.VehicleId)?.Plate, login, AreasOf(schoolId, driverId)));
         }
         public Task<TbDriver?> GetForUpdateAsync(string schoolId, string driverId, CancellationToken ct) => Task.FromResult(_s.Drivers.FirstOrDefault(d => d.SchoolId == schoolId && d.DriverId == driverId));
         public Task AddAsync(TbDriver driver, CancellationToken ct) { _s.Drivers.Add(driver); return Task.CompletedTask; }
         public Task<int> SaveChangesAsync(CancellationToken ct) => Task.FromResult(1);
-        public Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptDriverId, CancellationToken ct) =>
-            Task.FromResult(_s.Drivers.Any(d => d.SchoolId == schoolId && d.Email != null && string.Equals(d.Email, email, StringComparison.OrdinalIgnoreCase) && d.DriverId != exceptDriverId));
+        public Task<(long DesignationId, long DepartmentId)> EnsureDriverPostAsync(string schoolId, int activeStatusId, CancellationToken ct) => Task.FromResult((70L, 80L));
         public Task<bool> ActiveDlTakenAsync(string schoolId, string dlNumber, int activeStatusId, string? exceptDriverId, CancellationToken ct) =>
             Task.FromResult(_s.Drivers.Any(d => d.SchoolId == schoolId && d.StatusId == activeStatusId && string.Equals(d.DlNumber, dlNumber, StringComparison.OrdinalIgnoreCase) && d.DriverId != exceptDriverId));
         public Task<VehicleRef?> GetVehicleAsync(string schoolId, long vehicleId, CancellationToken ct) => Task.FromResult(Veh(schoolId, vehicleId));
@@ -186,8 +196,23 @@ namespace smss_api_tests
         public Task<(bool Exists, string? Stored)> GetPhotoKeyAsync(string schoolId, string driverId, CancellationToken ct)
         {
             var d = _s.Drivers.FirstOrDefault(x => x.SchoolId == schoolId && x.DriverId == driverId);
-            return Task.FromResult((d != null, d?.PhotoPath));
+            return Task.FromResult((d != null, d == null ? null : _s.Person(schoolId, driverId).PhotoPath));
         }
+    }
+
+    /// <summary>The employee repository, as far as the driver service uses it, over the same store.</summary>
+    public static class FakePeople
+    {
+        public static IEmployeeRepository Over(TransportStore s) => Fake.Of<IEmployeeRepository>(new()
+        {
+            [nameof(IEmployeeRepository.GetEmploymentStatusIdByCodeAsync)] = (Func<object?[], object?>)(_ => (long?)TransportStore.Employed),
+            [nameof(IEmployeeRepository.EmploymentStatusBlocksLoginAsync)] = (Func<object?[], object?>)(a => (long)a[0]! == TransportStore.Resigned),
+            [nameof(IEmployeeRepository.GetForUpdateAsync)] = (Func<object?[], object?>)(a => s.People.FirstOrDefault(p => p.SchoolId == (string)a[0]! && p.EmployeeId == (string)a[1]!)),
+            [nameof(IEmployeeRepository.AddAsync)] = (Func<object?[], object?>)(a => { s.People.Add((TbEmployee)a[0]!); return null; }),
+            [nameof(IEmployeeRepository.EmailTakenAsync)] = (Func<object?[], object?>)(a => s.People.Any(p => p.SchoolId == (string)a[0]! && p.Email != null && string.Equals(p.Email, (string)a[1]!, StringComparison.OrdinalIgnoreCase) && p.EmployeeId != (string?)a[2])),
+            [nameof(IEmployeeRepository.GetActiveSalariesAsync)] = (Func<object?[], object?>)(a => s.Salaries.Where(x => x.SchoolId == (string)a[0]! && x.EmployeeId == (string)a[1]!).ToList()),
+            [nameof(IEmployeeRepository.AddSalaryAsync)] = (Func<object?[], object?>)(a => { s.Salaries.Add((TbEmployeeSalary)a[0]!); return null; }),
+        });
     }
 
     /// <summary>The auth repository over the same store, so a test can sign a driver in and out through the real AuthService.</summary>

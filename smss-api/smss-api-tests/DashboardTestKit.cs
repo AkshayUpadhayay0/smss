@@ -21,7 +21,11 @@ namespace smss_api_tests
             {
                 Calls.Add(method!.Name);
                 var ret = method.ReturnType;
-                if (ret == typeof(Task)) return Task.CompletedTask;
+                if (ret == typeof(Task))
+                {
+                    if (Answers.TryGetValue(method.Name, out var effect) && effect is Func<object?[], object?> act) act(args!);   // a test can record what was written
+                    return Task.CompletedTask;
+                }
                 if (!ret.IsGenericType || ret.GetGenericTypeDefinition() != typeof(Task<>)) return ret.IsValueType ? Activator.CreateInstance(ret) : null;
                 var inner = ret.GetGenericArguments()[0];
                 object? value;

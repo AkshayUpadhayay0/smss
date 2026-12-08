@@ -44,7 +44,7 @@ namespace smss_api_tests
             var d = u == null ? null : Store.Drivers.FirstOrDefault(x => x.SchoolId == schoolId && x.DriverId == u.OrgUserId);
             if (d == null) return Task.FromResult<DutyDriver?>(null);
             var v = d.VehicleId == null ? null : Store.Vehicles.FirstOrDefault(x => x.SchoolId == schoolId && x.VehicleId == d.VehicleId);
-            return Task.FromResult<DutyDriver?>(new DutyDriver(u!.UserId, d.SchoolId, d.DriverId, d.FullName, d.StatusId, d.VehicleId, v?.VehicleLabel, v?.RegistrationNumber, v?.StatusId));
+            return Task.FromResult<DutyDriver?>(new DutyDriver(u!.UserId, d.SchoolId, d.DriverId, Store.NameOf(d.SchoolId, d.DriverId), Store.Working(d.SchoolId, d.DriverId) ? d.StatusId : 0, d.VehicleId, v?.VehicleLabel, v?.RegistrationNumber, v?.StatusId));
         }
 
         public Task<List<AreaRef>> GetAssignedAreasAsync(string schoolId, string driverId, CancellationToken ct) =>
@@ -61,7 +61,7 @@ namespace smss_api_tests
         {
             var s = Sessions.FirstOrDefault(x => x.TrackingTokenHash == tokenHash);
             var d = s == null ? null : Store.Drivers.First(x => x.SchoolId == s.SchoolId && x.DriverId == s.DriverId);
-            return Task.FromResult(s == null ? null : new DutySessionContext(s, d!.FullName, d.StatusId));
+            return Task.FromResult(s == null ? null : new DutySessionContext(s, Store.NameOf(d!.SchoolId, d.DriverId), Store.Working(d.SchoolId, d.DriverId) ? d.StatusId : 0));
         }
 
         public Task<TbDriverDutySession?> StartSessionAsync(string schoolId, string driverId, long vehicleId, string tokenHash, long? staleSessionId, DateTime now, CancellationToken ct)
@@ -120,7 +120,7 @@ namespace smss_api_tests
                 if (areaId != null && !Store.Links.Any(l => l.SchoolId == schoolId && l.DriverId == d.DriverId && l.AreaId == areaId)) continue;
                 var v = Store.Vehicles.First(x => x.SchoolId == schoolId && x.VehicleId == s.VehicleId);
                 var l2 = Live.FirstOrDefault(x => x.SessionId == s.SessionId);
-                rows.Add(new LiveRow(d.DriverId, d.FullName, v.VehicleId, v.VehicleLabel, v.RegistrationNumber, s.SessionId, s.StartedAt, l2?.Latitude, l2?.Longitude, l2?.AccuracyM, l2?.SpeedMps, l2?.HeadingDeg, l2?.ReceivedAt));
+                rows.Add(new LiveRow(d.DriverId, Store.NameOf(d.SchoolId, d.DriverId), v.VehicleId, v.VehicleLabel, v.RegistrationNumber, s.SessionId, s.StartedAt, l2?.Latitude, l2?.Longitude, l2?.AccuracyM, l2?.SpeedMps, l2?.HeadingDeg, l2?.ReceivedAt));
             }
             return Task.FromResult(rows.OrderBy(r => r.DriverName).ThenBy(r => r.DriverId).ToList());
         }
@@ -133,8 +133,8 @@ namespace smss_api_tests
                 .Select(l => (l, d: Store.Drivers.First(x => x.SchoolId == schoolId && x.DriverId == l.DriverId)))
                 .Where(x => x.d.StatusId == activeStatusId && x.d.VehicleId != null)
                 .Select(x => (x.l, x.d, v: Store.Vehicles.First(v => v.SchoolId == schoolId && v.VehicleId == x.d.VehicleId)))
-                .Where(x => x.v.StatusId == activeStatusId).OrderBy(x => x.d.FullName).ThenBy(x => x.d.DriverId)
-                .Select(x => new ScheduledRow(x.d.DriverId, x.d.FullName, x.v.VehicleLabel, x.v.RegistrationNumber, x.l.MorningPickupTime, x.l.AfternoonDropTime)).ToList());
+                .Where(x => x.v.StatusId == activeStatusId).OrderBy(x => Store.NameOf(x.d.SchoolId, x.d.DriverId)).ThenBy(x => x.d.DriverId)
+                .Select(x => new ScheduledRow(x.d.DriverId, Store.NameOf(x.d.SchoolId, x.d.DriverId), x.v.VehicleLabel, x.v.RegistrationNumber, x.l.MorningPickupTime, x.l.AfternoonDropTime)).ToList());
 
         public Task<Dictionary<string, List<string>>> GetAreaNamesAsync(string schoolId, IReadOnlyCollection<string> driverIds, CancellationToken ct) =>
             Task.FromResult(Store.Links.Where(l => l.SchoolId == schoolId && driverIds.Contains(l.DriverId)).GroupBy(l => l.DriverId)

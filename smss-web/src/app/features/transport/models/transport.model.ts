@@ -98,6 +98,8 @@ export interface DriverArea {
 export interface DriverListItem {
   driverId: string;
   fullName: string;
+  /** False when the employee record is inactive or the person has left: they cannot drive or sign in. */
+  isWorking: boolean;
   mobileNumber: string;
   dlNumber: string;
   dlValidUpto: string;
@@ -115,6 +117,12 @@ export interface DriverListItem {
 export interface Driver {
   driverId: string;
   fullName: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  dateOfBirth: string;
+  dateOfJoining: string;
+  isWorking: boolean;
   mobileNumber: string;
   email: string | null;
   address: string;
@@ -132,8 +140,13 @@ export interface Driver {
   loginId: string | null;
 }
 
+/** A driver is an employee: name, dates, mobile, e-mail and address are saved on the employee record with the same id. */
 export interface DriverRequest {
-  fullName: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  dateOfBirth: string;
+  dateOfJoining: string;
   mobileNumber: string;
   email: string | null;
   address: string;

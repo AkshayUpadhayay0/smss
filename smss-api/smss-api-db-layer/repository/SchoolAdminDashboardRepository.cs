@@ -71,14 +71,14 @@ namespace smss_api_db_layer.repository
 
         public async Task<DashboardEmployeeRow> EmployeesAsync(string schoolId, int activeStatusId, CancellationToken ct)
         {
-            // One grouped query. Grouping rule: Teaching staff are teachers; of the rest, the designation's name decides (accountant / admission / driver); everything else is "other".
+            // One grouped query. Grouping rule: Teaching staff are teachers; of the rest, the designation's name decides (accountant / admission; a driver is the protected "Driver" designation); everything else is "other".
             var groups = await (from e in _db.Employees.AsNoTracking()
                                 join d in _db.EmployeeDesignations.AsNoTracking() on e.DesignationId equals d.DesignationId
                                 where e.SchoolId == schoolId && e.StatusId == activeStatusId
                                 let cat = e.EmployeeType == "Teaching" ? 1
                                         : d.DesignationName.ToLower().Contains("accountant") ? 2
                                         : d.DesignationName.ToLower().Contains("admission") ? 3
-                                        : d.DesignationName.ToLower().Contains("driver") ? 4 : 0
+                                        : d.DesignationName.ToLower() == "driver" ? 4 : 0
                                 group e by cat into g
                                 select new { Cat = g.Key, N = g.Count() }).ToListAsync(ct);
             int Of(int c) => groups.Where(g => g.Cat == c).Sum(g => g.N);

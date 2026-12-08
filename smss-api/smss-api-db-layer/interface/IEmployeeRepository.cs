@@ -61,6 +61,13 @@ namespace smss_api_db_layer.@interface
         Task<List<EmployeeDocumentRow>> GetDocumentsAsync(string schoolId, string employeeId, CancellationToken ct);
         Task<TbEmployeeDocument?> GetDocumentAsync(string schoolId, string employeeId, long documentId, bool tracked, CancellationToken ct);
 
+        // a driver is an employee with a driver record (same id)
+        /// <summary>The driver record of this employee; null when they are not a driver.</summary>
+        Task<TbDriver?> GetDriverRecordAsync(string schoolId, string employeeId, CancellationToken ct);
+        /// <summary>Closes the driver's open duty session, if any, and removes their live position.</summary>
+        Task EndDriverDutyAsync(string schoolId, string employeeId, DateTime now, CancellationToken ct);
+        Task RevokeRefreshTokensAsync(long userId, DateTime revokedAt, CancellationToken ct);
+
         // login
         Task<bool> HasLoginAsync(string schoolId, string employeeId, CancellationToken ct);
         Task<TbUsers?> GetLoginUserAsync(string schoolId, string employeeId, CancellationToken ct);

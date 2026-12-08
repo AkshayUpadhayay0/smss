@@ -48,12 +48,15 @@ Run each with `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f Docs/<file
 | 32 | `smss-late-fee-versions-RUN-ME.sql` (take a pg_dump first) | 5a-1 (25) | **no** (scratch only so far) | late fee rule versions by effective date (3 Dec 2026, branch `02_Dec`) |
 | 33 | `smss-fin-s1-salary-payroll-RUN-ME.sql` (take a pg_dump first) | none beyond the base tables | **no** (scratch only so far) | school finance stages 1 and 2: employee salary revisions and payroll (5 Dec 2026, branch `05_Dec`) |
 | 34 | `smss-fin-s3-income-expense-cashbook-RUN-ME.sql` (take a pg_dump first) | 33 | **no** (scratch only so far) | school finance stages 3 and 4: expenses, other income, bills, cash book (7 Dec 2026, branch `05_Dec`) |
+| 35 | `smss-drivers-as-employees-RUN-ME.sql` (take a pg_dump first; fill in the block at the top) | 33 | **no** (scratch only so far) | drivers become employees (8 Dec 2026, branch `05_Dec`) |
 
 Script 31 was added on 3 Dec 2026; it was run twice on a scratch template (the second run says ALREADY MIGRATED).
 
 Script 33 was added on 5 Dec 2026; it was run twice on a scratch template after a pg_dump (the first run verifies every employee row is unchanged, the second says ALREADY MIGRATED). Run it before the API build that contains school finance.
 
 Script 34 was added on 7 Dec 2026; it was run twice on a scratch template after a pg_dump (it creates six new tables and every existing table's data fingerprint was identical; the second run says ALREADY MIGRATED). Run it after 33 and before the API build that contains school finance: school registration writes the categories. Bill files are in the private store (`FileStorage__PrivateRootPath`), so back that folder up with the database.
+
+Script 35 was added on 8 Dec 2026; it was run on scratch with planted problems (all listed, nothing changed) and then twice with the values filled in (the second run says ALREADY MIGRATED; logins, roles, areas, duty history and the earlier employee rows had identical fingerprints). Every existing driver needs a date of birth and a joining date typed into the block at the top: run it once with the block empty to get the list. Stop the old API, run it, start the new API (the old build cannot add a driver afterwards, and the new build needs the employee records). Where staff billing is on, drivers are billed as staff from the next invoice. Stage 6 (refunds), when built, is script 36.
 
 Script 32 was added on 3 Dec 2026; it was run twice on a scratch template after a pg_dump (the second run says ALREADY MIGRATED). It turns each existing rule into version 1, effective from the beginning, so nothing changes for existing data. Deploy the API build right after it: a rule saved on the old build after the script has run is not carried over.
 

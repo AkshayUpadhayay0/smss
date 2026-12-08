@@ -21,7 +21,7 @@ const VEHICLE = {
   insuranceExpiryDate: '2026-01-01', insuranceStatus: 'EXPIRED', insuranceDaysLeft: null, statusName: 'Active', activeDriverCount: 1,
 };
 const DRIVER = {
-  driverId: 'DPS001DR001', fullName: 'Ramesh Kumar', mobileNumber: '9876543210', dlNumber: 'UP322020001', dlValidUpto: '2030-01-31', dlStatus: 'OK', dlDaysLeft: 900,
+  driverId: 'DPS001DR001', fullName: 'Ramesh Kumar', isWorking: true, mobileNumber: '9876543210', dlNumber: 'UP322020001', dlValidUpto: '2030-01-31', dlStatus: 'OK', dlDaysLeft: 900,
   vehicleId: 4, vehicleLabel: 'Bus 1', vehiclePlate: 'UP32AB1234', areaNames: ['Civil Lines', 'Ring Road'], statusName: 'Active', photoUrl: null, hasLogin: false,
 };
 

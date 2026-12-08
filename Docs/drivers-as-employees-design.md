@@ -1,6 +1,6 @@
 # Drivers as employees: design
 
-Status: **design only, nothing built** (8 Dec 2026). Everything under "today" was read from the code and the scripts in this repository; no database was queried.
+Status: **approved with the decisions in section 9** (8 Dec 2026); stages D1 and D2 are built, not deployed. "Today" in sections 1 to 3 means before that build.
 
 ## 0. The problem and the recommendation
 
@@ -55,7 +55,7 @@ Vehicles and areas hold **no** driver column. The link is always from the driver
 |---|---|
 | name, mobile, email, address, date of birth, date of joining and leaving, designation, department, employment status, photo, row status, salary (through `tb_employee_salaries`) | licence number and validity, vehicle, areas (child table), **driver status** (may drive) |
 
-- "Is a driver" = has a `tb_drivers` row. Not a designation name, not a type.
+- "Is a driver" (licence, vehicle, areas, driver app) = has a `tb_drivers` row. Dashboards and filters count drivers by the designation "Driver" (decision 1), which is protected.
 - New foreign key `tb_drivers (school_id, driver_id)` to `tb_employees (school_id, employee_id)` (the unique key it needs was added by script 33).
 - New drivers still get `{code}DR{nnn}` ids. The employee id column then holds `EM` and `DR` ids; the `EM` sequence filters by prefix, so they do not collide.
 - **Two statuses, one rule.** Employee status says whether the person works here; driver status says whether they may drive. A driver can drive and sign in to the driver app only when the employee row is Active, the employment status does not block login, **and** the driver status is Active. Deactivating the employee also ends any open duty session and revokes the login. Deactivating on the Drivers page leaves them employed and payable. The licence unique index stays where it is.
@@ -78,7 +78,7 @@ It is cheaper this week and dearer with every feature after. **Not recommended.*
 | Salary history and Payroll, slips, register, ledger, CSV | works | none beyond tests |
 | Add Driver | | fields: date of birth, date of joining, optional salary and effective date (write-only, same rules as the employee form); one transaction for employee, driver, areas, salary |
 | Employees list | appears | a "Drivers" filter and a Driver badge linking to the transport view |
-| Dashboard Employees card | total rises | count drivers by `tb_drivers`, not by designation text |
+| Dashboard Employees card | total rises | count drivers by the protected designation "Driver" (exact name, not "contains") |
 | Principal "Total staff", school stats | rise by the number of active drivers | none |
 | Employee import | **there is none** (the master import only adds designations and departments) | none |
 | ID cards | **there are no employee ID cards** (students only) | none |
@@ -89,9 +89,9 @@ It is cheaper this week and dearer with every feature after. **Not recommended.*
 | Class teacher, timetable | Teaching only | refuse changing a driver's type to Teaching |
 | Salary visibility | School Admin and Accountant only, as for any employee | no driver response may carry salary: the Principal reads `api/Drivers`. `SchoolSalaryLeakTests` gains `DriverRequest`'s two write-only fields on purpose |
 
-## 4. Migration: script 36, `smss-drivers-as-employees-RUN-ME.sql`
+## 4. Migration: script 35, `smss-drivers-as-employees-RUN-ME.sql`
 
-Number 35 is already reserved for stage 6 (salary payment snapshot and refunds). 36 does not depend on 35 and may run before it. It **does** need script 33.
+It needs script 33. Stage 6 (refunds) is script 36 (decision 5).
 
 Before: `pg_dump -Fc` of the database and a copy of the private file store.
 
@@ -100,7 +100,7 @@ Before: `pg_dump -Fc` of the database and a copy of the private file store.
 ```
 -- (driver_id, first_name, last_name, date_of_birth, date_of_joining)
 ```
-Names may be left blank when `full_name` has two or more words (last word = last name). Get the list first with a plain SELECT that the script header gives.
+Names may be left blank when `full_name` has two or more words (last word = last name). Run it once with the block empty to get the list: it names every driver needing a value, with a line to copy, and changes nothing.
 
 Steps, in one transaction:
 1. If `fk_tb_drivers_employee` exists: print **ALREADY MIGRATED** and change nothing.
@@ -163,7 +163,7 @@ No controller action is added or re-gated, so **the golden role file should not 
 
 | Stage | Contents | Tests |
 |---|---|---|
-| D1 | Script 36; entities; `DriverService` creates and updates employee, driver, areas in one transaction; transport reads take the person from `tb_employees`; combined status rule; dashboard counts drivers | script on scratch (twice, violators, fingerprints); one transaction (a failed driver insert leaves no employee); cross-school isolation; duty start, live map, My Bus unchanged; deactivating either status |
+| D1 | Script 35; entities; `DriverService` creates and updates employee, driver, areas in one transaction; transport reads take the person from `tb_employees`; combined status rule; dashboard counts drivers | script on scratch (twice, violators, fingerprints); one transaction (a failed driver insert leaves no employee); cross-school isolation; duty start, live map, My Bus unchanged; deactivating either status |
 | D2 | Add and Edit Driver fields and salary; Employees list badge and filter; employee page rules (login, type) | salary written once and only by School Admin; leak sweep; payroll pays a driver; login cannot become a staff login; web specs |
 | D3 | The decisions on notices and leave; audit note | what a Driver login sees, per 5.3 row |
 | D4 (a later release) | Script to drop the moved `tb_drivers` columns | no code reads them |
@@ -179,4 +179,17 @@ D1 and the script ship together. D2 can follow in the same deploy or the next.
 5. **Can one person hold the Driver login and a staff role** (say, a clerk who also drives)? *Recommend: not now.* One login, driver or staff.
 6. **A driver already entered as an employee too?** *Recommend: the script stops and lists them; you deactivate the duplicate employee row (if it has no salary history) before re-running.* Merging automatically is risky.
 7. **Pay for months before the migration:** payroll offers months from the joining date, so a true joining date lets you record earlier months. *Recommend: enter the true date and record only what you actually paid.*
-8. **Order against stage 6:** *Recommend: drivers first* (the owner is blocked on paying them), then stage 6 with script 35.
+8. **Order against stage 6:** *Recommend: drivers first* (the owner is blocked on paying them), then stage 6.
+
+## 9. Owner decisions (8 Dec 2026)
+
+1. No new employee type. A driver is Non-Teaching with the designation "Driver", which cannot be renamed or deactivated; dashboards and filters count drivers by it.
+2. Drivers receive staff notices.
+3. Drivers may apply for their own leave through the API; no screen yet.
+4. Drivers are built before stage 6.
+5. This migration is script 35; stage 6 (refunds) is script 36.
+6. **The billing change is accepted:** drivers count as staff wherever "include staff in billing" is on (section 5.1).
+7. No invented dates: the script lists every driver needing a value and refuses to run until the block is filled. The driver id is the employee id.
+8. Questions 2, 5, 6 and 7 of section 8 are taken as recommended unless the owner says otherwise.
+
+As built, beyond the design: deactivating a vehicle or area is blocked only by drivers who are still working; a driver's record can no longer be moved to another designation or to Teaching (someone who stops driving but stays is deactivated on the Drivers page).

@@ -31,6 +31,19 @@ namespace smss_api_db_layer.repository
 
         public Task LockFinanceAsync(string schoolId, CancellationToken ct) => _db.LockSchoolFinanceAsync(schoolId, ct);
 
+        public Task<TbDriver?> GetDriverRecordAsync(string schoolId, string employeeId, CancellationToken ct) =>
+            _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.DriverId == employeeId).FirstOrDefaultAsync(ct);
+
+        public async Task EndDriverDutyAsync(string schoolId, string employeeId, DateTime now, CancellationToken ct)
+        {
+            await _db.DriverDutySessions.Where(s => s.SchoolId == schoolId && s.DriverId == employeeId && s.EndedAt == null)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, now).SetProperty(s => s.EndReason, "DRIVER_DEACTIVATED"), ct);
+            await _db.DriverLiveLocations.Where(l => l.SchoolId == schoolId && l.DriverId == employeeId).ExecuteDeleteAsync(ct);
+        }
+
+        public Task RevokeRefreshTokensAsync(long userId, DateTime revokedAt, CancellationToken ct) =>
+            _db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null).ExecuteUpdateAsync(u => u.SetProperty(t => t.RevokedAt, revokedAt), ct);
+
         public Task<List<TbEmployeeSalary>> GetActiveSalariesAsync(string schoolId, string employeeId, CancellationToken ct) =>
             _db.EmployeeSalaries.AsNoTracking().Where(s => s.SchoolId == schoolId && s.EmployeeId == employeeId && s.Status == "Active").ToListAsync(ct);
 

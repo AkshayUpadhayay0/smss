@@ -26,6 +26,8 @@ namespace smss_api_service_layer.dto
         public long DesignationId { get; set; }
         public string SchoolId { get; set; } = null!;
         public string DesignationName { get; set; } = null!;
+        /// <summary>The "Driver" designation: it cannot be renamed or deactivated.</summary>
+        public bool IsProtected { get; set; }
         public string? Description { get; set; }
         public int? StatusId { get; set; }
         public string? StatusName { get; set; }   // "Active" / "Inactive"

@@ -21,6 +21,9 @@ import { SchoolLookupService } from '../../services/school-lookup.service';
           formControlName="name"
           [errorText]="error('name')"
         />
+        @if (item()?.['isProtected']) {
+          <p class="check-help">This name is used by the Drivers page and the dashboards, so it cannot be changed.</p>
+        }
         @if (config().codeKey) {
           <app-input
             [label]="config().codeLabel ?? 'Code'"
@@ -101,6 +104,7 @@ export class SchoolLookupFormModalComponent implements OnInit {
 
     const item = this.item();
     if (!item) return;
+    if (item['isProtected']) this.form.controls.name.disable();
     this.form.patchValue({
       name: String(item[cfg.nameKey] ?? ''),
       code: cfg.codeKey ? String(item[cfg.codeKey] ?? '') : '',
