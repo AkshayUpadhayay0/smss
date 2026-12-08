@@ -61,7 +61,7 @@ describe('FinanceReportsPageComponent', () => {
     req.flush(env(summary()));
     asked(REGISTER).flush(env(register()));
     settle();
-    for (const s of ['Late fee', 'Tax on fees', 'owed onward', 'Net cash movement', 'April 2026', 'SAL-2026-0001', '@Asha', '1,128.1']) expect(text()).toContain(s);
+    for (const s of ['Late fee', 'Tax on fees', 'owed onward', 'Net cash movement', 'April 2026', 'Salary register (by paid date)', 'SAL-2026-0001', '@Asha', '1,128.1']) expect(text()).toContain(s);
     expect(el().querySelectorAll('[data-export]')).toHaveLength(3);
     expect(el().querySelector('[data-notice]')).toBeNull();
   });
@@ -74,6 +74,15 @@ describe('FinanceReportsPageComponent', () => {
     expect(el().querySelector('[data-total="salaries"]')!.textContent).toContain('1,500');
     for (const t of ['months', 'categories', 'register']) expect(el().querySelector(`[data-table="${t}"]`)).toBeNull();
     expect(el().querySelector('[data-export]')).toBeNull();
+  });
+
+  it('shows a dash, never 0, for the figures the server withholds, and says why', () => {
+    create('Principal');
+    asked(SUMMARY).flush(env(summary({ detailed: false, months: null, categories: null, totals: { ...TOTALS, salaries: null, totalExpense: null, net: null } })));
+    settle();
+    for (const line of ['salaries', 'expense', 'net']) expect(el().querySelector(`[data-total="${line}"] .num`)!.textContent!.trim()).toBe('—');
+    expect(el().querySelector('[data-total="expenses"]')!.textContent).toContain('120');
+    expect(el().querySelector('[data-note="salary-hidden"]')!.textContent).toContain('fewer than 3 salary payments');
   });
 
   it('the academic view asks for the year chosen in the top bar, follows it, and shows an empty year as empty', () => {

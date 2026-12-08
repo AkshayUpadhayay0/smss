@@ -11,11 +11,12 @@ namespace smss_api_service_layer.dto
         public decimal FeeTax { get; set; }
         public decimal OtherIncome { get; set; }
         public decimal TotalIncome { get; set; }
-        public decimal Salaries { get; set; }
+        /// <summary>Salaries, TotalExpense and Net are null ONLY for a totals-only reader when the period has too few salary payments (the three go together, or one gives the others away).</summary>
+        public decimal? Salaries { get; set; } = 0;
         public decimal Expenses { get; set; }
-        public decimal TotalExpense { get; set; }
+        public decimal? TotalExpense { get; set; } = 0;
         /// <summary>Net cash movement (not profit: it ignores dues, unpaid salaries and tax owed).</summary>
-        public decimal Net { get; set; }
+        public decimal? Net { get; set; } = 0;
     }
 
     public class SchoolFinanceMonthDto : FinanceTotalsDto

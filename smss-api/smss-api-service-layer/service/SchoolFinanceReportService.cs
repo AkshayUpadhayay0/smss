@@ -14,6 +14,8 @@ namespace smss_api_service_layer.service
     public class SchoolFinanceReportService : ISchoolFinanceReportService
     {
         public const string Financial = "financial", Academic = "academic";
+        /// <summary>A totals-only reader gets a salary total only when the period has at least this many salary payments.</summary>
+        public const int MinSalaryPaymentsForTotal = 3;
 
         private readonly ISchoolLedgerRepository _ledger;
         private readonly ISchoolPayrollRepository _payroll;
@@ -40,6 +42,9 @@ namespace smss_api_service_layer.service
                 await VoidedAsync(schoolId, filter, dto, ct);
                 dto.HasData = rows.Count > 0;
                 dto.Totals = Totals(rows, new FinanceTotalsDto());
+                // with one or two payments the total is (nearly) a person's salary. Total expense and net go too: either is one subtraction from it.
+                if (!detailed && rows.Where(r => r.SourceType == "SALARY").Sum(r => r.Count) < MinSalaryPaymentsForTotal)
+                    dto.Totals.Salaries = dto.Totals.TotalExpense = dto.Totals.Net = null;
                 if (detailed)
                 {
                     // every month of the period that has started, so a quiet month reads as zero rather than disappearing

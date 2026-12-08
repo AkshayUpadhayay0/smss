@@ -270,10 +270,11 @@ export interface FinanceTotals {
   feeTax: number;
   otherIncome: number;
   totalIncome: number;
-  salaries: number;
+  /** salaries, totalExpense and net are null together: a Principal's report for a period with fewer than 3 salary payments. */
+  salaries: number | null;
   expenses: number;
-  totalExpense: number;
-  net: number;
+  totalExpense: number | null;
+  net: number | null;
 }
 
 export interface FinanceMonth extends FinanceTotals {

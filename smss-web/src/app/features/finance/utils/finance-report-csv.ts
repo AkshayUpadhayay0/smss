@@ -2,11 +2,11 @@ import { csvCell } from '../../fee-reports/models/fee-report.model';
 import { FinanceCategoryTotal, FinanceSummary, FinanceTotals, LEDGER_TYPE_LABEL, SalaryRegister, monthLabel } from '../models/finance.model';
 
 /** Money stays a plain number a spreadsheet can add up (a negative one is not a formula); text goes through the same defusing as every other export. */
-const cell = (v: string | number): string => (typeof v === 'number' ? v.toFixed(2) : csvCell(v));
-const csv = (lines: (string | number)[][]): string => '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
+const cell = (v: string | number | null): string => (typeof v === 'number' ? v.toFixed(2) : csvCell(v ?? ''));
+const csv = (lines: (string | number | null)[][]): string => '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 
 export function monthlyCsv(s: FinanceSummary): string {
-  const line = (label: string, t: FinanceTotals): (string | number)[] => [label, t.fees, t.lateFees, t.feeTax, t.otherIncome, t.totalIncome, t.salaries, t.expenses, t.totalExpense, t.net];
+  const line = (label: string, t: FinanceTotals): (string | number | null)[] => [label, t.fees, t.lateFees, t.feeTax, t.otherIncome, t.totalIncome, t.salaries, t.expenses, t.totalExpense, t.net];
   return csv([
     ['Month', 'Fees', 'Late fee', 'Tax on fees', 'Other income', 'Total income', 'Salaries', 'Expenses', 'Total expense', 'Net cash movement'],
     ...(s.months ?? []).map((m) => line(monthLabel(m.month), m)),

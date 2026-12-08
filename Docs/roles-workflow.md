@@ -1525,7 +1525,7 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 
 - Finance > Finance Reports (`/finance/reports`). Two views: financial year (April to March, the default) and academic year (the one chosen in the top bar). No free date range: that is the Transactions list. Cash basis; voided entries are in no figure.
 - School Admin and Accountant: totals (fees, late fee, tax on fees, other income, salaries, other expenses, net cash movement), month by month, by category, the salary register (salaries paid in the period, by payment date) and CSV exports of all three, built in the browser like the other report exports.
-- Principal: the totals only, with one salary total. No breakdown, register or export. In a school where only one salary was paid in the year, that total is that salary.
+- Principal: the totals only, with one salary total. No breakdown, register or export. With fewer than 3 salary payments in the period (either year view), salaries, total expense and net cash movement show "—": all three, because either of the last two gives the salary total away.
 - A notice says when entries dated in the period were voided in a later month, and names the months.
 - An empty year says so; it never shows another year's money. A new year with nothing in it is empty.
 - The Accountant's dashboard gains: money in and out today, net cash movement this month, cash in hand, salaries unpaid this month, salary not set. A part that cannot be read says Unavailable.

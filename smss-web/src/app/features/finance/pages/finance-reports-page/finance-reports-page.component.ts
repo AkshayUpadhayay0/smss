@@ -32,6 +32,8 @@ export class FinanceReportsPageComponent {
 
   protected readonly breadcrumbs = [{ label: 'Finance' }, { label: 'Reports' }];
   protected readonly inr = formatInr;
+  /** A figure the server withheld shows as a dash, never as 0. */
+  protected readonly money = (v: number | null): string => (v == null ? '—' : formatInr(v));
   protected readonly fmt = formatDate;
   protected readonly month = monthLabel;
 
@@ -119,6 +121,6 @@ export class FinanceReportsPageComponent {
   }
 
   protected exportRegister(r: SalaryRegister): void {
-    downloadCsv(salaryRegisterCsv(r), `salary-register-${r.label}`);
+    downloadCsv(salaryRegisterCsv(r), `salary-register-by-paid-date-${r.label}`);
   }
 }

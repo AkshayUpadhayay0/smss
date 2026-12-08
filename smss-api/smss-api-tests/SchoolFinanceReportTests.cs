@@ -218,17 +218,15 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task A_principal_gets_totals_with_one_salary_total_and_nothing_to_split_it_by()
+        public async Task A_principal_sees_no_salary_total_until_the_period_has_three_payments_in_either_year_view()
         {
             using var db = new TaxDb();
-            await Kit.Salary(db, 70033.07m, Day(2), employee: Emp);
-            await Kit.Salary(db, 41111.13m, Day(2), employee: Emp2);
-            var d = await Summary(db, FyOf(Day(2)), detailed: false);
-            Assert.Equal((false, 111144.20m), (d.Detailed, d.Totals.Salaries));
-            Assert.Null(d.Months);
-            Assert.Null(d.Categories);
-
-            // through the controller: the role decides, and no individual figure, name or voucher is anywhere in the answer
+            var day = Day(2);
+            var fy = FyOf(day);
+            var academic = db.CurrentYear(School);
+            var span = await Summary(db, academicYearId: academic);
+            Assert.True(span.From <= day && day <= span.To, "the seeded current academic year must hold the test day");
+            await Kit.Book(db, FinanceRules.Expense, 120.40m, day);
             var controller = new SchoolFinanceReportsController(Reports(db))
             {
                 ControllerContext = new ControllerContext
@@ -239,10 +237,45 @@ namespace smss_api_tests
                     }
                 }
             };
-            var answer = Assert.IsType<ObjectResult>(await controller.GetSummary("financial", FyOf(Day(2)), null, default));
-            var json = JsonSerializer.Serialize(answer.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            Assert.Contains("111144.20", json);
-            foreach (var secret in new[] { "70033", "41111", "SAL-", Emp, Emp2 }) Assert.DoesNotContain(secret, json);
+            // through the controller, so the role decides, and the whole answer is searched
+            async Task<(FinanceSummaryDto Data, string Json)> Ask(string view, int? year, long? academicYearId)
+            {
+                var answer = Assert.IsType<ObjectResult>(await controller.GetSummary(view, year, academicYearId, default));
+                var response = Assert.IsType<ApiResponse<FinanceSummaryDto>>(answer.Value);
+                return (response.Data!, JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            }
+            async Task Check(int payments, decimal? salaries)
+            {
+                foreach (var (d, json) in new[] { await Ask("financial", fy, null), await Ask("academic", null, academic) })
+                {
+                    Assert.False(d.Detailed);
+                    Assert.Null(d.Months);
+                    Assert.Null(d.Categories);
+                    Assert.Equal(120.40m, d.Totals.Expenses);
+                    Assert.Equal(salaries, d.Totals.Salaries);
+                    Assert.Equal(salaries + 120.40m, d.Totals.TotalExpense);
+                    Assert.Equal(d.Totals.TotalIncome - d.Totals.TotalExpense, d.Totals.Net);
+                    foreach (var secret in new[] { "70033", "41111", "30000", "SAL-", Emp, Emp2 }) Assert.DoesNotContain(secret, json);
+                    if (salaries == null) Assert.DoesNotContain("111144", json);   // two payments: not even their sum
+                }
+                // the people who run payroll always get the figure
+                Assert.Equal(db.Scalar<decimal>($"select coalesce(sum(amount), 0) from tb_salary_payments where school_id = '{School}' and status = 'Active'"), (await Summary(db, fy)).Totals.Salaries);
+                Assert.Equal(payments, db.Scalar<long>($"select count(*) from tb_salary_payments where school_id = '{School}' and status = 'Active'"));
+            }
+
+            await Check(0, null);
+            await Kit.Salary(db, 70033.07m, day, employee: Emp);
+            await Check(1, null);
+            await Kit.Salary(db, 41111.13m, day, employee: Emp2);
+            await Check(2, null);
+            var third = db.Scalar<string>($"select min(employee_id) from tb_employees where school_id = '{School}' and employee_id not in ('{Emp}', '{Emp2}')");
+            var last = await Kit.Salary(db, 30000.30m, day, employee: third);
+            await Check(3, 141144.50m);
+
+            // a voided payment does not count towards the three
+            Assert.True((await new PayrollService(new SchoolPayrollRepository(db.Ctx()), NullLogger<PayrollService>.Instance)
+                .VoidAsync(School, last.SalaryPaymentId, new FinanceVoidRequest { Reason = "wrong" }, Admin, true, default)).Status);
+            await Check(2, null);
         }
 
         [DbFact]
