@@ -375,4 +375,8 @@ These replace anything above that says otherwise.
 - The Principal's salary total shows "—" when fewer than 3 salary payments were paid in the period, in every Principal view. Built so that total expense and net cash movement are withheld with it (either one gives the figure away). Not covered: comparing the financial and academic views, or the same running year on two dates, can still show the difference made by one or two payments.
 - The salary register is labelled "by paid date".
 
+**Decided for stage 6, not built (8 Dec 2026):** script 35 (the stage 6 migration) also snapshots the employee's name and designation on each salary payment at payment time, and salary slips print from the snapshot. Until then a slip shows the employee's current name and designation. To settle in that stage: what the rows paid before the script get (they have no snapshot).
+
+**Other owner decisions (8 Dec 2026):** the financial year stays fixed at April to March (no per-school start month). Staff viewing their own slips and voucher print pages are later items.
+
 **Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404; reports offer a financial or an academic year only (no free date range, so the Principal cannot narrow the salary total); the Principal gets the totals without the month and category breakdown; no CSV for the transactions list, cash book or payroll month.
