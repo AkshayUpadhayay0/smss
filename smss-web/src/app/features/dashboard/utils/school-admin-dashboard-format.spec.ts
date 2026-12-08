@@ -42,12 +42,30 @@ describe('school admin dashboard formatting', () => {
   });
 
   describe('money cards', () => {
-    it('shows "Not set up yet" for expenses (never 0) and says income is fees only', () => {
-      const cards = moneyCards(dashboard());
-      const exp = cards.filter((c) => c.id.startsWith('expenses'));
-      expect(exp).toHaveLength(2);
-      for (const c of exp) { expect(c.value).toBe('Not set up yet'); expect(c.muted).toBe(true); expect(c.value).not.toContain('₹'); }
-      expect(cards.find((c) => c.id === 'income-month')!.hint).toContain('Other income is not set up');
+    const card = (id: string, over = {}) => moneyCards(dashboard(over)).find((c) => c.id === id)!;
+
+    it('shows expenses with the salary part on its own line', () => {
+      expect([card('expenses-month').value, card('expenses-month').sub, card('expenses-month').note]).toEqual(['₹12,450.75', 'Of which salaries: ₹12,000', 'November 2026']);
+      expect([card('expenses-session').value, card('expenses-session').sub, card('expenses-session').note]).toEqual(['₹15,000', 'Of which salaries: ₹12,000', 'Academic Year 2026-27']);
+      expect(card('income-month').hint).not.toContain('not set up');
+      expect(card('income-month').hint).toContain('Net this month counts all money in');
+    });
+
+    it('says "No expenses recorded" when there are none, never "Not set up"', () => {
+      const over = { expensesThisMonth: 0, expensesThisSession: 0, money: { salaryThisMonth: 0, salaryThisSession: 0, moneyInThisMonth: 0, netThisMonth: 0 } };
+      for (const id of ['expenses-month', 'expenses-session']) expect([card(id, over).value, card(id, over).sub]).toEqual(['No expenses recorded', undefined]);
+      expect(card('net-month', over).value).toBe('₹0');
+    });
+
+    it('says Unavailable, never 0, when the figures could not be read', () => {
+      const over = { expensesSetUp: false, expensesThisMonth: null, expensesThisSession: null, money: null };
+      for (const id of ['expenses-month', 'expenses-session', 'net-month']) expect([card(id, over).value, card(id, over).muted]).toEqual(['Unavailable', true]);
+    });
+
+    it('shows the net of the month, with a loss signed in front, and what it is made of', () => {
+      expect([card('net-month').value, card('net-month').sub, card('net-month').tone]).toEqual(['-₹9,800.75', '₹2,650 in, ₹12,450.75 out', 'danger']);
+      const profit = { money: { salaryThisMonth: 0, salaryThisSession: 0, moneyInThisMonth: 20000, netThisMonth: 7549.25 } };
+      expect([card('net-month', profit).value, card('net-month', profit).tone]).toEqual(['₹7,549.25', 'success']);
     });
 
     it('has a Late fee collected tile of its own that links to the report, says Unavailable (never 0) when unread, and leaves Fees received alone', () => {
@@ -65,10 +83,10 @@ describe('school admin dashboard formatting', () => {
       expect(c.note).toContain('Academic Year 2026-27');
     });
 
-    it('shows expense figures once expenses exist', () => {
-      const cards = moneyCards(dashboard({ expensesSetUp: true, expensesThisMonth: 400, expensesThisSession: 1200 }));
-      expect(cards.find((c) => c.id === 'expenses-month')!.value).toBe('₹400');
-      expect(cards.find((c) => c.id === 'expenses-session')!.value).toBe('₹1,200');
+    it('has no session expense figure without an academic year', () => {
+      const over = { session: null, incomeThisSession: null, expensesThisSession: null };
+      expect(card('expenses-session', over).value).toBe('Not set up yet');
+      expect(card('expenses-month', over).value).toBe('₹12,450.75');
     });
 
     it('does not invent a session figure when there is no current academic year', () => {
@@ -105,15 +123,16 @@ describe('school admin dashboard formatting', () => {
       expect(o.labels).toEqual(['Paid', 'Not paid']);
     });
 
-    it('income vs expenses leaves expenses out while they are not set up (no fake zero bars)', () => {
-      const o = incomeExpenseOptions(dashboard());
+    it('fees vs expenses leaves expenses out when they could not be read (no fake zero bars)', () => {
+      const o = incomeExpenseOptions(dashboard({ expensesSetUp: false, expensesThisMonth: null, expensesThisSession: null, money: null }));
       expect((o.series as { name: string }[]).map((s) => s.name)).toEqual(['Fees received']);
       expect((o.series as { data: number[] }[])[0].data).toEqual([2500, 2700]);
     });
 
-    it('draws both series once expenses exist, and only this month when there is no session', () => {
-      const both = incomeExpenseOptions(dashboard({ expensesSetUp: true, expensesThisMonth: 400, expensesThisSession: 1200 }));
+    it('draws both series, and only this month when there is no session', () => {
+      const both = incomeExpenseOptions(dashboard());
       expect((both.series as { name: string }[]).map((s) => s.name)).toEqual(['Fees received', 'Expenses']);
+      expect((both.series as { data: number[] }[])[1].data).toEqual([12450.75, 15000]);
       const noSession = incomeExpenseOptions(dashboard({ session: null, incomeThisSession: null }));
       expect((noSession.series as { data: number[] }[])[0].data).toEqual([2500]);
     });

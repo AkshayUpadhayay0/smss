@@ -20,6 +20,15 @@ export interface DashboardEmployees {
   other: number;
 }
 
+/** Salary totals and the month's net: only this (School Admin) dashboard carries them. */
+export interface SchoolAdminDashboardMoney {
+  salaryThisMonth: number;
+  salaryThisSession: number | null;
+  /** All money in this month by the date received: fees, late fees, tax on fees and other income. */
+  moneyInThisMonth: number;
+  netThisMonth: number;
+}
+
 export interface SchoolAdminDashboard {
   today: string;
   monthStart: string;
@@ -46,11 +55,13 @@ export interface SchoolAdminDashboard {
 
   incomeThisMonth: number;
   incomeThisSession: number | null;
-  /** false = there is no expenses data yet: show "Not set up yet", never 0. */
+  /** false = the expense figures could not be read: show "Unavailable", never 0. */
   expensesSetUp: boolean;
   expensesThisMonth: number | null;
+  /** Recorded expenses plus salaries paid, by the date paid; voided entries left out. */
   expensesThisSession: number | null;
-  otherIncomeSetUp: boolean;
+  /** null exactly when expensesSetUp is false. */
+  money: SchoolAdminDashboardMoney | null;
 
   attendanceMarkedToday: number;
   attendancePresentToday: number;

@@ -108,13 +108,19 @@ describe('SchoolAdminDashboardComponent', () => {
     expect(card('vehicles')!.textContent).toContain('2');
   });
 
-  it('expenses read "Not set up yet", never a zero', () => {
+  it('shows expenses with their salary line and the net of the month, with no "not set up" placeholder', () => {
     open(withData(dashboard()));
-    for (const id of ['expenses-month', 'expenses-session']) {
-      expect(card(id)!.textContent).toContain('Not set up yet');
-      expect(card(id)!.textContent).not.toContain('₹0');
-    }
-    expect(el().querySelector('[data-note="expenses"]')).not.toBeNull();
+    expect(card('expenses-month')!.querySelector('[data-sub]')!.textContent).toContain('Of which salaries: ₹12,000');
+    expect(card('expenses-month')!.textContent).toContain('₹12,450.75');
+    expect(card('expenses-session')!.textContent).toContain('₹15,000');
+    expect(card('net-month')!.textContent).toContain('-₹9,800.75');
+    expect(el().querySelector('[aria-labelledby="sec-money"]')!.textContent).not.toMatch(/not set up|not recorded/i);
+    expect(el().querySelector('[data-note="expenses"]')).toBeNull();
+  });
+
+  it('says "No expenses recorded" for a year with none', () => {
+    open(withData(dashboard({ expensesThisMonth: 0, expensesThisSession: 0, money: { salaryThisMonth: 0, salaryThisSession: 0, moneyInThisMonth: 0, netThisMonth: 0 } })));
+    for (const id of ['expenses-month', 'expenses-session']) expect(card(id)!.textContent).toContain('No expenses recorded');
   });
 
   it('the not-paid card links to the class-wise fee report for the current month; the other cards are not links', () => {

@@ -1538,3 +1538,10 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - Header from the school's record (name, address, phone, email). Amounts are the ones locked on the payment, so a later salary revision changes nothing. Employee name and designation are the current ones.
 - Only for a paid, not voided salary. School Admin and Accountant only; an employee has no view of their own slip in v1.
 - Stage 6 (refunds, and the earlier-month void rule for fee receipts) is not built.
+
+## 52. School Admin dashboard: expense, salary and net tiles — BUILT, NOT DEPLOYED (no schema change; needs scripts 33 and 34)
+
+- "Expenses this month" / "Expenses this session": recorded expenses plus salaries paid, by the date paid, voided entries left out; the salary part on its own line. Month = the current month inside the viewed academic year (the year's first or last month when today is outside it). Session = every date of the viewed year, the same figure as Finance Reports for that academic year.
+- "Net this month": all money in (fees, late fees, tax on fees, other income) minus those expenses.
+- None recorded reads "No expenses recorded"; figures that cannot be read say "Unavailable" and the rest of the dashboard still loads.
+- School Admin only (web and mobile app). No other dashboard carries these figures; the Principal reads finance totals in Finance Reports, with the under-3-salary-payments rule.

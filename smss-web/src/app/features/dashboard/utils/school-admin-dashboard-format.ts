@@ -26,13 +26,15 @@ export interface DashboardCard {
   label: string;
   value: string;
   note: string;
+  /** A second line under the note (the salary part of an expense figure). */
+  sub?: string;
   /** What the card counts, shown as a tooltip. */
   hint: string;
   icon: 'users' | 'circle-check' | 'circle-alert' | 'indian-rupee' | 'wallet' | 'coins' | 'calendar-check' | 'user-plus' | 'truck' | 'user';
   tone: 'primary' | 'success' | 'danger' | 'warning' | 'info';
   /** In-app link; only the not-paid card has one. */
   link?: { path: string; query: Record<string, string> };
-  /** "Not set up yet" and similar: shown in smaller type, never as a number. */
+  /** "No expenses recorded" and similar: shown in smaller type, never as a number. */
   muted?: boolean;
 }
 
@@ -85,13 +87,7 @@ export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
 export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
   const month = monthLabel(d.monthStart);
   const session = d.session ? `Academic Year ${d.session.name}` : 'No current academic year';
-  const incomeHint = d.otherIncomeSetUp
-    ? 'Fees received for this academic year plus other income.'
-    : 'Fees received against this academic year\'s installments (cash, net of concession). Other income is not set up yet, so it is not included. It is not the total cash received: another year\'s installments paid at the same time are not here.';
-  const notSet = (id: string, label: string): DashboardCard => ({
-    id, label, value: 'Not set up yet', note: 'Expenses are not recorded in SMSS yet', hint: 'There is no school expenses record yet, so no figure is shown (this is not zero).',
-    icon: 'coins', tone: 'warning', muted: true,
-  });
+  const incomeHint = 'Fees received against this academic year\'s installments (cash, net of concession). Other income and late fees are not in this figure; Net this month counts all money in. It is not the total cash received: another year\'s installments paid at the same time are not here.';
   return [
     d.hasFeeSetup
       ? { id: 'income-month', label: receivedLabel(d), value: inr(d.incomeThisMonth), note: month, hint: incomeHint, icon: 'indian-rupee', tone: 'success' as const }
@@ -104,9 +100,28 @@ export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
     : d.session
       ? { id: 'income-session', label: 'Fees received for this session', value: inr(d.incomeThisSession ?? 0), note: session, hint: incomeHint, icon: 'indian-rupee', tone: 'success' as const }
       : { id: 'income-session', label: 'Fees received for this session', value: 'Not set up yet', note: 'Add a current academic year', hint: 'The session is the current academic year.', icon: 'indian-rupee', tone: 'warning' as const, muted: true },
-    d.expensesSetUp ? { id: 'expenses-month', label: 'Expenses this month', value: inr(d.expensesThisMonth ?? 0), note: `${month}, till today`, hint: 'Expenses recorded this month.', icon: 'coins', tone: 'danger' as const } : notSet('expenses-month', 'Expenses this month'),
-    d.expensesSetUp ? { id: 'expenses-session', label: 'Expenses this session', value: inr(d.expensesThisSession ?? 0), note: `${session}, till today`, hint: 'Expenses recorded this session.', icon: 'coins', tone: 'danger' as const } : notSet('expenses-session', 'Expenses this session'),
+    expensesCard(d, 'expenses-month', 'Expenses this month', d.expensesThisMonth, d.money?.salaryThisMonth, month, `Recorded expenses plus salaries paid in ${month}, by the date paid. Voided entries are not counted.`),
+    d.session || !d.expensesSetUp
+      ? expensesCard(d, 'expenses-session', 'Expenses this session', d.expensesThisSession, d.money?.salaryThisSession, session, `Recorded expenses plus salaries paid on any date of ${d.session?.name ?? 'the academic year'}, by the date paid. Voided entries are not counted. Same figure as Finance Reports for this academic year.`)
+      : { id: 'expenses-session', label: 'Expenses this session', value: 'Not set up yet', note: 'Add a current academic year', hint: 'The session is the current academic year.', icon: 'coins', tone: 'warning' as const, muted: true },
+    netCard(d, month),
   ];
+}
+
+/** Money out of one period, with its salary part on a line of its own. None recorded is said in words; unreadable is "Unavailable", never 0. */
+function expensesCard(d: SchoolAdminDashboard, id: string, label: string, amount: number | null, salary: number | null | undefined, note: string, hint: string): DashboardCard {
+  if (!d.expensesSetUp || amount == null) return { id, label, value: 'Unavailable', note: 'Could not be loaded', hint, icon: 'coins', tone: 'warning', muted: true };
+  if (amount === 0) return { id, label, value: 'No expenses recorded', note, hint, icon: 'coins', tone: 'info', muted: true };
+  return { id, label, value: inr(amount), note, sub: `Of which salaries: ${inr(salary ?? 0)}`, hint, icon: 'coins', tone: 'danger' };
+}
+
+function netCard(d: SchoolAdminDashboard, month: string): DashboardCard {
+  const base = { id: 'net-month', label: 'Net this month', icon: 'wallet' as const, hint: `All money received in ${month} (fees, late fees, tax on fees and other income) minus expenses and salaries paid, by the date of each. Voided entries are not counted.` };
+  const m = d.money;
+  if (!m || d.expensesThisMonth == null) return { ...base, value: 'Unavailable', note: 'Could not be loaded', tone: 'warning', muted: true };
+  // inr() puts the sign after the rupee symbol, so a loss is written with the sign first
+  const signed = (n: number) => (n < 0 ? `-${inr(-n)}` : inr(n));
+  return { ...base, value: signed(m.netThisMonth), note: month, sub: `${inr(m.moneyInThisMonth)} in, ${inr(d.expensesThisMonth)} out`, tone: m.netThisMonth < 0 ? 'danger' : 'success' };
 }
 
 export interface AttendanceView {
@@ -158,7 +173,7 @@ export function paidDonutOptions(d: SchoolAdminDashboard, c: ChartColors = FALLB
   } as ApexOptions;
 }
 
-/** Income vs expenses, this month and this session. Expenses are left out entirely while they are not set up (no fake zero bars). */
+/** Fees received vs expenses, this month and this session. Expenses are left out entirely when they could not be read (no fake zero bars). */
 export function incomeExpenseOptions(d: SchoolAdminDashboard, c: ChartColors = FALLBACK_COLORS): ApexOptions {
   const cats = d.session ? ['This month', 'This session'] : ['This month'];
   const income = d.session ? [d.incomeThisMonth, d.incomeThisSession ?? 0] : [d.incomeThisMonth];

@@ -19,6 +19,7 @@ namespace smss_api_tests
 {
     /// <summary>
     /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController, the transactions list / cash book of SchoolLedgerController and the salary register of SchoolFinanceReportsController.
+    /// The one other place is the salary TOTAL (never a person's row) on the School Admin's dashboard, for the School Admin alone.
     /// Three guards: (1) only the named source files touch the salary tables; (2) no response type outside school finance has a salary member;
     /// (3) every signed-in GET of the whole API is called, as every role, on a database holding a distinctive salary and payment, and the answers are searched for them.
     /// Plus: the answers of the writes that handle salary, as every role; and the application log and error messages, on success, refusal and database failure.
@@ -59,7 +60,8 @@ namespace smss_api_tests
         {
             var financeDtos = new[] { nameof(SalaryRevisionDto), nameof(EmployeeSalaryDto), nameof(SalaryRevisionRequest), nameof(SalaryPaymentDto), nameof(PayrollRowDto), nameof(PayrollMonthDto),
                                       nameof(PaySalaryRequest), nameof(BulkPayItemRequest), nameof(BulkPaySalaryRequest), nameof(BulkPayRowResultDto), nameof(BulkPayResultDto),
-                                      nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto), nameof(SalarySlipDto) };
+                                      nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto), nameof(SalarySlipDto),
+                                      nameof(SchoolAdminDashboardMoneyDto) };   // salary TOTALS on the School Admin's own dashboard (the endpoint refuses every other role)
             var found = typeof(ApiResponse<object>).Assembly.GetTypes()
                 .Where(t => t.Namespace == "smss_api_service_layer.dto" && !financeDtos.Contains(t.Name) && !t.Name.Contains("Company") && !t.Name.Contains("Finance") && !t.Name.Contains("SuperAdmin") && t.Name != "DashboardStatsDto")   // Company* and DashboardStatsDto are the Super Admin's own company, not a school's staff
                 .SelectMany(t => t.GetProperties().Where(p => p.Name.Contains("Salary", StringComparison.OrdinalIgnoreCase)).Select(p => $"{t.Name}.{p.Name}"))

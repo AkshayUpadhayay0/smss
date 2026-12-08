@@ -24,11 +24,12 @@ export interface SchoolAdminDashboard {
   feeOutstandingThisMonth: number;
   incomeThisMonth: number;
   incomeThisSession: number | null;
-  /** false = there is no expenses data: show "Not set up yet", never 0. */
+  /** false = the expense figures could not be read: show "Unavailable", never 0. */
   expensesSetUp: boolean;
   expensesThisMonth: number | null;
   expensesThisSession: number | null;
-  otherIncomeSetUp: boolean;
+  /** Salary totals and the month's net; null when expensesSetUp is false. */
+  money?: { salaryThisMonth: number; salaryThisSession: number | null; moneyInThisMonth: number; netThisMonth: number } | null;
   attendanceMarkedToday: number;
   attendancePresentToday: number;
   newAdmissionsThisSession: number | null;

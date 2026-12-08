@@ -289,18 +289,6 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task Money_card_flags_say_expenses_and_other_income_are_not_set_up()
-        {
-            using var db = new TaxDb();
-            Seed(db);
-            var d = await Get(db, A, LastDay);
-            Assert.False(d.ExpensesSetUp);
-            Assert.Null(d.ExpensesThisMonth);
-            Assert.Null(d.ExpensesThisSession);
-            Assert.False(d.OtherIncomeSetUp);
-        }
-
-        [DbFact]
         public async Task People_cards()
         {
             using var db = new TaxDb();

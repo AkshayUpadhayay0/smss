@@ -20,10 +20,11 @@ namespace smss_api_service_layer.service
         private readonly IStudentDocumentService? _documents;
         private readonly IGuardianService? _guardians;
         private readonly ILateFeeReportRepository? _lateFees;
+        private readonly ISchoolLedgerRepository? _ledger;
 
-        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null)
+        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null, ISchoolLedgerRepository? ledger = null)
         {
-            _repo = repo; _attendance = attendance; _logger = logger; _documents = documents; _guardians = guardians; _lateFees = lateFees;
+            _repo = repo; _attendance = attendance; _logger = logger; _documents = documents; _guardians = guardians; _lateFees = lateFees; _ledger = ledger;
         }
 
         public async Task<ApiResponse<SchoolAdminDashboardDto>> GetAsync(string? schoolId, CancellationToken ct, DateOnly? todayOverride = null, long? academicYearId = null)
@@ -77,8 +78,7 @@ namespace smss_api_service_layer.service
                         dto.IncomeThisSession = await _repo.CollectedAsync(schoolId, year.AcademicYearId, null, null, ct);
                     }
                 }
-                dto.ExpensesSetUp = false;
-                dto.OtherIncomeSetUp = false;
+                await FillMoneyAsync(schoolId, year, monthStart, monthEnd, dto, ct);
 
                 // today's marks belong to the viewed year only when today is inside it
                 var att = year != null && (today < year.StartDate || today > year.EndDate) ? null
@@ -126,6 +126,35 @@ namespace smss_api_service_layer.service
                 _logger.LogError(ex, "Error while building the School Admin dashboard");
                 return Result(500, "Something went wrong. Please try again later.", null);
             }
+        }
+
+        /// <summary>
+        /// Money out and the month's net, from the ONE ledger query behind the transactions list and the finance reports, so they cannot disagree. Voided entries are
+        /// in no figure. Cash basis: by the date paid, so "this session" is every date of the viewed academic year, and the month is cut to the year's own dates.
+        /// </summary>
+        private async Task FillMoneyAsync(string schoolId, DashboardYearRow? year, DateOnly monthStart, DateOnly monthEnd, SchoolAdminDashboardDto dto, CancellationToken ct)
+        {
+            if (_ledger == null) return;
+            try
+            {
+                Task<List<LedgerTotal>> Totals(DateOnly from, DateOnly to) => _ledger.GetTotalsAsync(schoolId, new LedgerFilter(from, to, null, null, null, null, null, false), ct);
+                static decimal Out(List<LedgerTotal> t) => t.Where(x => x.Direction == "OUT").Sum(x => x.Amount);
+                static decimal Salary(List<LedgerTotal> t) => t.Where(x => x.SourceType == "SALARY").Sum(x => x.Amount);
+
+                var month = await Totals(year != null && year.StartDate > monthStart ? year.StartDate : monthStart, year != null && year.EndDate < monthEnd ? year.EndDate : monthEnd);
+                var session = year == null ? null : await Totals(year.StartDate, year.EndDate);
+
+                var moneyIn = month.Where(x => x.Direction == "IN").Sum(x => x.Amount);
+                dto.ExpensesThisMonth = Out(month);
+                dto.ExpensesThisSession = session == null ? null : Out(session);
+                dto.Money = new SchoolAdminDashboardMoneyDto
+                {
+                    SalaryThisMonth = Salary(month), SalaryThisSession = session == null ? null : Salary(session),
+                    MoneyInThisMonth = moneyIn, NetThisMonth = moneyIn - Out(month)
+                };
+                dto.ExpensesSetUp = true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogWarning(ex, "School Admin dashboard: could not read the expense figures"); }   // the tiles say Unavailable
         }
 
         /// <summary>The day whose calendar month is "this month": today when it is inside the year, else the year's first / last day, with a sentence saying so.</summary>

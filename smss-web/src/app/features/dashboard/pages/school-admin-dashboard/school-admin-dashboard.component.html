@@ -81,7 +81,7 @@
       @for (c of moneyCards(); track c.id) {
         <div class="card" [class]="c.tone" [class.muted-card]="c.muted" [attr.title]="c.hint" [attr.data-card]="c.id">
           <span class="ico"><app-icon [name]="c.icon" [size]="26" /></span>
-          <span class="txt"><span class="label">{{ c.label }}</span><strong [class.small]="c.muted">{{ c.value }}</strong><small>{{ c.note }}</small></span>
+          <span class="txt"><span class="label">{{ c.label }}</span><strong [class.small]="c.muted">{{ c.value }}</strong><small>{{ c.note }}</small>@if (c.sub) {<small data-sub>{{ c.sub }}</small>}</span>
         </div>
       }
     </div>
@@ -89,7 +89,7 @@
       <header><h3>Fees received vs expenses</h3></header>
       <app-chart [options]="incomeExpense()" label="Fees received compared with expenses, this month and this session" />
       @if (!d.expensesSetUp) {
-        <p class="muted" data-note="expenses">Expenses are not set up yet, so only income is shown.</p>
+        <p class="muted" data-note="expenses">Expenses could not be loaded, so only fees are shown.</p>
       }
     </section>
   </section>

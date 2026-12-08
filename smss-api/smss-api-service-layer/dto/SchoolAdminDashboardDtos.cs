@@ -23,6 +23,18 @@ namespace smss_api_service_layer.dto
         public int Other { get; set; }
     }
 
+    /// <summary>The money figures only the School Admin's dashboard carries (salary totals included).</summary>
+    public class SchoolAdminDashboardMoneyDto
+    {
+        /// <summary>The salary part of ExpensesThisMonth / ExpensesThisSession (null session = no year).</summary>
+        public decimal SalaryThisMonth { get; set; }
+        public decimal? SalaryThisSession { get; set; }
+        /// <summary>All money in during the month by the date received: fees, late fees, tax on fees and other income.</summary>
+        public decimal MoneyInThisMonth { get; set; }
+        /// <summary>MoneyInThisMonth minus ExpensesThisMonth.</summary>
+        public decimal NetThisMonth { get; set; }
+    }
+
     /// <summary>The redesigned School Admin dashboard (GET /api/Dashboard/school-admin). Numbers only: no names, no personal data.</summary>
     public class SchoolAdminDashboardDto
     {
@@ -56,12 +68,13 @@ namespace smss_api_service_layer.dto
         /// <summary>Fees received this month / for the whole viewed session, against that year's installments. Null session figure = no year.</summary>
         public decimal IncomeThisMonth { get; set; }
         public decimal? IncomeThisSession { get; set; }
-        /// <summary>No school-level expenses data model exists yet: false means "Not set up yet", never a zero.</summary>
+        /// <summary>True when the expense figures were read; false = they could not be (the client says Unavailable, never 0). The name is kept for installed mobile apps.</summary>
         public bool ExpensesSetUp { get; set; }
         public decimal? ExpensesThisMonth { get; set; }
+        /// <summary>Money out by the date paid: recorded expenses plus salaries, voided entries left out. Session = every date of the viewed academic year (null = no year).</summary>
         public decimal? ExpensesThisSession { get; set; }
-        /// <summary>No other-income data model exists yet: income is fee collection only.</summary>
-        public bool OtherIncomeSetUp { get; set; }
+        /// <summary>Null exactly when ExpensesSetUp is false.</summary>
+        public SchoolAdminDashboardMoneyDto? Money { get; set; }
 
         /// <summary>Marks written today school-wide and how many are Present. Marked = 0 means "Not marked yet".</summary>
         public int AttendanceMarkedToday { get; set; }

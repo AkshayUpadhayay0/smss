@@ -13,10 +13,10 @@ const dashboard = (over: Partial<SchoolAdminDashboard> = {}): SchoolAdminDashboa
   feeOutstandingThisMonth: 1100,
   incomeThisMonth: 2500,
   incomeThisSession: 2700,
-  expensesSetUp: false,
-  expensesThisMonth: null,
-  expensesThisSession: null,
-  otherIncomeSetUp: false,
+  expensesSetUp: true,
+  expensesThisMonth: 400,
+  expensesThisSession: 1200,
+  money: { salaryThisMonth: 300, salaryThisSession: 900, moneyInThisMonth: 250, netThisMonth: -150 },
   attendanceMarkedToday: 3,
   attendancePresentToday: 2,
   newAdmissionsThisSession: 3,
@@ -60,20 +60,20 @@ describe('students and fees cards', () => {
 });
 
 describe('money cards', () => {
-  it('say "Not set up yet" for expenses, never a zero', () => {
-    const exp = moneyCards(dashboard()).filter((c) => c.id.startsWith('expenses'));
-    expect(exp).toHaveLength(2);
-    for (const c of exp) {
-      expect(c.value).toBe('Not set up yet');
-      expect(c.muted).toBe(true);
-      expect(c.value).not.toContain('₹');
-    }
+  const card = (id: string, over: Partial<SchoolAdminDashboard> = {}) => moneyCards(dashboard(over)).find((c) => c.id === id)!;
+  it('show expenses with their salary part, and the net of the month', () => {
+    expect(card('income-session').note).toContain('Academic Year 2026-27');
+    expect(card('expenses-month')).toMatchObject({ value: '₹400', note: 'November 2026 · of which salaries ₹300' });
+    expect(card('expenses-session')).toMatchObject({ value: '₹1,200', note: 'Academic Year 2026-27 · of which salaries ₹900' });
+    expect(card('net-month')).toMatchObject({ value: '-₹150', note: 'November 2026 · ₹250 in, ₹400 out', tone: 'danger' });
   });
-  it('name the session and show expenses once they exist', () => {
-    const cards = moneyCards(dashboard({ expensesSetUp: true, expensesThisMonth: 400, expensesThisSession: 1200 }));
-    expect(cards.find((c) => c.id === 'income-session')!.note).toContain('Academic Year 2026-27');
-    expect(cards.find((c) => c.id === 'expenses-month')!.value).toBe('₹400');
-    expect(cards.find((c) => c.id === 'expenses-session')!.value).toBe('₹1,200');
+  it('say "No expenses recorded" when there are none', () => {
+    expect(card('expenses-month', { expensesThisMonth: 0 }).value).toBe('No expenses recorded');
+    expect(card('expenses-session', { expensesThisSession: 0 }).value).toBe('No expenses recorded');
+  });
+  it('say Unavailable, never a zero, when the figures could not be read', () => {
+    const over = { expensesSetUp: false, expensesThisMonth: null, expensesThisSession: null, money: null };
+    for (const id of ['expenses-month', 'expenses-session', 'net-month']) expect(card(id, over)).toMatchObject({ value: 'Unavailable', muted: true });
   });
   it('do not invent a session figure without a current academic year', () => {
     const c = moneyCards(dashboard({ session: null, incomeThisSession: null })).find((x) => x.id === 'income-session')!;

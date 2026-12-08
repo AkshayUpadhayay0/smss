@@ -32,7 +32,7 @@ export interface AdminCard {
   value: string;
   note: string;
   tone: CardTone;
-  /** "Not set up yet" and similar: shown quieter, never as a number. */
+  /** "No expenses recorded" and similar: shown quieter, never as a number. */
   muted?: boolean;
 }
 
@@ -51,14 +51,25 @@ export function feeCards(d: SchoolAdminDashboard): AdminCard[] {
 export function moneyCards(d: SchoolAdminDashboard): AdminCard[] {
   const month = monthLabel(d.monthStart);
   const session = d.session ? `Academic Year ${d.session.name}` : 'No current academic year';
-  const notSet = (id: string, label: string): AdminCard => ({ id, label, value: 'Not set up yet', note: 'Expenses are not recorded in SMSS yet', tone: 'warning', muted: true });
+  const noYear = (id: string, label: string): AdminCard => ({ id, label, value: 'Not set up yet', note: 'Add a current academic year', tone: 'warning', muted: true });
+  // none recorded is said in words; unreadable is "Unavailable", never 0
+  const expenses = (id: string, label: string, amount: number | null, salary: number | null | undefined, period: string): AdminCard => {
+    if (!d.expensesSetUp || amount === null) return { id, label, value: 'Unavailable', note: 'Could not be loaded', tone: 'warning', muted: true };
+    if (amount === 0) return { id, label, value: 'No expenses recorded', note: period, tone: 'info', muted: true };
+    return { id, label, value: inr(amount), note: salary == null ? period : `${period} · of which salaries ${inr(salary)}`, tone: 'danger' };
+  };
+  const m = d.money;
+  const net: AdminCard = !m
+    ? { id: 'net-month', label: 'Net this month', value: 'Unavailable', note: 'Could not be loaded', tone: 'warning', muted: true }
+    : { id: 'net-month', label: 'Net this month', value: m.netThisMonth < 0 ? `-${inr(-m.netThisMonth)}` : inr(m.netThisMonth), note: `${month} · ${inr(m.moneyInThisMonth)} in, ${inr(d.expensesThisMonth ?? 0)} out`, tone: m.netThisMonth < 0 ? 'danger' : 'success' };
   return [
-    { id: 'income-month', label: 'Income this month', value: inr(d.incomeThisMonth), note: `${month}, till today`, tone: 'success' },
+    { id: 'income-month', label: 'Fees received this month', value: inr(d.incomeThisMonth), note: `${month}, till today`, tone: 'success' },
     d.session
-      ? { id: 'income-session', label: 'Income this session', value: inr(d.incomeThisSession ?? 0), note: `${session}, till today`, tone: 'success' }
-      : { id: 'income-session', label: 'Income this session', value: 'Not set up yet', note: 'Add a current academic year', tone: 'warning', muted: true },
-    d.expensesSetUp ? { id: 'expenses-month', label: 'Expenses this month', value: inr(d.expensesThisMonth ?? 0), note: `${month}, till today`, tone: 'danger' } : notSet('expenses-month', 'Expenses this month'),
-    d.expensesSetUp ? { id: 'expenses-session', label: 'Expenses this session', value: inr(d.expensesThisSession ?? 0), note: `${session}, till today`, tone: 'danger' } : notSet('expenses-session', 'Expenses this session'),
+      ? { id: 'income-session', label: 'Fees received for this session', value: inr(d.incomeThisSession ?? 0), note: `${session}, till today`, tone: 'success' }
+      : noYear('income-session', 'Fees received for this session'),
+    expenses('expenses-month', 'Expenses this month', d.expensesThisMonth, m?.salaryThisMonth, month),
+    d.session || !d.expensesSetUp ? expenses('expenses-session', 'Expenses this session', d.expensesThisSession, m?.salaryThisSession, session) : noYear('expenses-session', 'Expenses this session'),
+    net,
   ];
 }
 

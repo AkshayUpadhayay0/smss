@@ -15,7 +15,7 @@ import { readChartColors } from '../../utils/super-admin-charts';
 
 /**
  * The School Admin's /dashboard, in three sections: Students & Fees, Money, People. One request (GET /api/Dashboard/school-admin), read-only; the server
- * does all the counting. A school without an expenses record shows "Not set up yet" (never 0), and the vehicles card is hidden when the school has no vehicles.
+ * does all the counting. A period with no expenses says "No expenses recorded", and the vehicles card is hidden when the school has no vehicles.
  */
 @Component({
   selector: 'app-school-admin-dashboard',
