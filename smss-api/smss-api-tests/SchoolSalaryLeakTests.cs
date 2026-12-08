@@ -18,7 +18,7 @@ using Xunit.Abstractions;
 namespace smss_api_tests
 {
     /// <summary>
-    /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController and the transactions list / cash book of SchoolLedgerController.
+    /// NO endpoint, list, report or export may return a school employee's salary to anyone but the School Admin and the Accountant, and only through SchoolFinanceController, the transactions list / cash book of SchoolLedgerController and the salary register of SchoolFinanceReportsController.
     /// Three guards: (1) only the named source files touch the salary tables; (2) no response type outside school finance has a salary member;
     /// (3) every signed-in GET of the whole API is called, as every role, on a database holding a distinctive salary and payment, and the answers are searched for them.
     /// Plus: the answers of the writes that handle salary, as every role; and the application log and error messages, on success, refusal and database failure.
@@ -58,7 +58,8 @@ namespace smss_api_tests
         public void No_data_shape_outside_school_finance_has_a_salary_member()
         {
             var financeDtos = new[] { nameof(SalaryRevisionDto), nameof(EmployeeSalaryDto), nameof(SalaryRevisionRequest), nameof(SalaryPaymentDto), nameof(PayrollRowDto), nameof(PayrollMonthDto),
-                                      nameof(PaySalaryRequest), nameof(BulkPayItemRequest), nameof(BulkPaySalaryRequest), nameof(BulkPayRowResultDto), nameof(BulkPayResultDto) };
+                                      nameof(PaySalaryRequest), nameof(BulkPayItemRequest), nameof(BulkPaySalaryRequest), nameof(BulkPayRowResultDto), nameof(BulkPayResultDto),
+                                      nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto) };
             var found = typeof(ApiResponse<object>).Assembly.GetTypes()
                 .Where(t => t.Namespace == "smss_api_service_layer.dto" && !financeDtos.Contains(t.Name) && !t.Name.Contains("Company") && !t.Name.Contains("Finance") && !t.Name.Contains("SuperAdmin") && t.Name != "DashboardStatsDto")   // Company* and DashboardStatsDto are the Super Admin's own company, not a school's staff
                 .SelectMany(t => t.GetProperties().Where(p => p.Name.Contains("Salary", StringComparison.OrdinalIgnoreCase)).Select(p => $"{t.Name}.{p.Name}"))
@@ -268,7 +269,7 @@ namespace smss_api_tests
             if (t == typeof(CancellationToken)) return default(CancellationToken);
             if (t == typeof(string)) return n == "schoolid" ? School : n == "employeeid" ? Emp : n == "studentid" ? "GHS001ST001" : p.HasDefaultValue ? p.DefaultValue : null;
             if (n == "month") return (object)today.Month;
-            if (n == "year") return (object)today.Year;
+            if (n == "year") return p.Member.DeclaringType == typeof(SchoolFinanceReportsController) ? null : (object)today.Year;   // reports: no year = the current financial year
             if (n == "page") return 1;
             if (n == "pagesize") return 100;
             if (t == typeof(int) || t == typeof(long)) return p.HasDefaultValue ? p.DefaultValue : Nullable.GetUnderlyingType(p.ParameterType) != null ? null : Convert.ChangeType(1, t);
@@ -286,7 +287,13 @@ namespace smss_api_tests
             db.Exec($"update tb_employees set date_of_joining = date '2020-01-01', date_of_leaving = null where employee_id = '{Emp}'");
             db.Exec($"insert into tb_employee_salaries (school_id, employee_id, monthly_amount, effective_from, recorded_by) values ('{School}', '{Emp}', 87654.32, '2020-01-01', {UserId})");
             db.Exec($@"insert into tb_salary_payments (school_id, employee_id, period_month, period_year, salary_id, salary_amount, amount, difference_note, payment_date, payment_mode, voucher_number, recorded_by)
-                       select '{School}', '{Emp}', {today.Month}, {today.Year}, salary_id, 87654.32, 86123.45, 'seed', date '{today:yyyy-MM-dd}', 'Cash', 'SAL-LEAK-1', {UserId} from tb_employee_salaries");
+                       select '{School}', '{Emp}', {today.Month}, {today.Year}, salary_id, 87654.32, 86123.45, 'seed', date '{today:yyyy-MM-dd}', 'Cash', 'SAL-LEAK-1', {UserId} from tb_employee_salaries where employee_id = '{Emp}'");
+            // a SECOND salary and payment: the totals a Principal may see are then neither person's figure, so the strict search below stays meaningful
+            const string Other = "GHS001EM001";
+            db.Exec($"update tb_employees set date_of_joining = date '2020-01-01', date_of_leaving = null where employee_id = '{Other}'");
+            db.Exec($"insert into tb_employee_salaries (school_id, employee_id, monthly_amount, effective_from, recorded_by) values ('{School}', '{Other}', 1000, '2020-01-01', {UserId})");
+            db.Exec($@"insert into tb_salary_payments (school_id, employee_id, period_month, period_year, salary_id, salary_amount, amount, payment_date, payment_mode, voucher_number, recorded_by)
+                       select '{School}', '{Other}', {today.Month}, {today.Year}, salary_id, 1000, 1000, date '{today:yyyy-MM-dd}', 'Cash', 'SAL-LEAK-2', {UserId} from tb_employee_salaries where employee_id = '{Other}'");
             using var provider = Services(db);
             var yearId = db.CurrentYear(School);
             var sectionId = db.Scalar<long>($"select min(s.section_id) from tb_academic_year_sections s join tb_academic_years y on y.academic_year_id = s.academic_year_id where y.school_id = '{School}' and y.is_current");
@@ -330,7 +337,8 @@ namespace smss_api_tests
                         var key = $"{type.Name}.{m.Name}";
                         if (code is >= 200 and < 300) answered.Add(key);
                         if (!Needles.Any(body.Contains)) continue;
-                        var financeRead = type == typeof(SchoolFinanceController) || (type == typeof(SchoolLedgerController) && m.Name is "GetTransactions" or "GetCashBook");
+                        var financeRead = type == typeof(SchoolFinanceController) || (type == typeof(SchoolLedgerController) && m.Name is "GetTransactions" or "GetCashBook")
+                            || (type == typeof(SchoolFinanceReportsController) && m.Name == "GetSalaryRegister");
                         if (financeRead && role is "School Admin" or "Accountant") allowedSeen.Add(key);
                         else leaks.Add($"{key} as {role}");
                     }
@@ -338,13 +346,13 @@ namespace smss_api_tests
             _out.WriteLine($"{answered.Count} GET actions answered 2xx; controllers not built: {string.Join(", ", unbuildable)}");
             Assert.True(leaks.Count == 0, "SALARY LEAK: " + string.Join("; ", leaks));
             // the sweep is not vacuous: the salary really is there where it should be, and the employee-returning endpoints really answered
-            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary", "SchoolLedgerController.GetCashBook", "SchoolLedgerController.GetTransactions" }, allowedSeen.OrderBy(x => x));
+            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary", "SchoolFinanceReportsController.GetSalaryRegister", "SchoolLedgerController.GetCashBook", "SchoolLedgerController.GetTransactions" }, allowedSeen.OrderBy(x => x));
             var mustAnswer = new[]
             {
                 "EmployeeController.List", "EmployeeController.Get", "EmployeeController.GetMe", "EmployeeController.GetLookups", "EmployeeController.GetDocuments",
                 "EmployeeLeaveController.My", "EmployeeLeaveController.List", "ClassTeacherController.EligibleTeachers", "TimetableController.Lookups", "TimetableController.My",
                 "InventoryLookupController.Recipients", "InventoryIssueController.List", "DashboardController.SchoolAdmin", "PrincipalDashboardController.Summary", "AccountantDashboardController.Summary",
-                "TeacherDashboardController.Get", "SchoolRegistrationController.GetMyStats"
+                "TeacherDashboardController.Get", "SchoolRegistrationController.GetMyStats", "SchoolFinanceReportsController.GetSummary", "SchoolFinanceReportsController.GetDashboard"
             };
             var silent = mustAnswer.Where(a => !answered.Contains(a)).ToList();
             Assert.True(silent.Count == 0, "These employee-returning endpoints did not answer, so the sweep did not check them: " + string.Join(", ", silent) + " | not built: " + string.Join(", ", unbuildable));

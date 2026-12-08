@@ -96,6 +96,22 @@ GROUP BY source_type, direction, payment_mode", Parameters(schoolId, filter)).To
             (await _db.Database.SqlQueryRaw<int>(Ledger + @"SELECT count(*)::int AS ""Value"" FROM picked WHERE status = 'Voided' AND (voided_at AT TIME ZONE 'Asia/Kolkata')::date > @to",
                 Parameters(schoolId, filter)).ToListAsync(ct))[0];
 
+        public Task<List<LedgerMonthTotal>> GetMonthlyTotalsAsync(string schoolId, LedgerFilter filter, CancellationToken ct) =>
+            _db.Database.SqlQueryRaw<LedgerMonthTotal>(Ledger + @"
+SELECT date_trunc('month', txn_date)::date AS ""Month"", source_type AS ""SourceType"", category_name AS ""CategoryName"", SUM(amount) AS ""Amount"", count(*)::int AS ""Count""
+FROM picked WHERE status = 'Active'
+GROUP BY 1, 2, 3", Parameters(schoolId, filter)).ToListAsync(ct);
+
+        public Task<List<DateOnly>> GetVoidedInLaterMonthAsync(string schoolId, LedgerFilter filter, CancellationToken ct) =>
+            _db.Database.SqlQueryRaw<DateOnly>(Ledger + @"
+SELECT date_trunc('month', txn_date)::date AS ""Value""
+FROM picked
+WHERE status = 'Voided' AND date_trunc('month', voided_at AT TIME ZONE 'Asia/Kolkata') > date_trunc('month', txn_date::timestamp)
+GROUP BY CASE WHEN source_type IN ('LATE_FEE', 'FEE_TAX') THEN 'FEE' ELSE source_type END, source_id, txn_date", Parameters(schoolId, filter)).ToListAsync(ct);
+
+        public Task<TbAcademicYears?> GetAcademicYearAsync(string schoolId, long? academicYearId, CancellationToken ct) =>
+            _db.AcademicYears.AsNoTracking().FirstOrDefaultAsync(y => y.SchoolId == schoolId && (academicYearId == null ? y.IsCurrent : y.AcademicYearId == academicYearId), ct);
+
         public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => _db.Database.BeginTransactionAsync(ct);
         public Task LockFinanceAsync(string schoolId, CancellationToken ct) => _db.LockSchoolFinanceAsync(schoolId, ct);
 

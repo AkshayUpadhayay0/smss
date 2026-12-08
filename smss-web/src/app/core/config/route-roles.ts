@@ -149,7 +149,8 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/examinations/results': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER],
   '/my-report-cards': [ROLES.STUDENT],
   // Employees (staff records, documents, creating logins): School Admin only
-  // School finance: salaries, expenses and other income are for the School Admin and the Accountant only (the API enforces it). The Principal gets totals only, in a later stage.
+  // School finance: salaries, expenses and other income are for the School Admin and the Accountant only (the API enforces it). The Principal gets the report totals only.
+  '/finance/reports': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT, ROLES.PRINCIPAL],
   '/finance/payroll': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
   '/finance/expenses': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
   '/finance/income': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],

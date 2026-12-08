@@ -100,6 +100,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Other Income', route: '/finance/income' },
       { label: 'Transactions', route: '/finance/transactions' },
       { label: 'Cash Book', route: '/finance/cash-book' },
+      { label: 'Finance Reports', route: '/finance/reports' },
     ],
   },
   {

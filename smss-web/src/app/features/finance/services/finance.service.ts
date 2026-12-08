@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
+const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
+  view === 'financial' ? { view, year } : { view, ...(academicYearId === undefined ? {} : { academicYearId }) };
 const books = (kind: FinanceKind) => `${BASE}/${kind === 'EXPENSE' ? 'expenses' : 'incomes'}`;
 
 /** The signed-in user's own school only: the server takes the school from the token. */
@@ -78,6 +80,19 @@ export class SchoolFinanceService {
 
   removeBill(entryId: number, attachmentId: number): Observable<FinanceEntry> {
     return this.api.post<FinanceEntry>(`${BASE}/expenses/${entryId}/attachments/${attachmentId}/remove`);
+  }
+
+  /** `year` is used by the financial view, `academicYearId` by the academic one (none = the school's current year). */
+  reportSummary(view: ReportView, year: number, academicYearId?: number): Observable<FinanceSummary> {
+    return this.api.get<FinanceSummary>(`${BASE}/reports/summary`, reportParams(view, year, academicYearId));
+  }
+
+  salaryRegister(view: ReportView, year: number, academicYearId?: number): Observable<SalaryRegister> {
+    return this.api.get<SalaryRegister>(`${BASE}/reports/salary-register`, reportParams(view, year, academicYearId));
+  }
+
+  dashboard(): Observable<FinanceDashboard> {
+    return this.api.get<FinanceDashboard>(`${BASE}/dashboard`);
   }
 
   transactions(filter: LedgerFilter): Observable<LedgerPage> {

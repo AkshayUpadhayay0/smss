@@ -112,7 +112,7 @@ describe('PayrollPageComponent', () => {
     for (const role of Object.values(ROLES)) {
       const allowed = role === ROLES.SCHOOL_ADMIN || role === ROLES.ACCOUNTANT;
       expect([role, canAccess('/finance/payroll', [role])]).toEqual([role, allowed]);
-      expect([role, visibleNav([role]).some((i) => i.label === 'Finance')]).toEqual([role, allowed]);
+      expect([role, JSON.stringify(visibleNav([role])).includes('/finance/payroll')]).toEqual([role, allowed]);
     }
   });
 });

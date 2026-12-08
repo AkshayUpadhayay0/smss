@@ -29,7 +29,7 @@ namespace smss_api_tests
         private static int _receipt;
 
         /// <summary>A fee receipt taken at 10:00 India time on the day (or at the given UTC instant).</summary>
-        private static void Fee(TaxDb db, DateOnly day, decimal fee, decimal late = 0, decimal tax = 0, string mode = "Cash", bool voided = false, string? atUtc = null)
+        internal static void Fee(TaxDb db, DateOnly day, decimal fee, decimal late = 0, decimal tax = 0, string mode = "Cash", bool voided = false, string? atUtc = null)
         {
             var n = Interlocked.Increment(ref _receipt);
             string N(decimal d) => d.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -41,7 +41,7 @@ namespace smss_api_tests
                           {lateColumns}, {voidColumns})");
         }
 
-        private static async Task<FinanceEntryDto> Book(TaxDb db, string kind, decimal amount, DateOnly day, string mode = "Cash", string school = School)
+        internal static async Task<FinanceEntryDto> Book(TaxDb db, string kind, decimal amount, DateOnly day, string mode = "Cash", string school = School)
         {
             var category = (await Categories(db).GetAsync(school, kind, default)).Data![0].CategoryId;
             var r = await Entries(db).CreateAsync(school, kind, new FinanceEntryRequest
@@ -52,19 +52,19 @@ namespace smss_api_tests
             return r.Data!;
         }
 
-        private static async Task VoidEntry(TaxDb db, string kind, long id) =>
+        internal static async Task VoidEntry(TaxDb db, string kind, long id) =>
             Assert.True((await Entries(db).VoidAsync(School, kind, id, new FinanceVoidRequest { Reason = "test" }, Admin, true, default)).Status);
 
-        private static async Task<SalaryPaymentDto> Salary(TaxDb db, decimal amount, DateOnly day, string mode = "Cash")
+        internal static async Task<SalaryPaymentDto> Salary(TaxDb db, decimal amount, DateOnly day, string mode = "Cash", string employee = Emp)
         {
             db.Exec($@"update tb_employees set date_of_joining = date '2020-01-01', date_of_leaving = null,
                        status_id = (select sid from lut_status where sname='Active' and stype='general status'),
-                       employment_status_id = (select employment_status_id from lut_employment_status where status_code='ACTIVE') where employee_id = '{Emp}'");
+                       employment_status_id = (select employment_status_id from lut_employment_status where status_code='ACTIVE') where employee_id = '{employee}'");
             var salaries = new EmployeeSalaryService(new SchoolPayrollRepository(db.Ctx()), NullLogger<EmployeeSalaryService>.Instance);
-            await salaries.AddRevisionAsync(School, Emp, new SalaryRevisionRequest { MonthlyAmount = amount, EffectiveFrom = new DateOnly(2020, 1, 1) }, Admin, default);
+            await salaries.AddRevisionAsync(School, employee, new SalaryRevisionRequest { MonthlyAmount = amount, EffectiveFrom = new DateOnly(2020, 1, 1) }, Admin, default);
             var month = new DateOnly(Today.Year, Today.Month, 1).AddMonths(-1);
             var r = await new PayrollService(new SchoolPayrollRepository(db.Ctx()), NullLogger<PayrollService>.Instance).PayAsync(School,
-                new PaySalaryRequest { EmployeeId = Emp, Month = month.Month, Year = month.Year, Amount = amount, PaymentDate = day, PaymentMode = mode }, Admin, true, default);
+                new PaySalaryRequest { EmployeeId = employee, Month = month.Month, Year = month.Year, Amount = amount, PaymentDate = day, PaymentMode = mode }, Admin, true, default);
             Assert.True(r.Status, r.Message);
             return r.Data!;
         }
@@ -87,14 +87,14 @@ namespace smss_api_tests
             return r.Data!;
         }
 
-        private static async Task<CashTransferDto> Transfer(TaxDb db, string direction, decimal amount, DateOnly day)
+        internal static async Task<CashTransferDto> Transfer(TaxDb db, string direction, decimal amount, DateOnly day)
         {
             var r = await Ledger(db).AddTransferAsync(School, new CashTransferRequest { Date = day, Direction = direction, Amount = amount, RequestId = Guid.NewGuid() }, Admin, true, default);
             Assert.True(r.Status, r.Message);
             return r.Data!;
         }
 
-        private static async Task Mixed(TaxDb db)
+        internal static async Task Mixed(TaxDb db)
         {
             Fee(db, Day(3), 1000.10m, late: 50.05m, tax: 18.01m);
             Fee(db, Day(2), 500.25m, mode: "UPI");

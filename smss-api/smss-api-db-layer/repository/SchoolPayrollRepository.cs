@@ -42,6 +42,15 @@ namespace smss_api_db_layer.repository
 
         public async Task AddSalaryAsync(TbEmployeeSalary salary, CancellationToken ct) => await _db.EmployeeSalaries.AddAsync(salary, ct);
 
+        public async Task<List<SalaryRegisterRow>> GetPaidBetweenAsync(string schoolId, DateOnly from, DateOnly to, CancellationToken ct)
+        {
+            var payments = await _db.SalaryPayments.AsNoTracking()
+                .Where(p => p.SchoolId == schoolId && p.Status == Active && p.PaymentDate >= from && p.PaymentDate <= to)
+                .OrderBy(p => p.PaymentDate).ThenBy(p => p.SalaryPaymentId).ToListAsync(ct);
+            var employees = (await GetEmployeesAsync(schoolId, ct)).ToDictionary(e => e.EmployeeId);
+            return payments.Select(p => new SalaryRegisterRow(p, employees[p.EmployeeId])).ToList();
+        }
+
         public Task<List<TbSalaryPayment>> GetPaymentsForPeriodAsync(string schoolId, int year, int month, CancellationToken ct) =>
             _db.SalaryPayments.AsNoTracking().Where(p => p.SchoolId == schoolId && p.PeriodYear == year && p.PeriodMonth == month)
                 .OrderBy(p => p.SalaryPaymentId).ToListAsync(ct);

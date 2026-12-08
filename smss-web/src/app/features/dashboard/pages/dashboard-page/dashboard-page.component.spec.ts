@@ -93,6 +93,7 @@ describe('DashboardPageComponent', () => {
     const { fixture, http } = open(['Accountant']);
     answerYears(fixture, http);   // the year comes from the header's viewing year
     http.expectOne((r) => r.url === `${environment.apiUrl}/api/AccountantDashboard/summary`);
+    http.expectOne(`${environment.apiUrl}/api/SchoolFinance/dashboard`);   // the finance tiles ask for their own figures
     expect(fixture.nativeElement.querySelector('app-accountant-dashboard')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-placeholder-page')).toBeNull();
     http.verify();

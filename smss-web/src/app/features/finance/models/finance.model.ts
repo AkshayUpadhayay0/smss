@@ -261,6 +261,98 @@ export interface CashTransferRequest {
   requestId: string;
 }
 
+// ---------------------------------------------------------------- reports (stage 5)
+export type ReportView = 'financial' | 'academic';
+
+export interface FinanceTotals {
+  fees: number;
+  lateFees: number;
+  feeTax: number;
+  otherIncome: number;
+  totalIncome: number;
+  salaries: number;
+  expenses: number;
+  totalExpense: number;
+  net: number;
+}
+
+export interface FinanceMonth extends FinanceTotals {
+  month: string;
+}
+
+export interface FinanceCategoryTotal {
+  sourceType: LedgerType;
+  direction: 'IN' | 'OUT';
+  categoryName: string;
+  amount: number;
+  count: number;
+}
+
+export interface FinancePeriod {
+  view: ReportView;
+  label: string;
+  academicYearId?: number | null;
+  from: string;
+  to: string;
+  voidedLaterCount: number;
+  voidedLaterMonths: string[];
+}
+
+export interface FinanceSummary extends FinancePeriod {
+  /** False for a totals-only reader (the Principal): months and categories are then null. */
+  detailed: boolean;
+  hasData: boolean;
+  totals: FinanceTotals;
+  months: FinanceMonth[] | null;
+  categories: FinanceCategoryTotal[] | null;
+}
+
+export interface SalaryRegisterRow {
+  salaryPaymentId: number;
+  paymentDate: string;
+  voucherNumber: string;
+  employeeId: string;
+  employeeName: string;
+  designationName: string;
+  month: number;
+  year: number;
+  salaryAmount: number;
+  amount: number;
+  differenceNote?: string | null;
+  paymentMode: string;
+  reference?: string | null;
+}
+
+export interface SalaryRegister extends FinancePeriod {
+  rows: SalaryRegisterRow[];
+  totalAmount: number;
+}
+
+export interface FinanceDashboard {
+  today: string;
+  todayIn?: number | null;
+  todayOut?: number | null;
+  monthIn?: number | null;
+  monthOut?: number | null;
+  monthNet?: number | null;
+  cashInHand?: number | null;
+  unpaidSalaryCount?: number | null;
+  unpaidSalaryAmount?: number | null;
+  salaryNotSetCount?: number | null;
+  partsUnavailable: ('money' | 'cash' | 'salaries')[];
+}
+
+/** The year the April-to-March financial year holding `today` (yyyy-MM-dd) starts in. */
+export function financialYearOf(today: string): number {
+  const [y, m] = today.split('-').map(Number);
+  return m >= 4 ? y : y - 1;
+}
+
+export const financialYearLabel = (start: number): string => `FY ${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+
+/** "April 2026" from a yyyy-MM-dd date. */
+export const monthLabel = (date: string): string => `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+
 const iso = (y: number, m: number, d: number): string => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 
 /** Quick periods, counted from `today` (yyyy-MM-dd). The financial year runs April to March. */

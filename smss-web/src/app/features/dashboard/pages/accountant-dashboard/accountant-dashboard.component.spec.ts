@@ -8,6 +8,7 @@ import type { ApexOptions } from 'ng-apexcharts';
 import { environment } from '../../../../../environments/environment';
 import { YearContextService } from '../../../../core/services/year-context.service';
 import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
+import { FinanceTilesComponent } from '../../../finance/components/finance-tiles/finance-tiles.component';
 import { ChartHostComponent } from '../../components/chart/chart.component';
 import { AccountantDashboard } from '../../models/accountant-dashboard.model';
 import { AccountantDashboardComponent } from './accountant-dashboard.component';
@@ -22,6 +23,9 @@ class StubChartComponent {
   readonly options = input.required<ApexOptions>();
   readonly label = input('Chart');
 }
+
+@Component({ selector: 'app-finance-tiles', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
+class StubFinanceTilesComponent {}
 
 const months = ['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01'];
 
@@ -47,7 +51,7 @@ describe('AccountantDashboardComponent', () => {
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'S', roles: ['Accountant'] }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
-    TestBed.overrideComponent(AccountantDashboardComponent, { remove: { imports: [ChartHostComponent] }, add: { imports: [StubChartComponent] } });
+    TestBed.overrideComponent(AccountantDashboardComponent, { remove: { imports: [ChartHostComponent, FinanceTilesComponent] }, add: { imports: [StubChartComponent, StubFinanceTilesComponent] } });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AccountantDashboardComponent);
     fixture.detectChanges();

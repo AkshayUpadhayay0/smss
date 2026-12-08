@@ -35,6 +35,16 @@ namespace smss_api_db_layer.@interface
         public int Count { get; set; }
     }
 
+    /// <summary>Active money of one calendar month, kind and category.</summary>
+    public class LedgerMonthTotal
+    {
+        public DateOnly Month { get; set; }
+        public string SourceType { get; set; } = null!;
+        public string CategoryName { get; set; } = null!;
+        public decimal Amount { get; set; }
+        public int Count { get; set; }
+    }
+
     public interface ISchoolLedgerRepository
     {
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
@@ -46,6 +56,13 @@ namespace smss_api_db_layer.@interface
         Task<List<LedgerTotal>> GetTotalsAsync(string schoolId, LedgerFilter filter, CancellationToken ct);
         /// <summary>Lines of the filter that were voided after the period ended (its totals have changed since).</summary>
         Task<int> CountVoidedAfterAsync(string schoolId, LedgerFilter filter, CancellationToken ct);
+
+        /// <summary>The filter's Active money by month, kind and category (the finance reports).</summary>
+        Task<List<LedgerMonthTotal>> GetMonthlyTotalsAsync(string schoolId, LedgerFilter filter, CancellationToken ct);
+        /// <summary>One value per entry of the filter that was voided in a later month than its date (a receipt counts once): the month it is dated in.</summary>
+        Task<List<DateOnly>> GetVoidedInLaterMonthAsync(string schoolId, LedgerFilter filter, CancellationToken ct);
+        /// <summary>The school's academic year with this id, or its current one when no id is given.</summary>
+        Task<TbAcademicYears?> GetAcademicYearAsync(string schoolId, long? academicYearId, CancellationToken ct);
 
         Task<TbSchoolFinanceSettings?> GetSettingsAsync(string schoolId, CancellationToken ct);
         Task AddSettingsAsync(TbSchoolFinanceSettings settings, CancellationToken ct);

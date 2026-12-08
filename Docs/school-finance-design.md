@@ -367,4 +367,8 @@ These replace anything above that says otherwise.
 
 **Built (7 Dec 2026):** stage 3 (categories (10), expenses, other income, bills). Script 34, which also holds the cash book tables of stage 4; not applied to the real database. Suggested categories are added automatically (registration, or first use), not by a button as section 3.1 proposed. Stage 4 (transactions list, cash book, opening balance, bank entries) is also built; refunds will add their branch to the same query (`SchoolLedgerRepository`).
 
-**Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404.
+**Built (8 Dec 2026):** stage 5 (reports, Principal totals, Accountant dashboard figures); no schema change.
+
+**Owner decision (8 Dec 2026):** the earlier-month void rule for fee receipts moves into stage 6 (refunds), the one stage that may touch the fee payment write path.
+
+**Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404; reports offer a financial or an academic year only (no free date range, so the Principal cannot narrow the salary total); the Principal gets the totals without the month and category breakdown; no CSV for the transactions list, cash book or payroll month.

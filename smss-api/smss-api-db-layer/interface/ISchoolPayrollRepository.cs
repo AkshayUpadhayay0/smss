@@ -8,6 +8,8 @@ namespace smss_api_db_layer.@interface
         DateOnly DateOfJoining, DateOnly? DateOfLeaving, int StatusId, bool EmploymentStatusBlocksLogin);
 
     /// <summary>Every method takes the school (from the token) and filters by it.</summary>
+    public record SalaryRegisterRow(TbSalaryPayment Payment, PayrollEmployeeRow Employee);
+
     public interface ISchoolPayrollRepository
     {
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
@@ -22,6 +24,8 @@ namespace smss_api_db_layer.@interface
         Task<TbEmployeeSalary?> GetSalaryForUpdateAsync(string schoolId, long salaryId, CancellationToken ct);
         Task AddSalaryAsync(TbEmployeeSalary salary, CancellationToken ct);
 
+        /// <summary>Salaries paid (Active) with a payment date in the range: the salary register.</summary>
+        Task<List<SalaryRegisterRow>> GetPaidBetweenAsync(string schoolId, DateOnly from, DateOnly to, CancellationToken ct);
         Task<List<TbSalaryPayment>> GetPaymentsForPeriodAsync(string schoolId, int year, int month, CancellationToken ct);
         Task<TbSalaryPayment?> GetPaymentForUpdateAsync(string schoolId, long salaryPaymentId, CancellationToken ct);
         Task<bool> HasActivePaymentAsync(string schoolId, string employeeId, int year, int month, CancellationToken ct);

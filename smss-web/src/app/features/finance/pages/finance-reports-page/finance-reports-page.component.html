@@ -1,0 +1,157 @@
+<app-page-header title="Finance reports" subtitle="Income and expense, counted on the date the money moved" icon="file-text" [breadcrumbs]="breadcrumbs">
+  <app-button [variant]="view() === 'financial' ? 'primary' : 'secondary'" size="sm" data-view="financial" (click)="view.set('financial')">Financial year</app-button>
+  <app-button [variant]="view() === 'academic' ? 'primary' : 'secondary'" size="sm" data-view="academic" (click)="view.set('academic')">Academic year</app-button>
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    @if (view() === 'financial') {
+      <div class="filter"><app-select label="Financial year (April to March)" [options]="yearOptions" [formControl]="yearControl" /></div>
+    } @else if (data(); as d) {
+      <p class="totals">Academic year {{ d.label }}, {{ fmt(d.from) }} to {{ fmt(d.to) }}. Choose another year in the top bar.</p>
+    }
+  </div>
+
+  @if (noAcademicYear()) {
+    <p class="state" data-empty="no-year">The school has no academic year yet.</p>
+  } @else if (loading()) {
+    <p class="state" role="status">Loading the report…</p>
+  } @else if (failed()) {
+    <p class="state" role="alert">Could not load the report. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (data(); as d) {
+    @if (d.voidedLaterCount) {
+      <p class="notice" role="status" data-notice="voided">
+        {{ d.voidedLaterCount }} entry(ies) dated in {{ voidedMonths(d) }} were voided in a later month, so figures reported for that time have changed.
+      </p>
+    }
+    @if (!d.hasData) {
+      <p class="state" data-empty="report">No money was recorded in {{ d.label }}.</p>
+    } @else {
+      <div class="scroll">
+        <table data-table="totals">
+          <thead><tr><th>Summary of {{ d.label }}</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            <tr data-total="fees"><td>Fees</td><td class="num">{{ inr(d.totals.fees) }}</td></tr>
+            <tr data-total="late"><td>Late fee</td><td class="num">{{ inr(d.totals.lateFees) }}</td></tr>
+            <tr data-total="tax"><td>Tax on fees <span class="muted">(owed onward)</span></td><td class="num">{{ inr(d.totals.feeTax) }}</td></tr>
+            <tr data-total="other"><td>Other income</td><td class="num">{{ inr(d.totals.otherIncome) }}</td></tr>
+            <tr data-total="income"><td><strong>Total income</strong></td><td class="num"><strong>{{ inr(d.totals.totalIncome) }}</strong></td></tr>
+            <tr data-total="salaries"><td>Salaries</td><td class="num">{{ inr(d.totals.salaries) }}</td></tr>
+            <tr data-total="expenses"><td>Other expenses</td><td class="num">{{ inr(d.totals.expenses) }}</td></tr>
+            <tr data-total="expense"><td><strong>Total expense</strong></td><td class="num"><strong>{{ inr(d.totals.totalExpense) }}</strong></td></tr>
+            <tr data-total="net"><td><strong>Net cash movement</strong> <span class="muted">(not profit)</span></td><td class="num"><strong>{{ inr(d.totals.net) }}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</app-card>
+
+@if (data(); as d) {
+  @if (d.detailed && d.hasData) {
+    <app-card [noPadding]="true">
+      <div class="toolbar">
+        <p class="totals">Month by month</p>
+        <app-button variant="secondary" size="sm" data-export="monthly" (click)="exportMonthly(d)">Export CSV</app-button>
+      </div>
+      <div class="scroll">
+        <table data-table="months">
+          <thead>
+            <tr>
+              <th>Month</th><th class="num">Fees</th><th class="num">Late fee</th><th class="num">Tax</th><th class="num">Other income</th>
+              <th class="num">Salaries</th><th class="num">Expenses</th><th class="num">Net</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of d.months; track m.month) {
+              <tr>
+                <td>{{ month(m.month) }}</td>
+                <td class="num">{{ inr(m.fees) }}</td>
+                <td class="num">{{ inr(m.lateFees) }}</td>
+                <td class="num">{{ inr(m.feeTax) }}</td>
+                <td class="num">{{ inr(m.otherIncome) }}</td>
+                <td class="num">{{ inr(m.salaries) }}</td>
+                <td class="num">{{ inr(m.expenses) }}</td>
+                <td class="num">{{ inr(m.net) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-card>
+
+    <app-card [noPadding]="true">
+      <div class="toolbar">
+        <p class="totals">By category</p>
+        <app-button variant="secondary" size="sm" data-export="categories" (click)="exportCategories(d)">Export CSV</app-button>
+      </div>
+      <div class="scroll">
+        <table data-table="categories">
+          <thead><tr><th>Direction</th><th>Category</th><th class="num">Entries</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            @for (c of d.categories; track c.sourceType + c.categoryName) {
+              <tr>
+                <td>{{ c.direction === 'IN' ? 'Money in' : 'Money out' }}</td>
+                <td>{{ c.categoryName }}</td>
+                <td class="num">{{ c.count }}</td>
+                <td class="num">{{ inr(c.amount) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-card>
+  }
+
+  @if (d.detailed) {
+    <app-card [noPadding]="true">
+      <div class="toolbar">
+        <p class="totals">
+          Salary register
+          @if (register(); as r) {
+            · {{ r.rows.length }} paid · {{ inr(r.totalAmount) }}
+          }
+        </p>
+        @if (register()?.rows?.length) {
+          <app-button variant="secondary" size="sm" data-export="register" (click)="exportRegister(register()!)">Export CSV</app-button>
+        }
+      </div>
+      @if (registerFailed()) {
+        <p class="state" role="alert">Could not load the salary register. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+      } @else if (!register()) {
+        <p class="state" role="status">Loading…</p>
+      } @else if (!register()!.rows.length) {
+        <p class="state" data-empty="register">No salary was paid in {{ d.label }}.</p>
+      } @else {
+        <div class="scroll">
+          <table data-table="register">
+            <thead>
+              <tr><th>Paid on</th><th>Voucher</th><th>Employee</th><th>Salary month</th><th class="num">Monthly salary</th><th class="num">Paid</th><th>Mode</th></tr>
+            </thead>
+            <tbody>
+              @for (x of register()!.rows; track x.salaryPaymentId) {
+                <tr>
+                  <td>{{ fmt(x.paymentDate) }}</td>
+                  <td>{{ x.voucherNumber }}</td>
+                  <td>
+                    <strong>{{ x.employeeName }}</strong>
+                    <div class="muted">{{ x.employeeId }} · {{ x.designationName }}</div>
+                  </td>
+                  <td>{{ month(x.year + '-' + (x.month < 10 ? '0' : '') + x.month + '-01') }}</td>
+                  <td class="num">{{ inr(x.salaryAmount) }}</td>
+                  <td class="num">
+                    {{ inr(x.amount) }}
+                    @if (x.differenceNote) {
+                      <div class="muted">{{ x.differenceNote }}</div>
+                    }
+                  </td>
+                  <td>{{ x.paymentMode }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
+  }
+}
