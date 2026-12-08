@@ -31,6 +31,12 @@
     }
   }
 
+  @if (data()?.items?.length) {
+    <div class="toolbar">
+      <app-button variant="secondary" size="sm" data-export="transactions" [disabled]="exporting() || loading()" (click)="exportCsv()">{{ exporting() ? 'Exporting…' : 'Export CSV' }}</app-button>
+    </div>
+  }
+
   @if (loading() && !data()) {
     <p class="state">Loading…</p>
   } @else if (failed()) {

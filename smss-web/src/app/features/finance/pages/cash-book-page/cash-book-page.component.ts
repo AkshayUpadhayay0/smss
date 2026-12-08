@@ -11,6 +11,8 @@ import { CashTransferModalComponent } from '../../components/cash-transfer-modal
 import { OpeningBalanceModalComponent } from '../../components/opening-balance-modal/opening-balance-modal.component';
 import { CashBook, CashTransfer, FinanceSettings, LEDGER_TYPE_LABEL, TransferDirection, localToday } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
+import { cashBookCsv } from '../../utils/finance-ledger-csv';
+import { downloadCsv } from '../../utils/finance-report-csv';
 
 /** One day's cash: opening, in, out, to and from the bank, closing. School Admin and Accountant; only the School Admin sets the opening balance. */
 @Component({
@@ -74,6 +76,10 @@ export class CashBookPageComponent implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  protected exportCsv(book: CashBook): void {
+    downloadCsv(cashBookCsv(book), `cash-book-${book.date}`);
   }
 
   protected openingSaved(): void {

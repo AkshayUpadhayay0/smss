@@ -14,6 +14,8 @@ import { SalaryRevisionModalComponent } from '../../components/salary-revision-m
 import { SalarySlipModalComponent } from '../../components/salary-slip-modal/salary-slip-modal.component';
 import { MONTH_NAMES, PayrollMonth, PayrollRow, PayrollStatus, SalaryPayment } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
+import { payrollCsv } from '../../utils/finance-ledger-csv';
+import { downloadCsv } from '../../utils/finance-report-csv';
 
 const STATUS_LABEL: Record<PayrollStatus, string> = { Paid: 'Paid', Unpaid: 'Unpaid', NotSet: 'Salary not set', Blocked: 'Blocked' };
 const STATUS_TONE: Record<PayrollStatus, string> = { Paid: 'green', Unpaid: 'yellow', NotSet: 'gray', Blocked: 'red' };
@@ -85,6 +87,10 @@ export class PayrollPageComponent implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  protected exportCsv(payroll: PayrollMonth): void {
+    downloadCsv(payrollCsv(payroll), `payroll-${payroll.year}-${String(payroll.month).padStart(2, '0')}`);
   }
 
   protected toggle(employeeId: string): void {

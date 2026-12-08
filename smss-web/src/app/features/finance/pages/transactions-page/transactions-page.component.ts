@@ -2,11 +2,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription, debounceTime } from 'rxjs';
+import { ToastService } from '../../../../core/services/toast.service';
 import { formatInr } from '../../../../core/utils/currency';
 import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, SelectOption } from '../../../../shared/components';
 import { formatDate } from '../../../admissions/models/admission.model';
 import { FINANCE_MODES, LEDGER_TYPE_LABEL, LedgerPage, localToday, periodOf } from '../../models/finance.model';
-import { SchoolFinanceService } from '../../services/finance.service';
+import { ExportRefused, SchoolFinanceService } from '../../services/finance.service';
+import { transactionsCsv } from '../../utils/finance-ledger-csv';
+import { downloadCsv } from '../../utils/finance-report-csv';
 
 /** Every rupee in and out of the school (School Admin and Accountant). Read only: a line is corrected where it was made. */
 @Component({
@@ -19,6 +22,7 @@ import { SchoolFinanceService } from '../../services/finance.service';
 export class TransactionsPageComponent implements OnInit {
   private readonly service = inject(SchoolFinanceService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly breadcrumbs = [{ label: 'Finance' }, { label: 'Transactions' }];
   protected readonly inr = formatInr;
@@ -48,7 +52,10 @@ export class TransactionsPageComponent implements OnInit {
   protected readonly pageSize = signal(25);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
+  protected readonly exporting = signal(false);
   private request?: Subscription;
+  /** The filters of the list on screen: what the export reads, even while a newer filter is still being typed. */
+  private shown = this.filters.getRawValue();
 
   ngOnInit(): void {
     this.filters.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.search());
@@ -69,11 +76,13 @@ export class TransactionsPageComponent implements OnInit {
     this.request?.unsubscribe(); // a slow answer for the previous filter must not replace this one
     this.failed.set(false);
     this.loading.set(true);
+    const filter = this.filters.getRawValue();
     this.request = this.service
-      .transactions({ ...this.filters.getRawValue(), page: this.page(), pageSize: this.pageSize() })
+      .transactions({ ...filter, page: this.page(), pageSize: this.pageSize() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (d) => {
+          this.shown = filter;
           this.data.set(d);
           this.loading.set(false);
         },
@@ -81,6 +90,23 @@ export class TransactionsPageComponent implements OnInit {
           this.data.set(null);
           this.failed.set(true);
           this.loading.set(false);
+        },
+      });
+  }
+
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    this.service
+      .allTransactions(this.shown)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (all) => {
+          this.exporting.set(false);
+          downloadCsv(transactionsCsv(all), `transactions-${all.from}-to-${all.to}`);
+        },
+        error: (e) => {
+          this.exporting.set(false);
+          if (e instanceof ExportRefused) this.toast.error(e.message); // a failed request is already reported by the error interceptor
         },
       });
   }

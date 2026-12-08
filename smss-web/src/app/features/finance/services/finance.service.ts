@@ -1,11 +1,16 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
   view === 'financial' ? { view, year } : { view, ...(academicYearId === undefined ? {} : { academicYearId }) };
+/** The most lines one transactions export holds (100 server pages). */
+export const EXPORT_LIMIT = 10_000;
+/** An export that was refused rather than written incomplete; its message is for the user. */
+export class ExportRefused extends Error {}
+
 const books = (kind: FinanceKind) => `${BASE}/${kind === 'EXPENSE' ? 'expenses' : 'incomes'}`;
 
 /** The signed-in user's own school only: the server takes the school from the token. */
@@ -102,6 +107,25 @@ export class SchoolFinanceService {
   transactions(filter: LedgerFilter): Observable<LedgerPage> {
     const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined && v !== '' && v !== false));
     return this.api.get<LedgerPage>(`${BASE}/transactions`, params);
+  }
+
+  /** Every line of the filtered list, page by page. Fails (rather than returning part of it) when it is too long or changes while being read. */
+  allTransactions(filter: Omit<LedgerFilter, 'page' | 'pageSize'>): Observable<LedgerPage> {
+    const page = (n: number) => this.transactions({ ...filter, page: n, pageSize: 100 });
+    return page(1).pipe(
+      expand((p) => {
+        if (p.totalCount > EXPORT_LIMIT) return throwError(() => new ExportRefused(`More than ${EXPORT_LIMIT} lines. Choose a shorter period and export again.`));
+        return p.page * p.pageSize < p.totalCount ? page(p.page + 1) : EMPTY;
+      }),
+      reduce((all: LedgerPage[], p: LedgerPage) => [...all, p], [] as LedgerPage[]),
+      map((pages) => {
+        const items = pages.flatMap((p) => p.items);
+        const total = pages[0].totalCount;
+        if (pages.some((p) => p.totalCount !== total) || new Set(items.map((l) => l.sourceType + l.sourceId)).size !== total)
+          throw new ExportRefused('The list changed while it was being exported. Please export again.');
+        return { ...pages[0], items };
+      }),
+    );
   }
 
   cashBook(date: string): Observable<CashBook> {

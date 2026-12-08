@@ -3,7 +3,7 @@ import { FinanceCategoryTotal, FinanceSummary, FinanceTotals, LEDGER_TYPE_LABEL,
 
 /** Money stays a plain number a spreadsheet can add up (a negative one is not a formula); text goes through the same defusing as every other export. */
 const cell = (v: string | number | null): string => (typeof v === 'number' ? v.toFixed(2) : csvCell(v ?? ''));
-const csv = (lines: (string | number | null)[][]): string => '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
+export const csv = (lines: (string | number | null)[][]): string => '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 
 export function monthlyCsv(s: FinanceSummary): string {
   const line = (label: string, t: FinanceTotals): (string | number | null)[] => [label, t.fees, t.lateFees, t.feeTax, t.otherIncome, t.totalIncome, t.salaries, t.expenses, t.totalExpense, t.net];

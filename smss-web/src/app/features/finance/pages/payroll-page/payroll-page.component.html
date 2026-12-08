@@ -10,6 +10,9 @@
     <div class="filter"><app-select label="Year" [options]="yearOptions" [formControl]="yearControl" /></div>
     @if (data(); as d) {
       <p class="totals">Paid {{ d.paidCount }} ({{ inr(d.paidAmount) }}) · Unpaid {{ d.unpaidCount }} ({{ inr(d.unpaidAmount) }}) · Salary not set {{ d.salaryNotSetCount }}</p>
+      @if (d.rows.length) {
+        <app-button variant="secondary" size="sm" data-export="payroll" (click)="exportCsv(d)">Export CSV</app-button>
+      }
     }
   </div>
 

@@ -8,6 +8,9 @@
 <app-card [noPadding]="true">
   <div class="toolbar">
     <div class="filter"><app-input label="Date" type="date" [formControl]="date" /></div>
+    @if (data(); as d) {
+      <app-button variant="secondary" size="sm" data-export="cashbook" (click)="exportCsv(d)">Export CSV</app-button>
+    }
   </div>
 
   @if (loading()) {

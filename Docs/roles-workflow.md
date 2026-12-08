@@ -1530,6 +1530,8 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - An empty year says so; it never shows another year's money. A new year with nothing in it is empty.
 - The Accountant's dashboard gains: money in and out today, net cash movement this month, cash in hand, salaries unpaid this month, salary not set. A part that cannot be read says Unavailable.
 
+**CSV exports of the books (8 Dec 2026):** Transactions (the whole filtered list), Cash Book (the day) and Payroll (the month), School Admin and Accountant like the screens, built in the browser.
+
 ## 51. School finance, stage 7: salary slips — BUILT, NOT DEPLOYED (no schema change; needs script 33)
 
 - One slip = one paid salary (one employee, one month). "Salary slip" on a paid Payroll row and on each salary register row; a preview with Print / Save as PDF (the browser's own, no server PDF, no email).

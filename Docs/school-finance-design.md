@@ -379,4 +379,6 @@ These replace anything above that says otherwise.
 
 **Other owner decisions (8 Dec 2026):** the financial year stays fixed at April to March (no per-school start month). Staff viewing their own slips and voucher print pages are later items.
 
-**Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404; reports offer a financial or an academic year only (no free date range, so the Principal cannot narrow the salary total); the Principal gets the totals without the month and category breakdown; no CSV for the transactions list, cash book or payroll month.
+**Differences from the design above:** the `GET salaries?search=&missing=` list endpoint was not built (payroll flags missing salaries); voiding something already voided answers 404; reports offer a financial or an academic year only (no free date range, so the Principal cannot narrow the salary total); the Principal gets the totals without the month and category breakdown.
+
+**CSV of the transactions list, cash book and payroll month (8 Dec 2026):** built in the browser from the screen's own read, like the report exports, so no new endpoint and the same roles (School Admin, Accountant). The transactions file holds the whole filtered list (read in pages of 100); it is refused rather than written incomplete above 10,000 lines or when the list changes while being read. Voided amounts are in their own column.
