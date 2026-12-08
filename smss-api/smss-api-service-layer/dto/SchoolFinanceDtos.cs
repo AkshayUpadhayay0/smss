@@ -128,6 +128,29 @@ namespace smss_api_service_layer.dto
         public List<BulkPayItemRequest>? Items { get; set; }
     }
 
+    /// <summary>The printable slip of one paid salary. The amounts are the ones locked on the payment; the school header is the school's own record.</summary>
+    public class SalarySlipDto
+    {
+        public long SalaryPaymentId { get; set; }
+        public string VoucherNumber { get; set; } = null!;
+        public int Month { get; set; }
+        public int Year { get; set; }
+        public string SchoolName { get; set; } = null!;
+        public string? SchoolAddress { get; set; }
+        public string? SchoolPhone { get; set; }
+        public string? SchoolEmail { get; set; }
+        public string EmployeeId { get; set; } = null!;
+        public string EmployeeName { get; set; } = null!;
+        public string DesignationName { get; set; } = null!;
+        public DateOnly DateOfJoining { get; set; }
+        public decimal SalaryAmount { get; set; }
+        public decimal Amount { get; set; }
+        public string? DifferenceNote { get; set; }
+        public DateOnly PaymentDate { get; set; }
+        public string PaymentMode { get; set; } = null!;
+        public string? Reference { get; set; }
+    }
+
     public class BulkPayRowResultDto
     {
         public string EmployeeId { get; set; } = null!;

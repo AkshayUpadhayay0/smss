@@ -26,6 +26,8 @@ namespace smss_api_db_layer.@interface
 
         /// <summary>Salaries paid (Active) with a payment date in the range: the salary register.</summary>
         Task<List<SalaryRegisterRow>> GetPaidBetweenAsync(string schoolId, DateOnly from, DateOnly to, CancellationToken ct);
+        /// <summary>The school's own row (the header of a salary slip).</summary>
+        Task<TbSchools?> GetSchoolAsync(string schoolId, CancellationToken ct);
         Task<List<TbSalaryPayment>> GetPaymentsForPeriodAsync(string schoolId, int year, int month, CancellationToken ct);
         Task<TbSalaryPayment?> GetPaymentForUpdateAsync(string schoolId, long salaryPaymentId, CancellationToken ct);
         Task<bool> HasActivePaymentAsync(string schoolId, string employeeId, int year, int month, CancellationToken ct);

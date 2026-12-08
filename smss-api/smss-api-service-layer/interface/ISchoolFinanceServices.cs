@@ -15,5 +15,6 @@ namespace smss_api_service_layer.@interface
         Task<ApiResponse<SalaryPaymentDto>> PayAsync(string? schoolId, PaySalaryRequest request, long userId, bool isSchoolAdmin, CancellationToken ct);
         Task<ApiResponse<BulkPayResultDto>> PayBulkAsync(string? schoolId, BulkPaySalaryRequest request, long userId, bool isSchoolAdmin, CancellationToken ct);
         Task<ApiResponse<SalaryPaymentDto>> VoidAsync(string? schoolId, long salaryPaymentId, FinanceVoidRequest request, long userId, bool isSchoolAdmin, CancellationToken ct);
+        Task<ApiResponse<SalarySlipDto>> GetSlipAsync(string? schoolId, long salaryPaymentId, CancellationToken ct);
     }
 }

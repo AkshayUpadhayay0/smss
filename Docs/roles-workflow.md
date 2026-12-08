@@ -1529,3 +1529,10 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - A notice says when entries dated in the period were voided in a later month, and names the months.
 - An empty year says so; it never shows another year's money. A new year with nothing in it is empty.
 - The Accountant's dashboard gains: money in and out today, net cash movement this month, cash in hand, salaries unpaid this month, salary not set. A part that cannot be read says Unavailable.
+
+## 51. School finance, stage 7: salary slips — BUILT, NOT DEPLOYED (no schema change; needs script 33)
+
+- One slip = one paid salary (one employee, one month). "Salary slip" on a paid Payroll row and on each salary register row; a preview with Print / Save as PDF (the browser's own, no server PDF, no email).
+- Header from the school's record (name, address, phone, email). Amounts are the ones locked on the payment, so a later salary revision changes nothing. Employee name and designation are the current ones.
+- Only for a paid, not voided salary. School Admin and Accountant only; an employee has no view of their own slip in v1.
+- Stage 6 (refunds, and the earlier-month void rule for fee receipts) is not built.

@@ -8,6 +8,7 @@ import { YearContextService } from '../../../../core/services/year-context.servi
 import { formatInr } from '../../../../core/utils/currency';
 import { ButtonComponent, CardComponent, PageHeaderComponent, SelectComponent, SelectOption } from '../../../../shared/components';
 import { formatDate } from '../../../admissions/models/admission.model';
+import { SalarySlipModalComponent } from '../../components/salary-slip-modal/salary-slip-modal.component';
 import { FinanceSummary, ReportView, SalaryRegister, financialYearLabel, financialYearOf, localToday, monthLabel } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
 import { categoryCsv, downloadCsv, monthlyCsv, salaryRegisterCsv } from '../../utils/finance-report-csv';
@@ -18,7 +19,7 @@ import { categoryCsv, downloadCsv, monthlyCsv, salaryRegisterCsv } from '../../u
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, PageHeaderComponent, SelectComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, PageHeaderComponent, SelectComponent, SalarySlipModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../payroll-page/payroll-page.component.scss',
   templateUrl: './finance-reports-page.component.html',
@@ -47,6 +48,8 @@ export class FinanceReportsPageComponent {
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
   protected readonly registerFailed = signal(false);
+  /** The register row whose salary slip is open. */
+  protected readonly slip = signal<number | null>(null);
   /** The academic view of a school that has no academic year at all. */
   protected readonly noAcademicYear = computed(() => this.view() === 'academic' && this.year.state() === 'none');
   private requests: Subscription[] = [];

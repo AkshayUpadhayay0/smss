@@ -353,6 +353,27 @@ export const financialYearLabel = (start: number): string => `FY ${start}-${Stri
 /** "April 2026" from a yyyy-MM-dd date. */
 export const monthLabel = (date: string): string => `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
+export interface SalarySlip {
+  salaryPaymentId: number;
+  voucherNumber: string;
+  month: number;
+  year: number;
+  schoolName: string;
+  schoolAddress?: string | null;
+  schoolPhone?: string | null;
+  schoolEmail?: string | null;
+  employeeId: string;
+  employeeName: string;
+  designationName: string;
+  dateOfJoining: string;
+  salaryAmount: number;
+  amount: number;
+  differenceNote?: string | null;
+  paymentDate: string;
+  paymentMode: string;
+  reference?: string | null;
+}
+
 const iso = (y: number, m: number, d: number): string => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 
 /** Quick periods, counted from `today` (yyyy-MM-dd). The financial year runs April to March. */

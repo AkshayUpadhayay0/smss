@@ -126,7 +126,7 @@
         <div class="scroll">
           <table data-table="register">
             <thead>
-              <tr><th>Paid on</th><th>Voucher</th><th>Employee</th><th>Salary month</th><th class="num">Monthly salary</th><th class="num">Paid</th><th>Mode</th></tr>
+              <tr><th>Paid on</th><th>Voucher</th><th>Employee</th><th>Salary month</th><th class="num">Monthly salary</th><th class="num">Paid</th><th>Mode</th><th aria-label="Actions"></th></tr>
             </thead>
             <tbody>
               @for (x of register()!.rows; track x.salaryPaymentId) {
@@ -146,6 +146,7 @@
                     }
                   </td>
                   <td>{{ x.paymentMode }}</td>
+                  <td><app-button variant="secondary" size="sm" [attr.data-slip]="x.salaryPaymentId" (click)="slip.set(x.salaryPaymentId)">Salary slip</app-button></td>
                 </tr>
               }
             </tbody>
@@ -154,4 +155,8 @@
       }
     </app-card>
   }
+}
+
+@if (slip(); as id) {
+  <app-salary-slip-modal [salaryPaymentId]="id" (closed)="slip.set(null)" />
 }

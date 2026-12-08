@@ -216,6 +216,30 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<SalaryPaymentDto>(ex, "voiding a salary payment"); }
         }
 
+        // ---------------------------------------------------------------- slip
+        public async Task<ApiResponse<SalarySlipDto>> GetSlipAsync(string? schoolId, long salaryPaymentId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(schoolId)) return Result<SalarySlipDto>(400, TenantMessages.NoSchool, null);
+            try
+            {
+                var payment = await _repo.GetPaymentForUpdateAsync(schoolId, salaryPaymentId, ct);
+                if (payment == null) return Result<SalarySlipDto>(404, "Salary payment not found.", null);
+                if (payment.Status != SalaryRules.Active) return Result<SalarySlipDto>(409, $"{payment.VoucherNumber} was voided: there is no salary slip for it.", null);
+                var employee = await _repo.GetEmployeeAsync(schoolId, payment.EmployeeId, ct);
+                var school = await _repo.GetSchoolAsync(schoolId, ct);
+                if (employee == null || school == null) return Result<SalarySlipDto>(404, "Salary payment not found.", null);
+                return Result(200, "Successfully fetched", new SalarySlipDto
+                {
+                    SalaryPaymentId = payment.SalaryPaymentId, VoucherNumber = payment.VoucherNumber, Month = payment.PeriodMonth, Year = payment.PeriodYear,
+                    SchoolName = school.SchoolName, SchoolAddress = Address(school), SchoolPhone = school.MobileNumber, SchoolEmail = school.Email,
+                    EmployeeId = employee.EmployeeId, EmployeeName = Name(employee), DesignationName = employee.DesignationName, DateOfJoining = employee.DateOfJoining,
+                    SalaryAmount = payment.SalaryAmount, Amount = payment.Amount, DifferenceNote = payment.DifferenceNote,
+                    PaymentDate = payment.PaymentDate, PaymentMode = payment.PaymentMode, Reference = payment.Reference
+                });
+            }
+            catch (Exception ex) { return Error<SalarySlipDto>(ex, "building a salary slip"); }
+        }
+
         // ---------------------------------------------------------------- helpers
         private async Task<int> ActiveIdAsync(CancellationToken ct) =>
             await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct) ?? throw new InvalidOperationException("Status 'Active' is missing in lut_status");
@@ -242,6 +266,13 @@ namespace smss_api_service_layer.service
             e.DateOfLeaving == null && (e.StatusId != activeStatusId || e.EmploymentStatusBlocksLogin)
                 ? "This employee is inactive or has left. Set the date of leaving or reactivate them."
                 : null;
+
+        /// <summary>The same one line the fee receipt prints.</summary>
+        private static string? Address(TbSchools s)
+        {
+            var line = string.Join(", ", new[] { s.AddressLine1, s.AddressLine2, s.Pincode }.Where(p => !string.IsNullOrWhiteSpace(p)));
+            return line.Length == 0 ? null : line;
+        }
 
         private static DateOnly MonthOf(DateOnly d) => new(d.Year, d.Month, 1);
         private static bool IsOwn(string? loginId, string employeeId) => string.Equals(loginId, employeeId, StringComparison.OrdinalIgnoreCase);

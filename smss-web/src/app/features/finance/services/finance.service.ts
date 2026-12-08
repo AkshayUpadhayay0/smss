@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
@@ -35,6 +35,10 @@ export class SchoolFinanceService {
 
   payBulk(header: PaymentHeader, items: PayItem[]): Observable<BulkPayResult> {
     return this.api.post<BulkPayResult>(`${BASE}/payroll/payments/bulk`, { ...header, items });
+  }
+
+  salarySlip(salaryPaymentId: number): Observable<SalarySlip> {
+    return this.api.get<SalarySlip>(`${BASE}/payroll/payments/${salaryPaymentId}/slip`);
   }
 
   categories(kind: FinanceKind): Observable<FinanceCategory[]> {

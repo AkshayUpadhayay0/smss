@@ -116,3 +116,26 @@ describe('PayrollPageComponent', () => {
     }
   });
 });
+
+describe('PayrollPageComponent salary slip', () => {
+  it('offers a slip on a paid row only, and opens it for that payment', () => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['Accountant'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PayrollPageComponent);
+    fixture.detectChanges();
+    const voided = row('E4', { voidedPayments: [{ ...PAID.payment!, salaryPaymentId: 9, status: 'Voided', canVoid: false }] });
+    http.expectOne((r) => r.url === `${API}/api/SchoolFinance/payroll`).flush(env(month([row('E1'), PAID, voided])));
+    fixture.detectChanges();
+    const buttons = (id: string) => [...fixture.nativeElement.querySelectorAll(`tr[data-employee="${id}"] button`)] as HTMLButtonElement[];
+    const slip = (id: string) => buttons(id).find((b) => b.textContent?.trim() === 'Salary slip');
+    expect(slip('E1')).toBeUndefined();
+    expect(slip('E4')).toBeUndefined();   // its only payment was voided
+    slip('E3')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/api/SchoolFinance/payroll/payments/7/slip`);
+    http.verify();
+    clearSessions();
+  });
+});

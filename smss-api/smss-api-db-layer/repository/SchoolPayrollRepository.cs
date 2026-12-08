@@ -51,6 +51,9 @@ namespace smss_api_db_layer.repository
             return payments.Select(p => new SalaryRegisterRow(p, employees[p.EmployeeId])).ToList();
         }
 
+        public Task<TbSchools?> GetSchoolAsync(string schoolId, CancellationToken ct) =>
+            _db.Schools.AsNoTracking().FirstOrDefaultAsync(s => s.SchoolId == schoolId, ct);
+
         public Task<List<TbSalaryPayment>> GetPaymentsForPeriodAsync(string schoolId, int year, int month, CancellationToken ct) =>
             _db.SalaryPayments.AsNoTracking().Where(p => p.SchoolId == schoolId && p.PeriodYear == year && p.PeriodMonth == month)
                 .OrderBy(p => p.SalaryPaymentId).ToListAsync(ct);

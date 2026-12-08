@@ -118,3 +118,7 @@ Not covered, because no student or leave-request id is involved: the section-id 
 ## 9. School finance: reports and dashboard figures (8 Dec 2026)
 
 3 new actions in 1 new controller (`SchoolFinanceReportsController`): 587 actions and 94 controllers in total. `reports/summary`: School Admin, Accountant and Principal. The Principal's answer holds the year's totals only (one salary total; no month, category, person, voucher or register), and no action takes a free date range, so the total cannot be narrowed to one payment. `reports/salary-register` and `dashboard`: School Admin and Accountant. Everyone else gets 403. The school comes from the token; another school's academic year is 404. The salary register is added to the list of `SchoolSalaryLeakTests`.
+
+## 10. School finance: salary slip (8 Dec 2026)
+
+1 new action (`SchoolFinanceController.GetSalarySlip`): 588 actions in total. School Admin and Accountant only; there is no "my slip", so no employee reaches any slip through their own login, and the Principal and everyone else get 403. Another school's payment is 404; a voided one is 409.

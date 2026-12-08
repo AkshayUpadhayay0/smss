@@ -9,7 +9,7 @@ namespace smss_api.Controllers
 {
     // A school's own finance: salaries and payroll (Docs/school-finance-design.md). The school and the recording user always come from the token.
     // These are the ONLY endpoints that return a school employee's salary: School Admin and Accountant. Only a School Admin sets or revises a salary.
-    // The Principal gets totals only, in the reports stage; nothing here.
+    // The Principal gets totals only, in the reports; nothing here. No employee sees a slip through a login of their own.
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -56,6 +56,11 @@ namespace smss_api.Controllers
             if (!TryUserId(out var userId)) return Unauthorized();
             return Reply(await _payroll.GetMonthAsync(User.GetSchoolId(), month, year, userId, User.IsSchoolAdmin(), ct));
         }
+
+        // GET api/SchoolFinance/payroll/payments/{salaryPaymentId}/slip   (one employee, one month; a paid, not voided salary)
+        [HttpGet("payroll/payments/{salaryPaymentId:long}/slip")]
+        public async Task<IActionResult> GetSalarySlip(long salaryPaymentId, CancellationToken ct) =>
+            !SeesSalaries ? NoSalaries() : Reply(await _payroll.GetSlipAsync(User.GetSchoolId(), salaryPaymentId, ct));
 
         // POST api/SchoolFinance/payroll/payments   (mark one salary paid; an Accountant can't mark their own)
         [HttpPost("payroll/payments")]

@@ -74,6 +74,9 @@
                   @if (r.canPay) {
                     <app-button size="sm" (click)="pay([r])">Mark paid</app-button>
                   }
+                  @if (r.payment) {
+                    <app-button variant="secondary" size="sm" (click)="slip.set(r.payment!.salaryPaymentId)">Salary slip</app-button>
+                  }
                   @if (r.payment?.canVoid) {
                     <app-button variant="danger-ghost" size="sm" (click)="voiding.set({ row: r, payment: r.payment! })">Void</app-button>
                   }
@@ -95,6 +98,9 @@
 }
 @if (revising(); as r) {
   <app-salary-revision-modal [employeeId]="r.employeeId" [employeeName]="r.employeeName" (saved)="onRevised()" (closed)="revising.set(null)" />
+}
+@if (slip(); as id) {
+  <app-salary-slip-modal [salaryPaymentId]="id" (closed)="slip.set(null)" />
 }
 @if (voiding(); as v) {
   <app-void-reason-modal

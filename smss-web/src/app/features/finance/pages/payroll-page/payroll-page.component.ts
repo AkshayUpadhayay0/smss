@@ -11,6 +11,7 @@ import { formatDate } from '../../../admissions/models/admission.model';
 import { VoidReasonModalComponent } from '../../../company-finance/components/void-reason-modal/void-reason-modal.component';
 import { PaySalaryModalComponent } from '../../components/pay-salary-modal/pay-salary-modal.component';
 import { SalaryRevisionModalComponent } from '../../components/salary-revision-modal/salary-revision-modal.component';
+import { SalarySlipModalComponent } from '../../components/salary-slip-modal/salary-slip-modal.component';
 import { MONTH_NAMES, PayrollMonth, PayrollRow, PayrollStatus, SalaryPayment } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
 
@@ -20,7 +21,7 @@ const STATUS_TONE: Record<PayrollStatus, string> = { Paid: 'green', Unpaid: 'yel
 /** One month's salaries (School Admin and Accountant). What may be paid or voided is decided by the server (canPay / canVoid). */
 @Component({
   selector: 'app-payroll-page',
-  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, PageHeaderComponent, SelectComponent, PaySalaryModalComponent, SalaryRevisionModalComponent, VoidReasonModalComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, PageHeaderComponent, SelectComponent, PaySalaryModalComponent, SalaryRevisionModalComponent, SalarySlipModalComponent, VoidReasonModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './payroll-page.component.scss',
   templateUrl: './payroll-page.component.html',
@@ -56,6 +57,8 @@ export class PayrollPageComponent implements OnInit {
   protected readonly revising = signal<PayrollRow | null>(null);
   protected readonly voiding = signal<{ row: PayrollRow; payment: SalaryPayment } | null>(null);
   protected readonly voidBusy = signal(false);
+  /** The paid salary whose slip is open. */
+  protected readonly slip = signal<number | null>(null);
   private request?: Subscription;
 
   ngOnInit(): void {

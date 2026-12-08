@@ -367,6 +367,7 @@ SchoolFinanceBooksController.VoidIncome(Int64,FinanceVoidRequest,CancellationTok
 SchoolFinanceController.AddSalary(String,SalaryRevisionRequest,CancellationToken) => School Admin
 SchoolFinanceController.GetPayroll(Int32,Int32,CancellationToken) => Accountant|School Admin
 SchoolFinanceController.GetSalary(String,CancellationToken) => Accountant|School Admin
+SchoolFinanceController.GetSalarySlip(Int64,CancellationToken) => Accountant|School Admin
 SchoolFinanceController.Pay(PaySalaryRequest,CancellationToken) => Accountant|School Admin
 SchoolFinanceController.PayBulk(BulkPaySalaryRequest,CancellationToken) => Accountant|School Admin
 SchoolFinanceController.VoidPayment(Int64,FinanceVoidRequest,CancellationToken) => Accountant|School Admin

@@ -59,7 +59,7 @@ namespace smss_api_tests
         {
             var financeDtos = new[] { nameof(SalaryRevisionDto), nameof(EmployeeSalaryDto), nameof(SalaryRevisionRequest), nameof(SalaryPaymentDto), nameof(PayrollRowDto), nameof(PayrollMonthDto),
                                       nameof(PaySalaryRequest), nameof(BulkPayItemRequest), nameof(BulkPaySalaryRequest), nameof(BulkPayRowResultDto), nameof(BulkPayResultDto),
-                                      nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto) };
+                                      nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto), nameof(SalarySlipDto) };
             var found = typeof(ApiResponse<object>).Assembly.GetTypes()
                 .Where(t => t.Namespace == "smss_api_service_layer.dto" && !financeDtos.Contains(t.Name) && !t.Name.Contains("Company") && !t.Name.Contains("Finance") && !t.Name.Contains("SuperAdmin") && t.Name != "DashboardStatsDto")   // Company* and DashboardStatsDto are the Super Admin's own company, not a school's staff
                 .SelectMany(t => t.GetProperties().Where(p => p.Name.Contains("Salary", StringComparison.OrdinalIgnoreCase)).Select(p => $"{t.Name}.{p.Name}"))
@@ -346,7 +346,7 @@ namespace smss_api_tests
             _out.WriteLine($"{answered.Count} GET actions answered 2xx; controllers not built: {string.Join(", ", unbuildable)}");
             Assert.True(leaks.Count == 0, "SALARY LEAK: " + string.Join("; ", leaks));
             // the sweep is not vacuous: the salary really is there where it should be, and the employee-returning endpoints really answered
-            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary", "SchoolFinanceReportsController.GetSalaryRegister", "SchoolLedgerController.GetCashBook", "SchoolLedgerController.GetTransactions" }, allowedSeen.OrderBy(x => x));
+            Assert.Equal(new[] { "SchoolFinanceController.GetPayroll", "SchoolFinanceController.GetSalary", "SchoolFinanceController.GetSalarySlip", "SchoolFinanceReportsController.GetSalaryRegister", "SchoolLedgerController.GetCashBook", "SchoolLedgerController.GetTransactions" }, allowedSeen.OrderBy(x => x));
             var mustAnswer = new[]
             {
                 "EmployeeController.List", "EmployeeController.Get", "EmployeeController.GetMe", "EmployeeController.GetLookups", "EmployeeController.GetDocuments",

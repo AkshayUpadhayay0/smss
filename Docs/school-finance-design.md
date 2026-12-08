@@ -367,7 +367,7 @@ These replace anything above that says otherwise.
 
 **Built (7 Dec 2026):** stage 3 (categories (10), expenses, other income, bills). Script 34, which also holds the cash book tables of stage 4; not applied to the real database. Suggested categories are added automatically (registration, or first use), not by a button as section 3.1 proposed. Stage 4 (transactions list, cash book, opening balance, bank entries) is also built; refunds will add their branch to the same query (`SchoolLedgerRepository`).
 
-**Built (8 Dec 2026):** stage 5 (reports, Principal totals, Accountant dashboard figures); no schema change.
+**Built (8 Dec 2026):** stage 5 (reports, Principal totals, Accountant dashboard figures) and stage 7 (salary slips); no schema change. Voucher print pages (named in 6.1 beside the slip) and stage 6 are not built.
 
 **Owner decision (8 Dec 2026):** the earlier-month void rule for fee receipts moves into stage 6 (refunds), the one stage that may touch the fee payment write path.
 
