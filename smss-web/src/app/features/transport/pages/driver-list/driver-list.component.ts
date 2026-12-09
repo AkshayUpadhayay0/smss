@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subscription, debounceTime, finalize } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
@@ -80,12 +81,18 @@ export class DriverListComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   protected readonly columns = COLUMNS;
   protected readonly breadcrumbs = [{ label: 'Transport' }, { label: 'Drivers' }];
   protected readonly statusOptions = STATUS_FILTERS;
 
   protected readonly canManage = computed(() => this.auth.currentUserRoles().some((r) => (TRANSPORT_MANAGER_ROLES as readonly string[]).includes(r)));
+
+  /** The employee side of a driver (salary, leave, documents). Offered with the other actions, which only a School Admin has. */
+  protected openEmployee(driverId: string): void {
+    void this.router.navigate(['/employees', driverId]);
+  }
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly statusControl = new FormControl('', { nonNullable: true });

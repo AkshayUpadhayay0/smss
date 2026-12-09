@@ -63,6 +63,25 @@ describe('EmployeeListComponent', () => {
     expect(cmp()['rows']()[0].login).toBe('Yes');
   });
 
+  it('offers a Drivers filter once the school has the Driver designation, and badges those with a driver record', () => {
+    const [first] = listReqs();
+    first.flush(env({ items: [{ ...ITEM, designationName: 'Driver', isDriver: true }], total: 1, page: 1, pageSize: 10 }));
+    fixture.detectChanges();
+    expect(cmp()['rows']()[0].driver).toBe('Driver');
+    expect(cmp()['hasDriverFilter']()).toBe(false);
+
+    cmp()['lookups'].set({ ...LOOKUPS, designations: [...LOOKUPS.designations, { id: 7, name: 'Driver' }] });
+    cmp()['toggleDrivers']();
+    let [req] = listReqs();
+    expect(req.request.params.get('designationId')).toBe('7');
+    expect(cmp()['driversOnly']()).toBe(true);
+    req.flush(env({ items: [], total: 0, page: 1, pageSize: 10 }));
+    cmp()['toggleDrivers']();
+    [req] = listReqs();
+    expect(req.request.params.get('designationId')).toBeFalsy();
+    req.flush(env({ items: [], total: 0, page: 1, pageSize: 10 }));
+  });
+
   it('a filter reloads from the SERVER with that filter, back on page 1; clearing drops them', () => {
     firstPage(35);
     cmp()['onPage'](3);

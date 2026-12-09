@@ -121,6 +121,12 @@ namespace smss_api_service_layer.dto
         /// <summary>The driver's areas, each with optional approximate times. The list REPLACES the previous set on every save: an area not listed is removed,
         /// a listed area takes the times sent (null or blank clears a time); null or empty clears them all.</summary>
         [MaxLength(100)] public List<DriverAreaRequest>? Areas { get; set; }
+        // WRITE-ONLY, on ADD only (School Admin): saved as the first salary revision in the same transaction. No driver response carries it;
+        // it is read and changed on the employee record (api/SchoolFinance/salaries).
+        public decimal? MonthlySalary { get; set; }
+        /// <summary>Left out: the date of joining. Ignored without MonthlySalary.</summary>
+        public DateOnly? SalaryEffectiveFrom { get; set; }
+
         /// <summary>The OLD shape. It is no longer accepted: any request that carries it is refused with a 400 (never silently ignored, which would clear the areas).</summary>
         public List<long>? AreaIds { get; set; }
     }

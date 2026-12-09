@@ -45,6 +45,15 @@ describe('EmployeeDetailComponent', () => {
   }
   afterEach(() => { http.verify(); clearSessions(); });
 
+  it('a driver: shows the driving details and offers no staff login', () => {
+    open({ ...EMP, isDriver: true } as typeof EMP);
+    http.expectOne(`${API}/api/Drivers/DPS001EM001`).flush(env({ dlNumber: 'UP322020001', dlValidUpto: '2030-01-31', vehicleLabel: 'Bus 1', statusName: 'Active', areas: [{ areaName: 'Civil Lines' }] }));
+    fixture.detectChanges();
+    const text = el().textContent ?? '';
+    for (const t of ['Driving', 'UP322020001', 'Bus 1', 'Civil Lines', 'This employee is a driver']) expect(text).toContain(t);
+    expect(button('Create Login')).toBeUndefined();
+  });
+
   it('shows the details with the employment status and the record status as separate things', () => {
     open();
     const text = el().textContent ?? '';

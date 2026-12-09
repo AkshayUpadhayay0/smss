@@ -5,6 +5,8 @@ export const EMPLOYEE_TYPES = ['Teaching', 'Non-Teaching'] as const;
 export type EmployeeType = (typeof EMPLOYEE_TYPES)[number];
 
 export interface EmployeeListItem {
+  /** Has a driver record too (licence, vehicle, areas): sign-in is managed on Transport > Drivers. */
+  isDriver?: boolean;
   employeeId: string;
   fullName: string;
   employeeType: EmployeeType;
@@ -30,6 +32,8 @@ export interface EmployeePage {
 }
 
 export interface Employee {
+  /** Has a driver record too (licence, vehicle, areas): sign-in is managed on Transport > Drivers. */
+  isDriver?: boolean;
   employeeId: string;
   fullName: string;
   firstName: string;
@@ -162,6 +166,7 @@ export interface EmployeeRow extends Record<string, unknown> {
   employmentStatusName: string;
   statusName: string;
   login: string;
+  driver: string;
 }
 
 /** Pill colour of an employment status. */

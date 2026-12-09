@@ -3,9 +3,9 @@ using smss_api_db_layer.entity;
 
 namespace smss_api_db_layer.@interface
 {
-    public record EmployeeListRow(TbEmployee Employee, string DesignationName, string DepartmentName, string EmploymentStatusName, string StatusName, bool HasLogin);
+    public record EmployeeListRow(TbEmployee Employee, string DesignationName, string DepartmentName, string EmploymentStatusName, string StatusName, bool HasLogin, bool IsDriver = false);
     public record EmployeeDetailRow(TbEmployee Employee, string DesignationName, string DepartmentName, string EmploymentStatusName, string StatusName,
-        string? GenderName, string? BloodGroupName, string? LoginId, List<string> LoginRoles);
+        string? GenderName, string? BloodGroupName, string? LoginId, List<string> LoginRoles, bool IsDriver = false);
     public record EmployeeDocumentRow(TbEmployeeDocument Document, string DocumentTypeName, string? UploadedByName, string StatusName);
     public record NamedItem(long Id, string Name);
     public record DocumentTypeItem(long Id, string Name, string Code, bool IsRequired);

@@ -128,6 +128,7 @@ tbody tr:hover:not(.skeleton) {
   &.tone-yellow { background: var(--color-warning-soft); color: var(--color-warning); }
   &.tone-red { background: var(--color-danger-soft); color: var(--color-danger); }
   &.tone-violet { background: var(--color-primary-soft); color: var(--color-primary-700); }
+  &.tone-blank { display: none; }   // a badge column with nothing to say for this row
 }
 
 // Round photo (or initials) for 'avatar' columns

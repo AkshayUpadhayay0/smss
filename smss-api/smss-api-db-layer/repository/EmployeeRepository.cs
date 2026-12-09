@@ -91,7 +91,10 @@ namespace smss_api_db_layer.repository
             var withLogin = ids.Count == 0 ? new HashSet<string>()
                 : (await _db.Users.AsNoTracking().Where(u => u.SchoolId == schoolId && u.OrgUserId != null && ids.Contains(u.OrgUserId)).Select(u => u.OrgUserId!).ToListAsync(ct)).ToHashSet();
 
-            return (rows.Select(r => new EmployeeListRow(r.e, r.DesignationName, r.DepartmentName, r.StatusName, r.StatusLabel, withLogin.Contains(r.e.EmployeeId))).ToList(), total);
+            var drivers = ids.Count == 0 ? new HashSet<string>()
+                : (await _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && ids.Contains(d.DriverId)).Select(d => d.DriverId).ToListAsync(ct)).ToHashSet();
+
+            return (rows.Select(r => new EmployeeListRow(r.e, r.DesignationName, r.DepartmentName, r.StatusName, r.StatusLabel, withLogin.Contains(r.e.EmployeeId), drivers.Contains(r.e.EmployeeId))).ToList(), total);
         }
 
         public async Task<EmployeeDetailRow?> GetDetailAsync(string schoolId, string employeeId, CancellationToken ct)
@@ -115,7 +118,8 @@ namespace smss_api_db_layer.repository
             var roles = user == null ? new List<string>()
                 : await (from ur in _db.UserRoles.AsNoTracking() join ro in _db.LutRoles.AsNoTracking() on ur.RoleId equals ro.RoleId
                          where ur.UserId == user.UserId orderby ro.RoleName select ro.RoleName).ToListAsync(ct);
-            return new EmployeeDetailRow(r.e, r.DesignationName, r.DepartmentName, r.EmploymentStatusName, r.StatusLabel, r.GenderName, r.BloodGroupName, user?.OrgUserId, roles);
+            var isDriver = await _db.Drivers.AsNoTracking().AnyAsync(d => d.SchoolId == schoolId && d.DriverId == employeeId, ct);
+            return new EmployeeDetailRow(r.e, r.DesignationName, r.DepartmentName, r.EmploymentStatusName, r.StatusLabel, r.GenderName, r.BloodGroupName, user?.OrgUserId, roles, isDriver);
         }
 
         public Task<TbEmployee?> GetForUpdateAsync(string schoolId, string employeeId, CancellationToken ct) =>

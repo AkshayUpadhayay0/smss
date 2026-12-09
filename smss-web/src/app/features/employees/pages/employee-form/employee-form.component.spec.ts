@@ -36,7 +36,7 @@ describe('EmployeeFormComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const cmp = () => fixture.componentInstance as unknown as Record<string, any>;
 
-  function open(employeeId?: string, salary: number | null = null) {
+  function open(employeeId?: string, salary: number | null = null, employee: object = EMP) {
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['School Admin'] }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
@@ -47,7 +47,7 @@ describe('EmployeeFormComponent', () => {
     fixture.detectChanges();
     http.expectOne(`${API}/api/Employee/lookups`).flush(env(LOOKUPS));
     if (employeeId) {
-      http.expectOne(`${API}/api/Employee/${employeeId}`).flush(env(EMP));
+      http.expectOne(`${API}/api/Employee/${employeeId}`).flush(env(employee));
       http.expectOne(`${API}/api/SchoolFinance/salaries/${employeeId}`).flush(env({ ...SALARY, current: salary === null ? null : { monthlyAmount: salary } }));
     }
     fixture.detectChanges();
@@ -56,6 +56,14 @@ describe('EmployeeFormComponent', () => {
 
   const fill = () => cmp()['form'].patchValue({ firstName: ' Asha ', lastName: 'Verma', dateOfBirth: '1988-05-10', employeeType: 'Teaching', designationId: '1', departmentId: '5',
     dateOfJoining: '2020-04-01', mobileNumber: '9876543210', address: '12 Park Road', email: '', qualification: 'M.Sc' });
+
+  it("a driver's designation and type are fixed, and still sent", () => {
+    open('DPS001EM001', null, { ...EMP, isDriver: true });
+    expect(cmp()['form'].controls.designationId.disabled).toBe(true);
+    expect(cmp()['form'].controls.employeeType.disabled).toBe(true);
+    expect(el().textContent).toContain('This employee is a driver');
+    expect(cmp()['request']().designationId).toBe(EMP.designationId);
+  });
 
   it('a new employee starts with employment status Active preselected', () => {
     open();

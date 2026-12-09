@@ -153,6 +153,9 @@ export interface DriverRequest {
   dlNumber: string;
   dlValidUpto: string;
   vehicleId: number | null;
+  /** Add Driver only, write-only: the first salary. No driver response carries it. */
+  monthlySalary?: number;
+  salaryEffectiveFrom?: string;
   /** The driver's areas, each with optional approximate times. The list REPLACES the previous set (an area not listed is removed; a null time clears it). */
   areas: DriverAreaRequest[];
 }

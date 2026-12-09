@@ -44,6 +44,7 @@ namespace smss_api_tests
                 "SchoolFinanceEntities.cs", "dbContext.cs", "ISchoolPayrollRepository.cs", "SchoolPayrollRepository.cs", "SalaryRules.cs", "EmployeeSalaryService.cs", "PayrollService.cs",
                 "SchoolLedgerRepository.cs",   // the transactions list and cash book: School Admin and Accountant only
                 "IEmployeeRepository.cs", "EmployeeRepository.cs", "EmployeeService.cs",   // the form's write path only (the response tests below cover what comes back)
+                "DriverService.cs",   // Add Driver's write path (the same two write-only fields) and the joining-date guard
             };
             var touches = new System.Text.RegularExpressions.Regex(@"\b(TbEmployeeSalary|TbSalaryPayment|EmployeeSalaries|SalaryPayments|tb_employee_salaries|tb_salary_payments)\b");
             var offenders = new[] { "smss-api", "smss-api-service-layer", "smss-api-db-layer" }
@@ -66,8 +67,8 @@ namespace smss_api_tests
                 .Where(t => t.Namespace == "smss_api_service_layer.dto" && !financeDtos.Contains(t.Name) && !t.Name.Contains("Company") && !t.Name.Contains("Finance") && !t.Name.Contains("SuperAdmin") && t.Name != "DashboardStatsDto")   // Company* and DashboardStatsDto are the Super Admin's own company, not a school's staff
                 .SelectMany(t => t.GetProperties().Where(p => p.Name.Contains("Salary", StringComparison.OrdinalIgnoreCase)).Select(p => $"{t.Name}.{p.Name}"))
                 .OrderBy(x => x).ToList();
-            // the ONLY ones: the two optional WRITE-ONLY fields of the employee form (a request body; no action returns EmployeeRequest)
-            Assert.Equal(new[] { "EmployeeRequest.MonthlySalary", "EmployeeRequest.SalaryEffectiveFrom" }, found);
+            // the ONLY ones: the two optional WRITE-ONLY fields of the employee form and of Add Driver (request bodies; no action returns either)
+            Assert.Equal(new[] { "DriverRequest.MonthlySalary", "DriverRequest.SalaryEffectiveFrom", "EmployeeRequest.MonthlySalary", "EmployeeRequest.SalaryEffectiveFrom" }, found);
         }
 
         // ---------------------------------------------------------------- the sweep
@@ -147,6 +148,12 @@ namespace smss_api_tests
             Address = "Street 1", DateOfJoining = new DateOnly(2021, 4, 1), MonthlySalary = salary, SalaryEffectiveFrom = from
         };
 
+        private static DriverRequest DriverForm(string email, string dl, decimal salary) => new()
+        {
+            FirstName = "Leak", LastName = "Driver", DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2021, 4, 1), MobileNumber = "9876500001", Email = email,
+            Address = "Street 1", DlNumber = dl, DlValidUpto = new DateOnly(2035, 1, 1), MonthlySalary = salary
+        };
+
         private static bool HasSalary(string text) => text.Contains("87654") || text.Contains("86123");
 
         /// <summary>Every write that handles salary, as every role, on success and refusal; then again with the database failing. Returns each answer.</summary>
@@ -171,6 +178,10 @@ namespace smss_api_tests
                 var target = made.Length > 0 ? made : Emp;
                 await Add<EmployeeController>("Employee.Update", role, c => c.Update(target, Form(db, "upd" + target + "@x.test", 86123.45m, today), default));
                 await Add<EmployeeController>("Employee.Update.sameDate", role, c => c.Update(target, Form(db, "upd" + target + "@x.test", 87654m, today), default));   // refused: that date has a salary
+                // Add Driver with a salary, and a salary sent to the driver update (refused)
+                await Add<DriversController>("Driver.Create", role, c => c.Create(DriverForm($"drv{++n}@x.test", $"DL-LEAK-{n:D4}", 87654.32m), default));
+                var driver = db.Scalar<string>("select coalesce(max(employee_id), '') from tb_employees where email like 'drv%'");
+                await Add<DriversController>("Driver.Update", role, c => c.Update(driver.Length > 0 ? driver : "GHS001DR999", DriverForm("drvu@x.test", "DL-LEAK-9999", 86123.45m), default));
                 // payroll: mark paid, again (refused), a different amount without a note (refused), bulk, void, void again (refused)
                 await Add<SchoolFinanceController>("Payroll.Pay", role, c => c.Pay(Pay(target, 86123.45m, "adjusted"), default));
                 await Add<SchoolFinanceController>("Payroll.Pay.twice", role, c => c.Pay(Pay(target, 86123.45m, "adjusted"), default));
@@ -205,13 +216,15 @@ namespace smss_api_tests
             foreach (var (action, role, code, body) in answers)
             {
                 var finance = role is "School Admin" or "Accountant";
-                if (action.StartsWith("Employee")) Assert.False(HasSalary(body), $"{action} as {role} returned the salary: {body}");   // nobody, not even the School Admin
+                if (action.StartsWith("Employee") || action.StartsWith("Driver")) Assert.False(HasSalary(body), $"{action} as {role} returned the salary: {body}");   // nobody, not even the School Admin
                 else if (!finance) { Assert.True(code == 403, $"{action} as {role}: {code}"); Assert.False(HasSalary(body), $"{action} as {role}: {body}"); }
                 if (code >= 400) Assert.False(HasSalary(body), $"an error answer of {action} as {role} names an amount: {body}");
                 if (code > 0 && body.Length > 0) Assert.False(HasSalary(JsonDocument.Parse(body).RootElement.GetProperty("message").GetString()!), $"{action} as {role}: the message names an amount");
             }
             // not vacuous: the writes really happened, and payroll really answered the two roles with the amounts
             Assert.Contains(answers, a => a.Action == "Employee.Create" && a.Role == "School Admin" && a.Code == 201);
+            Assert.Contains(answers, a => a.Action == "Driver.Create" && a.Role == "School Admin" && a.Code == 201);
+            Assert.All(answers.Where(a => a.Action.StartsWith("Driver") && a.Role != "School Admin"), a => Assert.Equal(403, a.Code));   // Accountant included: drivers are School Admin only
             Assert.Contains(answers, a => a.Action == "Employee.Update" && a.Role == "School Admin" && a.Code == 200);
             Assert.Contains(answers, a => a.Action == "Employee.Update.sameDate" && a.Role == "School Admin" && a.Code == 409);
             foreach (var role in new[] { "School Admin", "Accountant" })

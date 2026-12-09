@@ -19,6 +19,9 @@
     </div>
     <span class="count">
       {{ total() }} {{ total() === 1 ? 'employee' : 'employees' }}
+      @if (hasDriverFilter()) {
+        <app-button [variant]="driversOnly() ? 'primary' : 'secondary'" size="sm" [attr.aria-pressed]="driversOnly()" (click)="toggleDrivers()">Drivers</app-button>
+      }
       @if (hasFilter()) {
         <app-button variant="secondary" size="sm" (click)="clearFilters()"><app-icon name="x" [size]="14" />Clear filters</app-button>
       }

@@ -1545,3 +1545,11 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - "Net this month": all money in (fees, late fees, tax on fees, other income) minus those expenses.
 - None recorded reads "No expenses recorded"; figures that cannot be read say "Unavailable" and the rest of the dashboard still loads.
 - School Admin only (web and mobile app). No other dashboard carries these figures; the Principal reads finance totals in Finance Reports, with the under-3-salary-payments rule.
+
+## 53. Drivers are employees — BUILT, NOT DEPLOYED (script 35; needs script 33)
+
+- Every driver has an employee record under the same id: Non-Teaching, designation "Driver" (cannot be renamed or deactivated), department "Transport". Dashboards and the Employees "Drivers" filter use that designation.
+- Add Driver (School Admin) takes first / last name, date of birth, date of joining and an optional salary. The salary is write-only; it is read, revised and paid through School finance (School Admin, Accountant). No driver response carries it, and a driver login sees no salary and no other employee.
+- A driver drives, shows on the live map and signs in only while the employee is working AND the driver record is Active. Deactivating the employee (or Resigned / Terminated / Retired) ends the duty session and signs the driver out. Deactivating on the Drivers page keeps them employed and payable.
+- A driver gets no staff login and keeps designation and type. Drivers receive staff notices and can apply for their own leave through the API (no screen yet).
+- Billing: drivers count as staff where "include staff in billing" is on (accepted by the owner, 8 Dec 2026).

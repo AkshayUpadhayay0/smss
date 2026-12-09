@@ -7,7 +7,7 @@ import { ButtonComponent, InputComponent, ModalComponent, SelectComponent, Selec
 import { Driver, DriverLookups, normalizeCode } from '../../models/transport.model';
 import { TransportService } from '../../services/transport.service';
 
-type Field = 'firstName' | 'middleName' | 'lastName' | 'dateOfBirth' | 'dateOfJoining' | 'mobileNumber' | 'email' | 'address' | 'dlNumber' | 'dlValidUpto';
+type Field = 'firstName' | 'middleName' | 'lastName' | 'dateOfBirth' | 'dateOfJoining' | 'mobileNumber' | 'email' | 'address' | 'dlNumber' | 'dlValidUpto' | 'monthlySalary';
 
 const MOBILE = /^[6-9]\d{9}$/;
 const DL = /^[A-Z0-9/-]{5,30}$/;
@@ -62,6 +62,15 @@ const DL = /^[A-Z0-9/-]{5,30}$/;
                   <app-input label="Approximate drop" type="time" formControlName="drop" [errorText]="timeError(row.id)" />
                 </div>
               }
+            </div>
+          }
+          @if (isEdit()) {
+            <p class="hint">Salary is changed on the driver's employee record (All Employees).</p>
+          } @else {
+            <div class="grid">
+              <app-input label="Monthly salary (₹)" type="number" formControlName="monthlySalary" [errorText]="error('monthlySalary')"
+                helpText="Optional. Payroll shows salary not set until it is added." />
+              <app-input label="Salary effective from" type="date" formControlName="salaryEffectiveFrom" helpText="Left blank: the date of joining." />
             </div>
           }
           <!-- lets Enter submit; the visible button lives in the modal footer -->
@@ -167,6 +176,8 @@ export class DriverFormModalComponent implements OnInit {
     dlNumber: new FormControl('', { nonNullable: true, validators: [Validators.required, dl] }),
     dlValidUpto: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     vehicleId: new FormControl('', { nonNullable: true }),
+    monthlySalary: new FormControl<number | string | null>(null, { validators: [Validators.min(0.01)] }),
+    salaryEffectiveFrom: new FormControl('', { nonNullable: true }),
     areaIds: new FormControl<string[]>([], { nonNullable: true }),
     times: new FormGroup<Record<string, AbstractControl>>({}),
   });
@@ -237,6 +248,7 @@ export class DriverFormModalComponent implements OnInit {
     if (c.hasError('email')) return 'Enter a valid email address';
     if (c.hasError('mobile')) return 'Enter a valid 10-digit mobile number';
     if (c.hasError('dl')) return 'Use 5 to 30 capital letters, digits, / or -';
+    if (c.hasError('min')) return 'Enter an amount greater than zero';
     return undefined;
   }
 
@@ -265,6 +277,10 @@ export class DriverFormModalComponent implements OnInit {
       }),
     };
     const id = this.driverId();
+    // the salary goes only with a new driver, and only when typed
+    if (!id && v.monthlySalary !== null && v.monthlySalary !== '') {
+      Object.assign(body, { monthlySalary: Number(v.monthlySalary), ...(v.salaryEffectiveFrom ? { salaryEffectiveFrom: v.salaryEffectiveFrom } : {}) });
+    }
 
     this.saving.set(true);
     (id ? this.service.updateDriver(id, body) : this.service.createDriver(body))

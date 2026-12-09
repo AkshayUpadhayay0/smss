@@ -121,6 +121,11 @@ export class EmployeeFormComponent implements OnInit {
       .subscribe({
         next: (e) => {
           this.existing.set(e);
+          // a driver's designation and type are fixed (the server refuses a change)
+          if (e.isDriver) {
+            this.form.controls.designationId.disable();
+            this.form.controls.employeeType.disable();
+          }
           this.form.patchValue({
             firstName: e.firstName, middleName: e.middleName ?? '', lastName: e.lastName, dateOfBirth: e.dateOfBirth,
             genderId: e.genderId ? String(e.genderId) : '', bloodGroupId: e.bloodGroupId ? String(e.bloodGroupId) : '',
@@ -131,6 +136,15 @@ export class EmployeeFormComponent implements OnInit {
         },
         error: () => this.loadFailed.set(true), // already toasted by the interceptor
       });
+  }
+
+  /** The note under Job: why the fields are fixed, or where a new driver should be added. */
+  protected driverNote(): string | null {
+    if (this.existing()?.isDriver) return 'This employee is a driver: the designation stays “Driver” and the type stays Non-Teaching.';
+    const chosen = this.lookups()?.designations.find((d) => String(d.id) === this.form.controls.designationId.value);
+    if (!this.editing() && chosen?.name.trim().toLowerCase() === 'driver')
+      return 'To give this person a vehicle, areas and the driver app, add them from Transport › Drivers instead.';
+    return null;
   }
 
   private toOptions(items: { id: number; name: string }[] | undefined): SelectOption[] {

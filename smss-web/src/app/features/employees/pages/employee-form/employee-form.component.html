@@ -20,6 +20,9 @@
         <app-input label="Date of joining" type="date" [required]="true" formControlName="dateOfJoining" [errorText]="err('dateOfJoining')" />
         <app-input label="Date of leaving" type="date" formControlName="dateOfLeaving" [errorText]="err('dateOfLeaving')" helpText="Only when they have left." />
       </div>
+      @if (driverNote(); as note) {
+        <p class="hint">{{ note }}</p>
+      }
       @if (!designationOptions().length || !departmentOptions().length) {
         <p class="hint">Add an active designation and department under School Setup first.</p>
       }

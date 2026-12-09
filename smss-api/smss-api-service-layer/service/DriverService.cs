@@ -90,7 +90,7 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------------------------------------------------------- create / update
-        public async Task<ApiResponse<DriverDto>> CreateAsync(string? schoolId, DriverRequest req, CancellationToken ct)
+        public async Task<ApiResponse<DriverDto>> CreateAsync(string? schoolId, DriverRequest req, CancellationToken ct, long actorUserId = 0)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<DriverDto>(400, TenantMessages.NoSchool, null);
             try
@@ -108,6 +108,9 @@ namespace smss_api_service_layer.service
                 if (refs != null) return Result<DriverDto>(refs.Value.Code, refs.Value.Message, null);
                 var clash = await CheckUniqueAsync(schoolId, input, activeId.Value, null, true, ct);
                 if (clash != null) return Result<DriverDto>(409, clash, null);
+                var salaryFrom = req.SalaryEffectiveFrom ?? input.Joining;
+                if (req.MonthlySalary is { } pay && (SalaryRules.CheckAmount(pay) ?? SalaryRules.CheckEffectiveFrom(salaryFrom, input.Joining)) is { } badSalary)
+                    return Result<DriverDto>(400, badSalary, null);
                 var employmentStatusId = await _people.GetEmploymentStatusIdByCodeAsync(EmploymentStatusCodes.Active, ct);
                 if (employmentStatusId == null) return ConfigError<DriverDto>("Employment status 'ACTIVE' is missing in lut_employment_status");
 
@@ -134,6 +137,12 @@ namespace smss_api_service_layer.service
                 await _repo.SaveChangesAsync(ct);   // the driver row first: the link rows reference it
                 await _repo.ReplaceAreasAsync(schoolId, driverId, input.Areas, ct);
                 await _repo.SaveChangesAsync(ct);
+                if (req.MonthlySalary is { } amount)
+                {
+                    await _people.LockFinanceAsync(schoolId, ct);
+                    await _people.AddSalaryAsync(SalaryRules.NewRevision(schoolId, driverId, amount, salaryFrom, actorUserId, now), ct);
+                    await _people.SaveChangesAsync(ct);   // same transaction as the driver: both or neither
+                }
                 await tx.CommitAsync(ct);
 
                 return await ReplyAsync(schoolId, driverId, 201, "Driver created successfully.", ct);
@@ -148,6 +157,7 @@ namespace smss_api_service_layer.service
         public async Task<ApiResponse<DriverDto>> UpdateAsync(string? schoolId, string driverId, DriverRequest req, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<DriverDto>(400, TenantMessages.NoSchool, null);
+            if (req.MonthlySalary != null) return Result<DriverDto>(400, "A driver's salary is changed on their employee record, not on the Drivers page.", null);
             try
             {
                 var activeId = await ActiveStatusIdAsync(ct);

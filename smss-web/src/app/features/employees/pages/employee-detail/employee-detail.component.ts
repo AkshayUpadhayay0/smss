@@ -12,6 +12,8 @@ import { SalaryCardComponent } from '../../../finance/components/salary-card/sal
 import { EmployeeDocumentsComponent } from '../../components/employee-documents/employee-documents.component';
 import { EmployeeLoginDialogComponent } from '../../components/employee-login-dialog/employee-login-dialog.component';
 import { EmployeePhotoDialogComponent } from '../../components/employee-photo-dialog/employee-photo-dialog.component';
+import { Driver } from '../../../transport/models/transport.model';
+import { TransportService } from '../../../transport/services/transport.service';
 import { Employee, EmployeeLoginCreated, EmployeeLookups, EmployeePhoto, employmentStatusTone } from '../../models/employee.model';
 import { EmployeeService } from '../../services/employee.service';
 
@@ -30,6 +32,7 @@ export class EmployeeDetailComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly transport = inject(TransportService);
 
   /** Bound from the :employeeId route param (withComponentInputBinding). */
   readonly employeeId = input.required<string>();
@@ -42,6 +45,8 @@ export class EmployeeDetailComponent implements OnInit {
   protected readonly photoOpen = signal(false);
   protected readonly loginOpen = signal(false);
   protected readonly resetOpen = signal(false);
+  /** The driving side, loaded only for an employee who is a driver. */
+  protected readonly driving = signal<Driver | null>(null);
   /** Nobody resets their own password this way (the server refuses it too): a School Admin who is also an employee uses Change Password. */
   protected readonly isOwnLogin = computed(() => {
     const mine = this.auth.user()?.orgUserId?.toLowerCase();
@@ -63,6 +68,18 @@ export class EmployeeDetailComponent implements OnInit {
     this.service.lookups().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.lookups.set(l), error: () => undefined });
   }
 
+  private loadDriving(id: string): void {
+    this.transport.getDriver(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (d) => this.driving.set(d), error: () => undefined });
+  }
+
+  protected openDrivers(): void {
+    void this.router.navigate(['/transport/drivers']);
+  }
+
+  protected areaNames(d: Driver): string {
+    return d.areas.map((a) => a.areaName).join(', ');
+  }
+
   protected load(): void {
     this.loading.set(true);
     this.loadFailed.set(false);
@@ -70,7 +87,10 @@ export class EmployeeDetailComponent implements OnInit {
       .get(this.employeeId())
       .pipe(finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (e) => this.employee.set(e),
+        next: (e) => {
+          this.employee.set(e);
+          if (e.isDriver) this.loadDriving(e.employeeId);
+        },
         error: () => this.loadFailed.set(true), // already toasted by the interceptor
       });
   }

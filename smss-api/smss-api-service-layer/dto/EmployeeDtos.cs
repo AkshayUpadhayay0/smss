@@ -38,6 +38,8 @@ namespace smss_api_service_layer.dto
     public class EmployeeListItemDto
     {
         public string EmployeeId { get; set; } = null!;
+        /// <summary>This employee also has a driver record (licence, vehicle, areas): sign-in is managed on the Drivers page.</summary>
+        public bool IsDriver { get; set; }
         public string FullName { get; set; } = null!;
         public string EmployeeType { get; set; } = null!;
         public long DesignationId { get; set; }
@@ -65,6 +67,8 @@ namespace smss_api_service_layer.dto
     public class EmployeeDto
     {
         public string EmployeeId { get; set; } = null!;
+        /// <summary>This employee also has a driver record (licence, vehicle, areas): sign-in is managed on the Drivers page.</summary>
+        public bool IsDriver { get; set; }
         public string FullName { get; set; } = null!;
         public string FirstName { get; set; } = null!;
         public string? MiddleName { get; set; }

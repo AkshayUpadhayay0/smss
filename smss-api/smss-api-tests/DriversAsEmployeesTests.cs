@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using smss_api.Controllers;
 using smss_api_db_layer.repository;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.helper;
@@ -294,6 +295,79 @@ namespace smss_api_tests
 
             // and the next driver is numbered after the migrated one
             Assert.EndsWith("DR002", (await Add(db, Req("Next", "One", "DL-0420110149648", "9000000013"))).DriverId);
+        }
+
+        [DbFact]
+        public async Task A_salary_given_on_Add_Driver_is_saved_with_the_driver_and_shows_in_Payroll()
+        {
+            using var db = new TaxDb();
+            var req = Req();
+            req.MonthlySalary = 14500.50m;
+            var r = await Drivers(db).CreateAsync(A, req, default, TaxDb.UserA);
+            Assert.True(r.Status, r.Message);
+            var id = r.Data!.DriverId;
+            Assert.Equal("14500.50|2022-06-01|120", db.Scalar<string>($"select monthly_amount::text || '|' || effective_from::text || '|' || recorded_by from tb_employee_salaries where employee_id = '{id}'"));
+
+            var today = SchoolClock.Today();
+            var month = await new PayrollService(new SchoolPayrollRepository(db.Ctx()), NullLogger<PayrollService>.Instance).GetMonthAsync(A, today.Month, today.Year, TaxDb.UserA, true, default);
+            Assert.True(month.Status, month.Message);
+            var row = Assert.Single(month.Data!.Rows, x => x.EmployeeId == id);
+            Assert.Equal(14500.50m, row.SalaryAmount);
+            var paid = await new PayrollService(new SchoolPayrollRepository(db.Ctx()), NullLogger<PayrollService>.Instance)
+                .PayAsync(A, new PaySalaryRequest { EmployeeId = id, Month = today.Month, Year = today.Year, Amount = 14500.50m, PaymentDate = today, PaymentMode = "Cash" }, TaxDb.UserA, true, default);
+            Assert.True(paid.Status, paid.Message);
+
+            // a salary now stands: the joining date cannot move past it, and the Drivers page cannot change the salary
+            var later = Req(); later.DateOfJoining = new DateOnly(2023, 1, 1);
+            Assert.Equal(409, (await Drivers(db).UpdateAsync(A, id, later, default)).StatusCode);
+            Assert.Equal(400, (await Drivers(db).UpdateAsync(A, id, req, default)).StatusCode);
+        }
+
+        [DbFact]
+        public async Task A_bad_salary_on_Add_Driver_adds_nothing()
+        {
+            using var db = new TaxDb();
+            var negative = Req(); negative.MonthlySalary = -1m;
+            var early = Req(); early.MonthlySalary = 100m; early.SalaryEffectiveFrom = new DateOnly(2000, 1, 1);   // before the joining date
+            Assert.Equal(400, (await Drivers(db).CreateAsync(A, negative, default, TaxDb.UserA)).StatusCode);
+            Assert.Equal(400, (await Drivers(db).CreateAsync(A, early, default, TaxDb.UserA)).StatusCode);
+            // the salary insert itself fails (an unknown user as recorder): the employee, driver and areas are rolled back with it
+            var good = Req(); good.MonthlySalary = 100m;
+            Assert.False((await Drivers(db).CreateAsync(A, good, default, 999999)).Status);
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_drivers where school_id = '{A}'"));
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_employees where school_id = '{A}' and employee_id like '%DR%'"));
+        }
+
+        [DbFact]
+        public async Task The_employee_list_and_record_say_who_is_a_driver()
+        {
+            using var db = new TaxDb();
+            var d = await Add(db);
+            var list = (await Employees(db).ListAsync(A, null, null, null, null, null, null, 1, 100, default)).Data!.Items;
+            Assert.Equal(d.DriverId, Assert.Single(list, x => x.IsDriver).EmployeeId);
+            Assert.True((await Employees(db).GetAsync(A, d.DriverId, default)).Data!.IsDriver);
+            Assert.False((await Employees(db).GetAsync(A, list.First(x => !x.IsDriver).EmployeeId, default)).Data!.IsDriver);
+        }
+
+        [Fact]
+        public async Task A_driver_login_reaches_no_salary_payroll_or_other_employee()
+        {
+            var user = Fake.User(A, 501, "Driver");
+            var employees = Fake.Of<IEmployeeService>();
+            var salaries = Fake.Of<IEmployeeSalaryService>();
+            var payroll = Fake.Of<IPayrollService>();
+            var c = Fake.WithUser(new EmployeeController(employees, Fake.Of<IEmployeePhotoService>(), Fake.Of<IOnboardingService>()), user);
+            var f = Fake.WithUser(new SchoolFinanceController(salaries, payroll), user);
+
+            Assert.Equal(403, Fake.Code(await c.List(null, null, null, null, null, null, 1, 10, default)));
+            Assert.Equal(403, Fake.Code(await c.Get("GHS001EM001", default)));
+            Assert.Equal(403, Fake.Code(await c.GetMe(default)));
+            Assert.Equal(403, Fake.Code(await f.GetSalary("GHS001DR001", default)));
+            Assert.Equal(403, Fake.Code(await f.GetPayroll(1, 2026, default)));
+            Assert.Equal(403, Fake.Code(await f.GetSalarySlip(1, default)));
+            Assert.Empty(Fake.ProxyOf(employees).Calls);
+            Assert.Empty(Fake.ProxyOf(salaries).Calls);
+            Assert.Empty(Fake.ProxyOf(payroll).Calls);
         }
 
         private static string Root()

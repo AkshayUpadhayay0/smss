@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using smss_api.Helpers;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.helper;
@@ -176,7 +177,8 @@ namespace smss_api.Controllers
         {
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change drivers.");
             if (await this.RequireSetupAsync(_onboarding, ct) is { } setupIncomplete) return setupIncomplete;
-            return Reply(await _service.CreateAsync(User.GetSchoolId(), request, ct));
+            long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId);   // recorded on the salary, if one is sent
+            return Reply(await _service.CreateAsync(User.GetSchoolId(), request, ct, actorId));
         }
 
         // PUT api/Drivers/{driverId}   (areas REPLACES the driver's areas; each area may carry approximate pickup and drop times)

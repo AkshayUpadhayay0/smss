@@ -23,6 +23,7 @@ const COLUMNS: TableColumn<EmployeeRow>[] = [
   { key: 'employeeId', label: 'Employee ID' },
   { key: 'fullName', label: 'Name' },
   { key: 'designationName', label: 'Designation' },
+  { key: 'driver', label: '', type: 'badge', tone: (v) => (v ? 'violet' : 'blank'), width: '80px' },
   { key: 'departmentName', label: 'Department' },
   { key: 'employeeType', label: 'Type' },
   { key: 'mobileNumber', label: 'Mobile' },
@@ -64,6 +65,20 @@ export class EmployeeListComponent implements OnInit {
   protected readonly typeOptions: SelectOption[] = [ALL, ...EMPLOYEE_TYPES.map((t) => ({ label: t, value: t }))];
   protected readonly statusOptions: SelectOption[] = [ALL, { label: 'Active', value: 'Active' }, { label: 'Inactive', value: 'Inactive' }];
 
+  /** The "Drivers" quick filter is the protected Driver designation; offered once the school has one. */
+  private readonly driverDesignation = computed(() => this.lookups()?.designations.find((d) => d.name.trim().toLowerCase() === 'driver') ?? null);
+  protected readonly hasDriverFilter = computed(() => this.driverDesignation() !== null);
+  protected readonly driversOnly = computed(() => {
+    this.filterVersion();
+    const d = this.driverDesignation();
+    return d !== null && this.designationControl.value === String(d.id);
+  });
+
+  protected toggleDrivers(): void {
+    const d = this.driverDesignation();
+    if (d) this.designationControl.setValue(this.driversOnly() ? '' : String(d.id));
+  }
+
   protected readonly items = signal<EmployeeListItem[]>([]);
   protected readonly total = signal(0);
   protected readonly page = signal(1);
@@ -83,6 +98,7 @@ export class EmployeeListComponent implements OnInit {
       employmentStatusName: e.employmentStatusName,
       statusName: e.statusName,
       login: e.hasLogin ? 'Yes' : 'No',
+      driver: e.isDriver ? 'Driver' : '',
     })),
   );
 

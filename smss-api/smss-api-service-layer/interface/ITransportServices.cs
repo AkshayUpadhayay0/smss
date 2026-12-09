@@ -29,7 +29,7 @@ namespace smss_api_service_layer.@interface
         Task<ApiResponse<DriverLookupsDto>> GetLookupsAsync(string? schoolId, CancellationToken ct);
         Task<ApiResponse<DriverPagedDto>> ListAsync(string? schoolId, string? search, string? status, long? vehicleId, int page, int pageSize, CancellationToken ct);
         Task<ApiResponse<DriverDto>> GetAsync(string? schoolId, string driverId, CancellationToken ct);
-        Task<ApiResponse<DriverDto>> CreateAsync(string? schoolId, DriverRequest request, CancellationToken ct);
+        Task<ApiResponse<DriverDto>> CreateAsync(string? schoolId, DriverRequest request, CancellationToken ct, long actorUserId = 0);
         Task<ApiResponse<DriverDto>> UpdateAsync(string? schoolId, string driverId, DriverRequest request, CancellationToken ct);
         /// <summary>Flips Active / Inactive. The login follows it; deactivating also revokes the driver's refresh tokens. Reactivating is refused while the vehicle or an area is Inactive.</summary>
         Task<ApiResponse<DriverDto>> ToggleStatusAsync(string? schoolId, string driverId, CancellationToken ct);

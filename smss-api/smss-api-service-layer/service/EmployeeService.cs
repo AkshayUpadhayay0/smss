@@ -87,7 +87,7 @@ namespace smss_api_service_layer.service
                         DesignationId = r.Employee.DesignationId, DesignationName = r.DesignationName,
                         DepartmentId = r.Employee.DepartmentId, DepartmentName = r.DepartmentName,
                         EmploymentStatusName = r.EmploymentStatusName, MobileNumber = r.Employee.MobileNumber, Email = r.Employee.Email,
-                        DateOfJoining = r.Employee.DateOfJoining, StatusName = r.StatusName, PhotoUrl = EmployeePhotos.ApiPath(r.Employee.EmployeeId, r.Employee.PhotoPath), HasLogin = r.HasLogin
+                        DateOfJoining = r.Employee.DateOfJoining, IsDriver = r.IsDriver, StatusName = r.StatusName, PhotoUrl = EmployeePhotos.ApiPath(r.Employee.EmployeeId, r.Employee.PhotoPath), HasLogin = r.HasLogin
                     }).ToList()
                 });
             }
@@ -155,7 +155,7 @@ namespace smss_api_service_layer.service
                 if (req.MonthlySalary is { } amount)
                 {
                     await _repo.LockFinanceAsync(schoolId, ct);
-                    await _repo.AddSalaryAsync(NewSalary(schoolId, employeeId, amount, salaryFrom, actorUserId, now), ct);
+                    await _repo.AddSalaryAsync(SalaryRules.NewRevision(schoolId, employeeId, amount, salaryFrom, actorUserId, now), ct);
                     await _repo.SaveChangesAsync(ct);   // same transaction as the employee: both or neither
                 }
                 await tx.CommitAsync(ct);
@@ -513,15 +513,9 @@ namespace smss_api_service_layer.service
             if ((SalaryRules.CheckAmount(amount) ?? SalaryRules.CheckEffectiveFrom(effective, joining)) is { } bad) return (400, bad);
             if (SalaryRules.InForceOn(salaries, effective)?.MonthlyAmount == amount) return null;
             if (salaries.Any(s => s.EffectiveFrom == effective)) return (409, SalaryRules.SameDateMessage(effective));
-            await _repo.AddSalaryAsync(NewSalary(schoolId, employeeId, amount, effective, actorUserId, DateTime.UtcNow), ct);
+            await _repo.AddSalaryAsync(SalaryRules.NewRevision(schoolId, employeeId, amount, effective, actorUserId, DateTime.UtcNow), ct);
             return null;
         }
-
-        private static TbEmployeeSalary NewSalary(string schoolId, string employeeId, decimal amount, DateOnly effectiveFrom, long actorUserId, DateTime now) => new()
-        {
-            SchoolId = schoolId, EmployeeId = employeeId, MonthlyAmount = amount, EffectiveFrom = effectiveFrom,
-            Status = SalaryRules.Active, RecordedBy = actorUserId, CreatedAt = now, UpdatedAt = now
-        };
 
         private Task<int?> ActiveStatusIdAsync(CancellationToken ct) => _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
 
@@ -593,7 +587,7 @@ namespace smss_api_service_layer.service
             var e = r.Employee;
             return new EmployeeDto
             {
-                EmployeeId = e.EmployeeId, FullName = FullName(e), FirstName = e.FirstName, MiddleName = e.MiddleName, LastName = e.LastName, EmployeeType = e.EmployeeType,
+                EmployeeId = e.EmployeeId, IsDriver = r.IsDriver, FullName = FullName(e), FirstName = e.FirstName, MiddleName = e.MiddleName, LastName = e.LastName, EmployeeType = e.EmployeeType,
                 DesignationId = e.DesignationId, DesignationName = r.DesignationName, DepartmentId = e.DepartmentId, DepartmentName = r.DepartmentName,
                 EmploymentStatusId = e.EmploymentStatusId, EmploymentStatusName = r.EmploymentStatusName,
                 GenderId = e.GenderId, GenderName = r.GenderName, BloodGroupId = e.BloodGroupId, BloodGroupName = r.BloodGroupName,

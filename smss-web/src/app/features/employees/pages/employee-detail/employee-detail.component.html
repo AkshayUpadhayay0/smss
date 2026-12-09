@@ -59,6 +59,23 @@
 
       <app-salary-card [employeeId]="e.employeeId" />
 
+      @if (e.isDriver) {
+        <app-card title="Driving">
+          @if (driving(); as d) {
+            <dl class="details">
+              <div><dt>Licence number</dt><dd>{{ d.dlNumber }}</dd></div>
+              <div><dt>Licence valid upto</dt><dd>{{ fmt(d.dlValidUpto) }}</dd></div>
+              <div><dt>Vehicle</dt><dd>{{ d.vehicleLabel || '—' }}</dd></div>
+              <div><dt>Driver status</dt><dd>{{ d.statusName }}</dd></div>
+              <div class="wide"><dt>Areas</dt><dd>{{ areaNames(d) || '—' }}</dd></div>
+            </dl>
+          }
+          <div class="login-empty">
+            <app-button variant="secondary" (click)="openDrivers()">Open Transport › Drivers</app-button>
+          </div>
+        </app-card>
+      }
+
       <app-card title="System login">
         @if (e.loginId) {
           <dl class="details">
@@ -74,6 +91,8 @@
               <p class="note small">Activate this record before resetting the password.</p>
             }
           }
+        } @else if (e.isDriver) {
+          <p class="note small">This employee is a driver. Create their sign-in from Transport › Drivers (it opens the driver app).</p>
         } @else {
           <div class="login-empty">
             <p class="note small">This employee has no login yet. Create one to let them sign in; you choose the roles that decide what they can do.</p>

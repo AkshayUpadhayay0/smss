@@ -183,6 +183,29 @@ describe('Transport dialogs', () => {
       req.flush(env({ driverId: 'DPS001DR001' }, 201));
     });
 
+    it('sends a salary only for a new driver, and only when typed', () => {
+      open();
+      cmp().form.patchValue({ firstName: 'Ramesh', lastName: 'Kumar', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '9876543210', address: '12 Main Road', dlNumber: 'UP32-2020-001', dlValidUpto: '2030-01-31', monthlySalary: '14500' });
+      cmp().submit();
+      const req = http.expectOne(`${API}/api/Drivers`);
+      expect(req.request.body.monthlySalary).toBe(14500);
+      expect('salaryEffectiveFrom' in req.request.body).toBe(false);
+      req.flush(env(DRIVER, 201));
+    });
+
+    it('editing a driver has no salary fields and sends none', () => {
+      open('DPS001DR001');
+      http.expectOne(`${API}/api/Drivers/DPS001DR001`).flush(env(DRIVER));
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).not.toContain('Monthly salary');
+      expect(text).toContain("changed on the driver's employee record");
+      cmp().submit();
+      const req = http.expectOne(`${API}/api/Drivers/DPS001DR001`);
+      expect('monthlySalary' in req.request.body).toBe(false);
+      req.flush(env(DRIVER));
+    });
+
     it('refuses a bad mobile number and a bad licence', () => {
       open();
       cmp().form.patchValue({ firstName: 'A', lastName: 'B', dateOfBirth: '1990-01-01', dateOfJoining: '2020-04-01', mobileNumber: '12345', address: 'x', dlNumber: 'ab', dlValidUpto: '2030-01-31' });

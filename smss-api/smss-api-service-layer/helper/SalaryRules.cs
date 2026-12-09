@@ -9,6 +9,13 @@ namespace smss_api_service_layer.helper
         public const string Active = "Active", Voided = "Voided";
         public static readonly IReadOnlyList<string> PaymentModes = new[] { "Cash", "UPI", "Bank Transfer", "Cheque" };
 
+        /// <summary>A new salary revision (the employee and driver forms and the salary screen never edit one).</summary>
+        public static TbEmployeeSalary NewRevision(string schoolId, string employeeId, decimal amount, DateOnly effectiveFrom, long actorUserId, DateTime now) => new()
+        {
+            SchoolId = schoolId, EmployeeId = employeeId, MonthlyAmount = amount, EffectiveFrom = effectiveFrom,
+            Status = Active, RecordedBy = actorUserId, CreatedAt = now, UpdatedAt = now
+        };
+
         public static string? CanonicalMode(string? value) =>
             PaymentModes.FirstOrDefault(m => string.Equals(m, value?.Trim(), StringComparison.OrdinalIgnoreCase));
 
