@@ -132,7 +132,7 @@ namespace smss_api_tests
                     insert into tb_student_assessment_marks (assessment_id, student_id, obtained_marks) values (990001, '{s}', 7);",
                  "set session_replication_role = replica; delete from tb_student_assessment_marks where assessment_id=990001; delete from tb_class_assessments where assessment_id=990001", "Marks or report-card"),
                 ("transport",
-                 $"set session_replication_role = replica; insert into tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id) values ('{w.School}', '{s}', {w.T}, 1, 1)",
+                 $"set session_replication_role = replica; insert into tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id, start_date, fee_amount) values ('{w.School}', '{s}', {w.T}, 1, 1, current_date, 0)",
                  $"delete from tb_student_transport where student_id='{s}'", "transport"),
                 ("concession",
                  $@"insert into tb_fee_concessions (school_id, concession_name, concession_code, concession_type, value) values ('{w.School}', 'Sibling discount', 'SIB', 'PERCENTAGE', 10);

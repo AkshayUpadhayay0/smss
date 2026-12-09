@@ -26,6 +26,8 @@ namespace smss_api_db_layer.entity
         [Column("base_amount", TypeName = "numeric(12,2)")] public decimal BaseAmount { get; set; }
         [Column("concession_amount", TypeName = "numeric(12,2)")] public decimal ConcessionAmount { get; set; }
         [Column("net_amount", TypeName = "numeric(12,2)")] public decimal NetAmount { get; set; }
+        /// <summary>STRUCTURE (a line of the class fee structure) or TRANSPORT (from the student's transport assignment; never dropped by a structure sync).</summary>
+        [Column("source")][StringLength(12)] public string Source { get; set; } = "STRUCTURE";
         [Column("is_applicable")] public bool IsApplicable { get; set; } = true;
         [Column("isactive")] public bool IsActive { get; set; } = true;
         [Column("created_at")] public DateTime CreatedAt { get; set; }

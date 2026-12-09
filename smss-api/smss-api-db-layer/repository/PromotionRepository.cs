@@ -134,8 +134,11 @@ SELECT enrollment_id AS ""Value"" FROM ins",
         }
 
         public async Task<bool> CopyTransportAsync(string schoolId, string studentId, long targetYearId, long areaId, CancellationToken ct) =>
-            await _db.Database.ExecuteSqlRawAsync($@"INSERT INTO public.tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id)
-VALUES (@school, @student, @year, @area, {Act}) ON CONFLICT (student_id, academic_year_id) DO NOTHING",
+            // the carried row starts with the new year and locks the area's CURRENT fee, exactly like an assignment made on the student's Transport card; the fee sync that follows bills it
+            await _db.Database.ExecuteSqlRawAsync($@"INSERT INTO public.tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id, start_date, fee_amount)
+SELECT @school, @student, @year, a.area_id, {Act}, y.start_date, a.transport_fee
+  FROM public.tb_transport_areas a JOIN public.tb_academic_years y ON y.academic_year_id = @year AND y.school_id = @school
+ WHERE a.school_id = @school AND a.area_id = @area ON CONFLICT (student_id, academic_year_id) DO NOTHING",
                 new object[] { P("school", NpgsqlDbType.Varchar, schoolId), P("student", NpgsqlDbType.Varchar, studentId), P("year", NpgsqlDbType.Bigint, targetYearId), P("area", NpgsqlDbType.Bigint, areaId) }, ct) == 1;
 
         public async Task<bool> SetOutcomeAsync(string schoolId, long enrollmentId, string outcome, CancellationToken ct) =>

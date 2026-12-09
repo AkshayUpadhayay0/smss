@@ -51,7 +51,7 @@ namespace smss_api_tests
             $"insert into tb_transport_areas (school_id, area_name, transport_fee, status_id) values ('{w.School}', '{name}', 0, (select sid from lut_status where sname='{(active ? "Active" : "Inactive")}' and stype='general status')) returning area_id");
 
         private static void Assign(TaxDb db, P.W w, string s, long year, long area) =>
-            db.Exec($"insert into tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id) values ('{w.School}', '{w.School}{s}', {year}, {area}, {Active})");
+            db.Exec($"insert into tb_student_transport (school_id, student_id, academic_year_id, area_id, status_id, start_date, fee_amount) select '{w.School}', '{w.School}{s}', {year}, {area}, {Active}, (select start_date from tb_academic_years where academic_year_id={year}), (select transport_fee from tb_transport_areas where area_id={area})");
 
         private static int Carried(TaxDb db, P.W w) => Count(db, $"select count(*) from tb_student_transport where school_id='{w.School}' and academic_year_id={w.T}");
 

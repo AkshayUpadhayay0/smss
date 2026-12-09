@@ -12,6 +12,7 @@ namespace smss_api_service_layer.service
     public class FeeTypeService : IFeeTypeService
     {
         private const string DuplicateMessage = "A fee type with this code already exists for your school.";
+        private const string SystemTypeMessage = "The Transport fee type is managed by the system: its code and optional setting cannot be changed. You can rename it.";
 
         private readonly IFeeTypeRepository _repo;
         private readonly ILogger<FeeTypeService> _logger;
@@ -85,6 +86,9 @@ namespace smss_api_service_layer.service
                 if (entity == null) return Fail(404, "Fee type not found");
 
                 var code = req.FeeTypeCode.Trim().ToUpperInvariant();
+                // the Transport fee type belongs to the system: its code and optional flag are fixed (the name and description can be edited)
+                if (entity.SystemKey != null && (code != entity.FeeTypeCode || req.IsOptional != entity.IsOptional))
+                    return Fail(409, SystemTypeMessage);
                 if (await _repo.CodeExistsAsync(schoolId, code, excludeId: id)) return Fail(409, DuplicateMessage);
 
                 entity.FeeTypeName = req.FeeTypeName.Trim();
@@ -108,6 +112,11 @@ namespace smss_api_service_layer.service
                 var entity = await _repo.GetByIdAsync(schoolId, id, track: true);
                 if (entity == null) return Fail(404, "Fee type not found");
 
+                if (entity.SystemKey != null && entity.IsActive)
+                {
+                    var using_ = await _repo.CountActiveTransportAssignmentsAsync(schoolId);
+                    if (using_ > 0) return Fail(409, $"The Transport fee type is in use: {using_} student(s) are assigned to a transport area. Stop their transport first (student > Transport), then switch it off.");
+                }
                 entity.IsActive = !entity.IsActive;
                 entity.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync();
@@ -128,6 +137,7 @@ namespace smss_api_service_layer.service
             FeeTypeCode = x.FeeTypeCode,
             Description = x.Description,
             IsOptional = x.IsOptional,
+            IsSystem = x.SystemKey != null,
             IsActive = x.IsActive,
             StatusName = x.IsActive ? StatusNames.Active : StatusNames.Inactive,
             CreatedAt = x.CreatedAt,

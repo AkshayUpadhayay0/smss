@@ -59,6 +59,8 @@ namespace smss_api_db_layer.@interface
         Task<bool> StructureExistsAsync(string schoolId, long academicYearId, long classId);
         /// <summary>This school's fee types among the ids (id -> IsActive); ids that are not this school's are absent.</summary>
         Task<Dictionary<long, bool>> GetFeeTypeActiveFlagsAsync(string schoolId, IReadOnlyCollection<long> ids);
+        /// <summary>The ids among <paramref name="ids"/> that are this school's protected system fee types (the Transport fee type): they are billed through a student's transport assignment, never through a fee structure.</summary>
+        Task<HashSet<long>> GetSystemFeeTypeIdsAsync(string schoolId, IReadOnlyCollection<long> ids);
         /// <summary>Active fee frequencies among the ids.</summary>
         Task<HashSet<long>> GetActiveFrequencyIdsAsync(IReadOnlyCollection<long> ids);
         Task<List<LutFeeFrequency>> GetFrequenciesAsync();

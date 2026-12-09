@@ -17,7 +17,7 @@ win() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 P() { "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U scratch "$@"; }
 
-# the 34 scripts of Docs/deploy-order.md section 2, in order (the 15th is Stage 1a)
+# the 37 scripts of Docs/deploy-order.md section 2, in order (the 15th is Stage 1a)
 SCRIPTS=(
  smss-fee-tax-types-RUN-ME.sql smss-fee-concession-at-payment-RUN-ME.sql smss-fee-effective-from-RUN-ME.sql smss-fee-line-removal-log-RUN-ME.sql
  smss-inventory-stage1.sql smss-push-notifications.sql smss-partner-schools.sql
@@ -29,8 +29,9 @@ SCRIPTS=(
  smss-st-8a-RUN-ME.sql smss-st-8b-RUN-ME.sql smss-st-8b2-RUN-ME.sql smss-st-8c-RUN-ME.sql
  smss-fee-receipt-snapshot-RUN-ME.sql smss-late-fee-versions-RUN-ME.sql
  smss-fin-s1-salary-payroll-RUN-ME.sql smss-fin-s3-income-expense-cashbook-RUN-ME.sql
+ smss-drivers-as-employees-RUN-ME.sql smss-fin-s6-refunds-RUN-ME.sql smss-transport-billing-RUN-ME.sql
 )
-[ "${#SCRIPTS[@]}" -eq 34 ] || { say "script list is not 34 long"; exit 1; }
+[ "${#SCRIPTS[@]}" -eq 37 ] || { say "script list is not 37 long"; exit 1; }
 [ -f "$DUMP" ] || { say "missing $DUMP"; exit 1; }
 case "$(cd "$(dirname "$DATA")" 2>/dev/null && pwd)/$(basename "$DATA")" in "$(cd "$HERE/.." && pwd)"/*) say "the cluster folder must be outside the repository"; exit 1;; esac
 
@@ -68,9 +69,9 @@ P -d postgres -c 'create database smss_tpl_1a' >/dev/null || exit 1
 "$PGBIN/pg_restore" -h 127.0.0.1 -p "$PORT" -U scratch -d smss_tpl_1a --no-owner --no-privileges "$(win "$DUMP")" >/dev/null 2>&1   # warnings about roles are expected
 apply smss_tpl_1a 1 15
 
-say "smss_tpl: a copy of smss_tpl_1a, then scripts 16 to 34"
+say "smss_tpl: a copy of smss_tpl_1a, then scripts 16 to 37"
 P -d postgres -c 'create database smss_tpl template smss_tpl_1a' >/dev/null || exit 1
-apply smss_tpl 16 34
+apply smss_tpl 16 37
 
 say "check"
 P -d smss_tpl -Atc "select to_regclass('public.tb_message_deliveries') is not null and to_regclass('public.tb_promotion_corrections') is not null and to_regclass('public.tb_year_copy_log') is not null and to_regclass('public.tb_tax_types') is not null and to_regclass('public.tb_inv_items') is not null and to_regclass('public.tb_user_devices') is not null" | grep -q t || { say "the quick check of Docs/deploy-order.md failed"; exit 3; }

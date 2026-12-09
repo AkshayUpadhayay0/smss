@@ -133,6 +133,9 @@ namespace smss_api_db_layer.repository
         public Task<Dictionary<long, bool>> GetFeeTypeActiveFlagsAsync(string schoolId, IReadOnlyCollection<long> ids) =>
             _db.FeeTypes.AsNoTracking().Where(t => t.SchoolId == schoolId && ids.Contains(t.FeeTypeId)).ToDictionaryAsync(t => t.FeeTypeId, t => t.IsActive);
 
+        public async Task<HashSet<long>> GetSystemFeeTypeIdsAsync(string schoolId, IReadOnlyCollection<long> ids) =>
+            (await _db.FeeTypes.AsNoTracking().Where(t => t.SchoolId == schoolId && t.SystemKey != null && ids.Contains(t.FeeTypeId)).Select(t => t.FeeTypeId).ToListAsync()).ToHashSet();
+
         public async Task<HashSet<long>> GetActiveFrequencyIdsAsync(IReadOnlyCollection<long> ids) =>
             (await _db.FeeFrequencies.AsNoTracking().Where(f => f.IsActive && ids.Contains(f.FrequencyId)).Select(f => f.FrequencyId).ToListAsync()).ToHashSet();
 

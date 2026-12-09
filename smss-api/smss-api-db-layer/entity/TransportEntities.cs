@@ -143,7 +143,10 @@ namespace smss_api_db_layer.entity
         [Column("received_at")] public DateTime ReceivedAt { get; set; }
     }
 
-    /// <summary>Which transport area a student uses in an academic year. ONE row per student and year: removing sets status Inactive, assigning again reactivates the same row.</summary>
+    /// <summary>
+    /// Which transport area a student uses in an academic year, and what is charged for it. ONE row per student and year: removing sets status Inactive (and end_date), assigning again reactivates the same row.
+    /// <see cref="FeeAmount"/> is the per-cycle fee LOCKED when the student was assigned or moved: billing reads this, never the area's current fee, so an unrelated fee sync can never reprice a student.
+    /// </summary>
     [Table("tb_student_transport", Schema = "public")]
     public class TbStudentTransport
     {
@@ -153,7 +156,73 @@ namespace smss_api_db_layer.entity
         [Column("academic_year_id")] public long AcademicYearId { get; set; }
         [Column("area_id")] public long AreaId { get; set; }
         [Column("status_id")] public int StatusId { get; set; }
+        /// <summary>The first day transport is charged from (inside the academic year).</summary>
+        [Column("start_date", TypeName = "date")] public DateOnly StartDate { get; set; }
+        /// <summary>The day transport was stopped; null while it runs.</summary>
+        [Column("end_date", TypeName = "date")] public DateOnly? EndDate { get; set; }
+        /// <summary>The area's fee per billing cycle, copied when the student was assigned or moved to the area.</summary>
+        [Column("fee_amount", TypeName = "numeric(12,2)")] public decimal FeeAmount { get; set; }
+        /// <summary>A School Admin's per-student amount instead of the area's fee (always with a reason, who and when). Null = the area's fee.</summary>
+        [Column("override_amount", TypeName = "numeric(12,2)")] public decimal? OverrideAmount { get; set; }
+        [Column("override_reason")][StringLength(500)] public string? OverrideReason { get; set; }
+        [Column("override_by")] public long? OverrideBy { get; set; }
+        [Column("override_at")] public DateTime? OverrideAt { get; set; }
+        [Column("changed_by")] public long? ChangedBy { get; set; }
         [Column("created_at")] public DateTime CreatedAt { get; set; }
         [Column("updated_at")] public DateTime UpdatedAt { get; set; }
+
+        /// <summary>What a billing cycle costs this student before concessions: the override when there is one, else the locked area fee.</summary>
+        [NotMapped] public decimal EffectiveFee => OverrideAmount ?? FeeAmount;
+    }
+
+    /// <summary>One school's transport billing setting. No row = Monthly, due day 10, no installment plan (see TransportBilling.Defaults).</summary>
+    [Table("tb_transport_billing_settings", Schema = "public")]
+    public class TbTransportBillingSetting
+    {
+        [Key][DatabaseGenerated(DatabaseGeneratedOption.None)][Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
+        [Column("frequency_id")] public long FrequencyId { get; set; }
+        [Column("due_day")] public short DueDay { get; set; }
+        [Column("installment_plan")][StringLength(12)] public string InstallmentPlan { get; set; } = "NONE";
+        [Column("updated_by")] public long? UpdatedBy { get; set; }
+        [Column("created_at")] public DateTime CreatedAt { get; set; }
+        [Column("updated_at")] public DateTime UpdatedAt { get; set; }
+    }
+
+    /// <summary>Append-only history of a student's transport: assign, reactivate, change of area, stop, override set / cleared.</summary>
+    [Table("tb_student_transport_history", Schema = "public")]
+    public class TbStudentTransportHistory
+    {
+        public const string Assign = "ASSIGN", Reactivate = "REACTIVATE", ChangeArea = "CHANGE_AREA", Stop = "STOP", OverrideSet = "OVERRIDE_SET", OverrideClear = "OVERRIDE_CLEAR";
+        [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("history_id")] public long HistoryId { get; set; }
+        [Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
+        [Column("student_transport_id")] public long StudentTransportId { get; set; }
+        [Column("student_id")][StringLength(20)] public string StudentId { get; set; } = null!;
+        [Column("academic_year_id")] public long AcademicYearId { get; set; }
+        [Column("event_type")][StringLength(20)] public string EventType { get; set; } = null!;
+        [Column("area_id")] public long? AreaId { get; set; }
+        [Column("previous_area_id")] public long? PreviousAreaId { get; set; }
+        [Column("fee_amount", TypeName = "numeric(12,2)")] public decimal? FeeAmount { get; set; }
+        [Column("previous_fee_amount", TypeName = "numeric(12,2)")] public decimal? PreviousFeeAmount { get; set; }
+        [Column("override_amount", TypeName = "numeric(12,2)")] public decimal? OverrideAmount { get; set; }
+        [Column("effective_date", TypeName = "date")] public DateOnly EffectiveDate { get; set; }
+        [Column("reason")][StringLength(500)] public string? Reason { get; set; }
+        [Column("created_by")] public long CreatedBy { get; set; }
+        [Column("created_at")] public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>Audit of an area fee change (written by a later stage; the table exists from script 37).</summary>
+    [Table("tb_transport_area_fee_changes", Schema = "public")]
+    public class TbTransportAreaFeeChange
+    {
+        [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("change_id")] public long ChangeId { get; set; }
+        [Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
+        [Column("area_id")] public long AreaId { get; set; }
+        [Column("old_fee", TypeName = "numeric(12,2)")] public decimal OldFee { get; set; }
+        [Column("new_fee", TypeName = "numeric(12,2)")] public decimal NewFee { get; set; }
+        [Column("mode")][StringLength(30)] public string Mode { get; set; } = null!;
+        [Column("students_affected")] public int StudentsAffected { get; set; }
+        [Column("dues_affected")] public int DuesAffected { get; set; }
+        [Column("created_by")] public long CreatedBy { get; set; }
+        [Column("created_at")] public DateTime CreatedAt { get; set; }
     }
 }

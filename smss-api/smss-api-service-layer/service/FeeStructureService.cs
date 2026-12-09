@@ -288,11 +288,14 @@ namespace smss_api_service_layer.service
                 return "A fee type can appear only once on a fee structure.";
 
             var flags = await _repo.GetFeeTypeActiveFlagsAsync(schoolId, typeIds);
+            var systemTypes = await _repo.GetSystemFeeTypeIdsAsync(schoolId, typeIds) ?? new HashSet<long>();
             foreach (var id in typeIds)
             {
                 if (!flags.TryGetValue(id, out var active)) return "One or more fee types were not found for your school.";
                 var isNewLine = existingFeeTypeIds == null || !existingFeeTypeIds.Contains(id);
                 if (isNewLine && !active) return "An inactive fee type cannot be added to a fee structure. Activate it first.";
+                // transport is billed from the student's transport assignment (amount by area), so it can never be a line of a class fee structure; an old line is left alone until someone removes it
+                if (isNewLine && systemTypes.Contains(id)) return "The Transport fee is charged through each student's transport assignment (amount by area), so it cannot be added to a fee structure.";
             }
 
             var frequencyIds = lines.Select(l => l.FrequencyId!.Value).Distinct().ToList();

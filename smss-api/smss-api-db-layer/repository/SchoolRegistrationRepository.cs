@@ -93,6 +93,13 @@ namespace smss_api_db_layer.repository
             await _dbContext.SaveChangesAsync();
             _dbContext.AcademicYears.Add(currentYear);
             _dbContext.FinanceCategories.AddRange(financeCategories);   // the school row is saved: their school_id exists
+            // the school's protected Transport fee type (the one fee the transport assignment bills through); optional, so no class structure line is needed
+            var stamp = DateTime.UtcNow;
+            _dbContext.FeeTypes.Add(new TbFeeTypes
+            {
+                SchoolId = school.SchoolId, FeeTypeName = "Transport Fee", FeeTypeCode = "TRANSPORT", IsOptional = true, IsActive = true, SystemKey = FeeTypeSystemKeys.Transport,
+                Description = "School bus fee, charged to each student assigned to a transport area. Managed by the system.", CreatedAt = stamp, UpdatedAt = stamp
+            });
             await _dbContext.SaveChangesAsync();
             await tx.CommitAsync();
         }

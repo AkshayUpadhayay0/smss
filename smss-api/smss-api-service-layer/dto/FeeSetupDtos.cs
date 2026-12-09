@@ -37,6 +37,8 @@ namespace smss_api_service_layer.dto
         public string FeeTypeCode { get; set; } = null!;
         public string? Description { get; set; }
         public bool IsOptional { get; set; }
+        /// <summary>True for the Transport fee type the application owns (code and optional flag fixed, cannot be switched off while students use transport).</summary>
+        public bool IsSystem { get; set; }
         public bool IsActive { get; set; }
         public string StatusName { get; set; } = null!;   // "Active" / "Inactive"
         public DateTime CreatedAt { get; set; }
