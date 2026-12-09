@@ -7,6 +7,13 @@ namespace smss_api_service_layer.dto
     {
         public long? AreaId { get; set; }
         public long? AcademicYearId { get; set; }
+        /// <summary>A new (or reactivated) assignment is charged from this date (inside the academic year). Default: today. Ignored when the student keeps running in the same area or moves to another one (a change takes effect today).</summary>
+        public DateOnly? StartDate { get; set; }
+        /// <summary>A School Admin's own amount per billing cycle for THIS student instead of the area's fee. Needs <see cref="OverrideReason"/> (at least 10 characters). Moving the student to another area clears it.</summary>
+        public decimal? OverrideAmount { get; set; }
+        public string? OverrideReason { get; set; }
+        /// <summary>True removes an existing override (the area's fee applies again from the next unpaid, not-yet-due installment).</summary>
+        public bool ClearOverride { get; set; }
     }
 
     public class StudentTransportAssignmentDto
@@ -15,6 +22,14 @@ namespace smss_api_service_layer.dto
         public string AreaName { get; set; } = null!;
         /// <summary>False when the area was deactivated after the student was assigned: the school should move the student.</summary>
         public bool AreaIsActive { get; set; }
+        /// <summary>The fee side is returned to the School Admin only (null for the Principal).</summary>
+        public DateOnly? StartDate { get; set; }
+        /// <summary>The area's fee per billing cycle as it was when the student was assigned or moved (locked: a later change of the area's fee does not change it).</summary>
+        public decimal? FeeAmount { get; set; }
+        public decimal? OverrideAmount { get; set; }
+        public string? OverrideReason { get; set; }
+        /// <summary>What a billing cycle costs before concessions: the override when there is one, else the locked fee.</summary>
+        public decimal? EffectiveFee { get; set; }
     }
 
     /// <summary>For the School Admin / Principal (the Transport card on the student profile). Assignment is null when the student has none (or it was removed).</summary>
@@ -25,6 +40,8 @@ namespace smss_api_service_layer.dto
         public long AcademicYearId { get; set; }
         public string AcademicYearName { get; set; } = null!;
         public bool IsCurrentYear { get; set; }
+        /// <summary>A closed year refuses every transport change.</summary>
+        public bool IsClosedYear { get; set; }
         public StudentTransportAssignmentDto? Assignment { get; set; }
     }
 

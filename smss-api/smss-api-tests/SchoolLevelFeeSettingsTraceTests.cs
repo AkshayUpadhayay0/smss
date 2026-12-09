@@ -32,14 +32,20 @@ namespace smss_api_tests
             Assert.True(r.Status, r.Message);
         }
 
+        /// <summary>
+        /// Rewritten on purpose when transport billing arrived (Docs/transport-fee-billing-design.md): the fee is LOCKED on each student's assignment, so editing the area fee still touches no stored fee row
+        /// of an assigned student, no structure and no payment, but the NEXT assignment to that area is priced at the new fee. (Applying a change to students already assigned is the later, previewed action.)
+        /// </summary>
         [DbFact]
-        public async Task ChangingATransportAreaFee_TouchesNoFeeItemDueStructureOrPayment()
+        public async Task ChangingATransportAreaFee_LeavesAssignedStudentsAndEveryStoredRowAlone_AndOnlyPricesTheNextAssignment()
         {
             using var db = new TaxDb();
             var (w, s, tui, _) = await B.World(db, "ZYA");
             await B.Rec(db, w.School, s, B.Pay(tui, 400));
             db.Exec($"insert into tb_transport_areas (school_id, area_name, transport_fee, status_id) values ('{w.School}', 'North', 500, (select sid from lut_status where sname='Active' and stype='general status'))");
             var area = db.Scalar<long>($"select area_id from tb_transport_areas where school_id='{w.School}'");
+            var assigned = await TransportBillingTests.Transport(db).AssignAsync(w.School, s, new StudentTransportRequest { AreaId = area }, TaxDb.UserA, default);
+            Assert.True(assigned.Status, assigned.Message);
             var before = Stored(db, w.School);
 
             var svc = new TransportAreaService(new TransportAreaRepository(db.Ctx()), NullLogger<TransportAreaService>.Instance);
@@ -48,6 +54,13 @@ namespace smss_api_tests
             Assert.True(r.Status, r.Message);
             Assert.Equal(999m, db.Scalar<decimal>($"select transport_fee from tb_transport_areas where area_id={area}"));
             Assert.Equal(before, Stored(db, w.School));
+            Assert.Equal(500m, db.Scalar<decimal>($"select fee_amount from tb_student_transport where student_id='{s}'"));   // the assignment keeps its locked fee
+
+            // a different student assigned now is priced at the new fee
+            db.Exec($"update tb_student_transport set status_id=(select sid from lut_status where sname='Inactive' and stype='general status'), end_date=start_date where student_id='{s}'");
+            var again = await TransportBillingTests.Transport(db).AssignAsync(w.School, s, new StudentTransportRequest { AreaId = area }, TaxDb.UserA, default);
+            Assert.True(again.Status, again.Message);
+            Assert.Equal(999m, again.Data!.Assignment!.FeeAmount);
         }
 
         [DbFact]

@@ -29,11 +29,11 @@ namespace smss_api_db_layer.repository
 
         public Task<TransportYearRef?> GetCurrentYearAsync(string schoolId, CancellationToken ct) =>
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).OrderByDescending(y => y.StartDate)
-                .Select(y => new TransportYearRef(y.AcademicYearId, y.YearName, y.IsCurrent)).FirstOrDefaultAsync(ct);
+                .Select(y => new TransportYearRef(y.AcademicYearId, y.YearName, y.IsCurrent, y.ClosedAt != null, y.StartDate, y.EndDate)).FirstOrDefaultAsync(ct);
 
         public Task<TransportYearRef?> GetYearAsync(string schoolId, long academicYearId, CancellationToken ct) =>
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.AcademicYearId == academicYearId)
-                .Select(y => new TransportYearRef(y.AcademicYearId, y.YearName, y.IsCurrent)).FirstOrDefaultAsync(ct);
+                .Select(y => new TransportYearRef(y.AcademicYearId, y.YearName, y.IsCurrent, y.ClosedAt != null, y.StartDate, y.EndDate)).FirstOrDefaultAsync(ct);
 
         public Task<AreaRef?> GetAreaAsync(string schoolId, long areaId, CancellationToken ct) =>
             _db.TransportAreas.AsNoTracking().Where(a => a.SchoolId == schoolId && a.AreaId == areaId).Select(a => new AreaRef(a.AreaId, a.AreaName, a.StatusId)).FirstOrDefaultAsync(ct);
@@ -50,7 +50,39 @@ namespace smss_api_db_layer.repository
         public Task<TbStudentTransport?> GetForUpdateAsync(string schoolId, string studentId, long academicYearId, CancellationToken ct) =>
             _db.StudentTransports.Where(t => t.SchoolId == schoolId && t.StudentId == studentId && t.AcademicYearId == academicYearId).FirstOrDefaultAsync(ct);
 
+        public Task<decimal?> GetAreaFeeAsync(string schoolId, long areaId, CancellationToken ct) =>
+            _db.TransportAreas.AsNoTracking().Where(a => a.SchoolId == schoolId && a.AreaId == areaId).Select(a => (decimal?)a.TransportFee).FirstOrDefaultAsync(ct);
+
         public async Task AddAsync(TbStudentTransport row, CancellationToken ct) => await _db.StudentTransports.AddAsync(row, ct);
+        public async Task AddHistoryAsync(TbStudentTransportHistory row, CancellationToken ct) => await _db.StudentTransportHistory.AddAsync(row, ct);
+
+        public async Task<TbFeeTypes> EnsureTransportFeeTypeAsync(string schoolId, CancellationToken ct)
+        {
+            var type = await _db.FeeTypes.FirstOrDefaultAsync(t => t.SchoolId == schoolId && t.SystemKey == FeeTypeSystemKeys.Transport, ct);
+            if (type != null) return type;
+            var now = DateTime.UtcNow;
+            // the school's own type with code TRANSPORT is adopted (never a second type with that code); otherwise the type is created
+            type = await _db.FeeTypes.FirstOrDefaultAsync(t => t.SchoolId == schoolId && t.FeeTypeCode == "TRANSPORT", ct);
+            if (type != null) type.SystemKey = FeeTypeSystemKeys.Transport;
+            else
+            {
+                type = new TbFeeTypes
+                {
+                    SchoolId = schoolId, FeeTypeName = "Transport Fee", FeeTypeCode = "TRANSPORT", IsOptional = true, IsActive = true, SystemKey = FeeTypeSystemKeys.Transport,
+                    Description = "School bus fee, charged to each student assigned to a transport area. Managed by the system.", CreatedAt = now, UpdatedAt = now
+                };
+                _db.FeeTypes.Add(type);
+            }
+            type.UpdatedAt = now;
+            await _db.SaveChangesAsync(ct);
+            return type;
+        }
+
+        public Task<bool> HasStructureTransportItemWithDuesAsync(string schoolId, string studentId, long academicYearId, long feeTypeId, CancellationToken ct) =>
+            _db.StudentFeeItems.AsNoTracking().AnyAsync(i => i.SchoolId == schoolId && i.StudentId == studentId && i.AcademicYearId == academicYearId && i.FeeTypeId == feeTypeId
+                && i.Source == FeeItemSources.Structure && i.Dues.Any(), ct);
+
+        public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => _db.Database.BeginTransactionAsync(ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
     }
 }

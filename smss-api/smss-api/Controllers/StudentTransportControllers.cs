@@ -8,7 +8,7 @@ using smss_api_service_layer.@interface;
 namespace smss_api.Controllers
 {
     // Stage 3: students and transport areas.
-    //  - api/StudentTransport/...  School Admin writes (assign, change, remove), School Admin and Principal read. Every other role, a Student and a Driver included, is refused with 403.
+    //  - api/StudentTransport/...  School Admin writes (assign, change, remove, per-student amount override), School Admin and Principal read; only the School Admin sees the fee side (locked fee, override). Every other role, a Student and a Driver included, is refused with 403.
     //  - api/Transport/my-bus      Student only. The student comes from the TOKEN; nothing in the request names a student.
     // The role check is the FIRST statement of every action. The school always comes from the token; another school's ids are a 404.
 
@@ -26,7 +26,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Get(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view a student's transport.");
-            return Reply(await _service.GetAsync(User.GetSchoolId(), studentId, academicYearId, ct));
+            return Reply(await _service.GetAsync(User.GetSchoolId(), studentId, academicYearId, ct, includeFees: User.CanConfigureTransport()));   // the fee side is the School Admin's
         }
 
         // PUT api/StudentTransport/{studentId}   body { areaId, academicYearId? }   201 first assignment, 200 change or reactivation
@@ -34,7 +34,8 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Assign(string studentId, [FromBody] StudentTransportRequest? request, CancellationToken ct)
         {
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
-            return Reply(await _service.AssignAsync(User.GetSchoolId(), studentId, request, ct));
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.AssignAsync(User.GetSchoolId(), studentId, request, userId, ct));
         }
 
         // POST api/StudentTransport/{studentId}/remove?academicYearId=   (POST, not DELETE: it is a soft delete, and PATCH is blocked in this environment)
@@ -42,7 +43,8 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Remove(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
-            return Reply(await _service.RemoveAsync(User.GetSchoolId(), studentId, academicYearId, ct));
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.RemoveAsync(User.GetSchoolId(), studentId, academicYearId, userId, ct));
         }
     }
 

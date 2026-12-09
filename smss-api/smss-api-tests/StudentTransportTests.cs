@@ -25,6 +25,9 @@ namespace smss_api_tests
         public readonly List<TbStudentTransport> Rows = new();
         public readonly List<(string School, string StudentId, string Name)> Students = new();
         public readonly List<(string School, long Id, string Name, bool Current)> Years = new();
+        public readonly HashSet<long> ClosedYears = new();
+        public readonly List<TbStudentTransportHistory> History = new();
+        private TransportYearRef Year((string School, long Id, string Name, bool Current) y) => new(y.Id, y.Name, y.Current, ClosedYears.Contains(y.Id), new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31));
         private long _id = 1;
 
         public FakeStudentTransportRepo(TransportStore store) => Store = store;
@@ -38,9 +41,9 @@ namespace smss_api_tests
             return Task.FromResult(u?.OrgUserId != null && Students.Any(s => s.School == schoolId && s.StudentId == u.OrgUserId) ? u.OrgUserId : null);
         }
         public Task<TransportYearRef?> GetCurrentYearAsync(string schoolId, CancellationToken ct) =>
-            Task.FromResult(Years.Where(y => y.School == schoolId && y.Current).Select(y => new TransportYearRef(y.Id, y.Name, y.Current)).FirstOrDefault());
+            Task.FromResult(Years.Where(y => y.School == schoolId && y.Current).Select(Year).FirstOrDefault());
         public Task<TransportYearRef?> GetYearAsync(string schoolId, long academicYearId, CancellationToken ct) =>
-            Task.FromResult(Years.Where(y => y.School == schoolId && y.Id == academicYearId).Select(y => new TransportYearRef(y.Id, y.Name, y.Current)).FirstOrDefault());
+            Task.FromResult(Years.Where(y => y.School == schoolId && y.Id == academicYearId).Select(Year).FirstOrDefault());
         public Task<AreaRef?> GetAreaAsync(string schoolId, long areaId, CancellationToken ct) =>
             Task.FromResult(Store.Areas.Where(a => a.SchoolId == schoolId && a.AreaId == areaId).Select(a => new AreaRef(a.AreaId, a.AreaName, a.StatusId)).FirstOrDefault());
         public Task<StudentAssignmentRow?> GetAssignmentAsync(string schoolId, string studentId, long academicYearId, CancellationToken ct)
@@ -58,7 +61,28 @@ namespace smss_api_tests
             Rows.Add(row);
             return Task.CompletedTask;
         }
+        public Task<decimal?> GetAreaFeeAsync(string schoolId, long areaId, CancellationToken ct) => Task.FromResult(Store.Areas.Where(a => a.SchoolId == schoolId && a.AreaId == areaId).Select(a => (decimal?)a.TransportFee).FirstOrDefault());
+        public Task AddHistoryAsync(TbStudentTransportHistory row, CancellationToken ct) { History.Add(row); return Task.CompletedTask; }
+        public Task<TbFeeTypes> EnsureTransportFeeTypeAsync(string schoolId, CancellationToken ct) =>
+            Task.FromResult(new TbFeeTypes { FeeTypeId = 1, SchoolId = schoolId, FeeTypeName = "Transport Fee", FeeTypeCode = "TRANSPORT", IsOptional = true, IsActive = true, SystemKey = FeeTypeSystemKeys.Transport });
+        public Task<bool> HasStructureTransportItemWithDuesAsync(string schoolId, string studentId, long academicYearId, long feeTypeId, CancellationToken ct) => Task.FromResult(false);
+        public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => Task.FromResult<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction>(new FakeTx());
         public Task<int> SaveChangesAsync(CancellationToken ct) => Task.FromResult(1);
+    }
+
+    /// <summary>A billing service that only counts the syncs (the fee logic is proven against the real database in TransportBillingTests).</summary>
+    internal sealed class RecordingBilling : IStudentFeeBillingService
+    {
+        public int Syncs;
+        public Task<FeeSyncResult> SyncAsync(string schoolId, string studentId, long academicYearId, IReadOnlyList<FeeItemSelection>? selections, CancellationToken ct, FeeSyncOptions? options = null) { Syncs++; return Task.FromResult(new FeeSyncResult()); }
+        public Task<string?> CheckChargeFromAsync(string schoolId, long academicYearId, DateOnly chargeFrom, bool confirmedBackdating, string? reason, CancellationToken ct) => throw new NotSupportedException();
+        public Task ApplyDueDayChangeAsync(string schoolId, long feeStructureId, long feeTypeId, int newDueDay, CancellationToken ct) => throw new NotSupportedException();
+        public Task SyncStructureAsync(string schoolId, long feeStructureId, CancellationToken ct, IReadOnlySet<long>? noNewDuesForFeeTypes = null) => throw new NotSupportedException();
+        public Task<ApiResponse<StudentFeeItemsDto>> GetItemsAsync(string? schoolId, string studentId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ApiResponse<StudentFeeItemsDto>> GetOwnItemsAsync(string? schoolId, long userId, string requestedStudentId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ApiResponse<StudentFeeItemsDto>> UpdateItemAsync(string? schoolId, string studentId, long itemId, UpdateFeeItemRequest req, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ApiResponse<StudentFeeDuesDto>> GetDuesAsync(string? schoolId, string studentId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ApiResponse<FeePreviewDto>> PreviewAsync(string? schoolId, long academicYearId, long classId, DateOnly? startDate, CancellationToken ct) => throw new NotSupportedException();
     }
 
     public class StudentTransportServiceTests
@@ -77,7 +101,7 @@ namespace smss_api_tests
         public StudentTransportServiceTests()
         {
             _repo = new FakeStudentTransportRepo(_duty.Store);
-            _svc = new StudentTransportService(_repo, _duty, Options.Create(_o), _clock, NullLogger<StudentTransportService>.Instance);
+            _svc = new StudentTransportService(_repo, _duty, Options.Create(_o), _clock, NullLogger<StudentTransportService>.Instance, new RecordingBilling());
             var s = _duty.Store;
             _civil = s.AddArea(SchoolA, "Civil Lines").AreaId;
             _ring = s.AddArea(SchoolA, "Ring Road").AreaId;
@@ -107,7 +131,7 @@ namespace smss_api_tests
         [Fact]
         public async Task Assign_creates_the_row_for_the_current_year_by_default_then_reads_back()
         {
-            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default);
+            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default);
             Assert.Equal(201, r.StatusCode);
             Assert.Equal("Civil Lines", r.Data!.Assignment!.AreaName);
             var row = Assert.Single(_repo.Rows);
@@ -118,9 +142,9 @@ namespace smss_api_tests
         [Fact]
         public async Task Changing_the_area_updates_the_same_row_never_a_second_one()
         {
-            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default);
+            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default);
             var id = _repo.Rows[0].StudentTransportId;
-            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring }, default);
+            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring }, 1, default);
             Assert.Equal(200, r.StatusCode);
             var row = Assert.Single(_repo.Rows);
             Assert.Equal((id, _ring), (row.StudentTransportId, row.AreaId));
@@ -129,16 +153,16 @@ namespace smss_api_tests
         [Fact]
         public async Task Remove_is_a_soft_delete_and_assigning_again_REACTIVATES_the_same_row()
         {
-            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default);
+            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default);
             var id = _repo.Rows[0].StudentTransportId;
 
-            var removed = await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, default);
+            var removed = await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, 1, default);
             Assert.Equal(200, removed.StatusCode);
             Assert.Null(removed.Data!.Assignment);
             var row = Assert.Single(_repo.Rows);                                       // the row is still there ...
             Assert.Equal(TransportStore.Inactive, row.StatusId);                        // ... marked Inactive
 
-            var again = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring }, default);
+            var again = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring }, 1, default);
             Assert.Equal(200, again.StatusCode);                                        // an update of the old row, not a creation
             var after = Assert.Single(_repo.Rows);
             Assert.Equal((id, TransportStore.Active, _ring), (after.StudentTransportId, after.StatusId, after.AreaId));
@@ -147,17 +171,17 @@ namespace smss_api_tests
         [Fact]
         public async Task Removing_what_is_not_there_is_a_200_with_no_assignment()
         {
-            var r = await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, default);
+            var r = await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, 1, default);
             Assert.Equal(200, r.StatusCode);
             Assert.Null(r.Data!.Assignment);
             Assert.Empty(_repo.Rows);
-            Assert.Equal(200, (await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, default)).StatusCode);
+            Assert.Equal(200, (await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, 1, default)).StatusCode);
         }
 
         [Fact]
         public async Task Assign_refuses_an_inactive_area_with_400_and_writes_nothing()
         {
-            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _old }, default);
+            var r = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _old }, 1, default);
             Assert.Equal(400, r.StatusCode);
             Assert.Contains("inactive", r.Message);
             Assert.Empty(_repo.Rows);
@@ -167,20 +191,20 @@ namespace smss_api_tests
         public async Task Another_schools_student_area_or_year_is_a_404_and_nothing_is_written()
         {
             Assert.Equal(404, (await _svc.GetAsync(SchoolA, "XYZ002ST001", null, default)).StatusCode);                          // another school's student
-            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "XYZ002ST001", new() { AreaId = _civil }, default)).StatusCode);
-            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _bImpostor }, default)).StatusCode);   // another school's area
-            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil, AcademicYearId = _yearB }, default)).StatusCode);   // another school's year
-            Assert.Equal(404, (await _svc.RemoveAsync(SchoolA, "XYZ002ST001", null, default)).StatusCode);
+            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "XYZ002ST001", new() { AreaId = _civil }, 1, default)).StatusCode);
+            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _bImpostor }, 1, default)).StatusCode);   // another school's area
+            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil, AcademicYearId = _yearB }, 1, default)).StatusCode);   // another school's year
+            Assert.Equal(404, (await _svc.RemoveAsync(SchoolA, "XYZ002ST001", null, 1, default)).StatusCode);
             Assert.Equal(404, (await _svc.GetAsync(SchoolA, "DPS001ST001", _yearB, default)).StatusCode);
-            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = 99999 }, default)).StatusCode);
+            Assert.Equal(404, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = 99999 }, 1, default)).StatusCode);
             Assert.Empty(_repo.Rows);
         }
 
         [Fact]
         public async Task A_given_academic_year_is_used_and_each_year_has_its_own_row()
         {
-            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default);
-            var past = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring, AcademicYearId = 4 }, default);
+            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default);
+            var past = await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _ring, AcademicYearId = 4 }, 1, default);
             Assert.Equal(201, past.StatusCode);
             Assert.False(past.Data!.IsCurrentYear);
             Assert.Equal(2, _repo.Rows.Count);
@@ -192,18 +216,18 @@ namespace smss_api_tests
         public async Task Without_a_current_year_the_default_is_a_409_and_a_missing_area_or_school_is_a_400()
         {
             _repo.Years.RemoveAll(y => y.School == SchoolA && y.Current);
-            Assert.Equal(409, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default)).StatusCode);
+            Assert.Equal(409, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default)).StatusCode);
             Assert.Equal(409, (await _svc.GetAsync(SchoolA, "DPS001ST001", null, default)).StatusCode);
-            Assert.Equal(400, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new(), default)).StatusCode);
-            Assert.Equal(400, (await _svc.AssignAsync(SchoolA, "DPS001ST001", null, default)).StatusCode);
-            Assert.Equal(400, (await _svc.AssignAsync(null, "DPS001ST001", new() { AreaId = _civil }, default)).StatusCode);
+            Assert.Equal(400, (await _svc.AssignAsync(SchoolA, "DPS001ST001", new(), 1, default)).StatusCode);
+            Assert.Equal(400, (await _svc.AssignAsync(SchoolA, "DPS001ST001", null, 1, default)).StatusCode);
+            Assert.Equal(400, (await _svc.AssignAsync(null, "DPS001ST001", new() { AreaId = _civil }, 1, default)).StatusCode);
             Assert.Equal(400, (await _svc.GetAsync(" ", "DPS001ST001", null, default)).StatusCode);
         }
 
         [Fact]
         public async Task An_area_deactivated_after_the_assignment_is_shown_as_inactive_so_the_school_can_move_the_student()
         {
-            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, default);
+            await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = _civil }, 1, default);
             _duty.Store.Areas.First(a => a.AreaId == _civil).StatusId = TransportStore.Inactive;
             var a = (await _svc.GetAsync(SchoolA, "DPS001ST001", null, default)).Data!.Assignment!;
             Assert.False(a.AreaIsActive);
@@ -244,7 +268,7 @@ namespace smss_api_tests
             Assert.True(r.Data!.Accepted, r.Message);
         }
 
-        private async Task AssignStudentTo(long areaId) => Assert.True((await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = areaId }, default)).Status);
+        private async Task AssignStudentTo(long areaId) => Assert.True((await _svc.AssignAsync(SchoolA, "DPS001ST001", new() { AreaId = areaId }, 1, default)).Status);
 
         [Fact]
         public async Task My_bus_for_a_student_with_no_assignment_is_a_200_not_assigned()
@@ -261,7 +285,7 @@ namespace smss_api_tests
         public async Task My_bus_after_the_assignment_is_removed_is_not_assigned_again()
         {
             await AssignStudentTo(_civil);
-            await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, default);
+            await _svc.RemoveAsync(SchoolA, "DPS001ST001", null, 1, default);
             Assert.False((await _svc.GetMyBusAsync(SchoolA, StudentUser, default)).Data!.Assigned);
         }
 

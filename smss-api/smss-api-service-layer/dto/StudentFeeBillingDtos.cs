@@ -65,6 +65,10 @@ namespace smss_api_service_layer.dto
         public decimal ConcessionAmount { get; set; }
         public decimal NetAmount { get; set; }
         public bool IsOptional { get; set; }
+        /// <summary>STRUCTURE or TRANSPORT. A TRANSPORT item can only be changed on the student's Transport card.</summary>
+        public string Source { get; set; } = "STRUCTURE";
+        /// <summary>The transport area (TRANSPORT items only).</summary>
+        public string? AreaName { get; set; }
         /// <summary>Net for the whole academic year: net per period x periods in a year of the structure's frequency.</summary>
         public decimal AnnualNetAmount { get; set; }
 

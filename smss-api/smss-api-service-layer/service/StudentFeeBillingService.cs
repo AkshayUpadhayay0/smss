@@ -40,7 +40,9 @@ namespace smss_api_service_layer.service
             if (year == null) return result;
 
             var assignment = await _fees.GetAssignmentAsync(schoolId, studentId, academicYearId, track: false, ct);
-            var lines = assignment == null ? new List<SourceLineRow>() : await _repo.GetSourceLinesAsync(assignment.FeeStructureId, ct);
+            var transport = await _repo.GetTransportBillingAsync(schoolId, studentId, academicYearId, ct);   // null for a student with no transport row: everything below is then exactly as before
+            var lines = assignment == null ? new List<SourceLineRow>() : TransportBilling.StructureLines(await _repo.GetSourceLinesAsync(assignment.FeeStructureId, ct), transport);
+            if (transport is { AssignmentIsActive: true }) lines.Add(TransportBilling.ToLine(transport));
             var items = await _repo.GetItemsAsync(schoolId, studentId, academicYearId, ct);
             var now = DateTime.UtcNow;
             var today = SchoolClock.Today();
@@ -67,15 +69,16 @@ namespace smss_api_service_layer.service
 
                 if (item == null)
                 {
-                    var plan = FeeSchedule.NormalisePlan(selection?.InstallmentPlan);
+                    var plan = FeeSchedule.NormalisePlan(line.IsTransport ? line.Plan : selection?.InstallmentPlan);
                     item = new TbStudentFeeItem
                     {
                         StudentId = studentId, SchoolId = schoolId, AcademicYearId = academicYearId, FeeTypeId = line.FeeTypeId,
                         // the billing cycle is the line's; an admission-time plan only counts when it is allowed for this fee head
                         FrequencyId = line.FrequencyId, InstallmentPlan = allowedPlans.Contains(plan) ? plan : FeeSchedule.PlanNone,
                         BaseAmount = line.Amount, ConcessionAmount = 0, NetAmount = line.Amount,
-                        // a non-optional fee is always applied; an optional one only when it was opted into
-                        IsApplicable = !line.IsOptional || (selection?.IsApplicable ?? false), IsActive = true, CreatedAt = now, UpdatedAt = now
+                        // a non-optional fee is always applied; an optional one only when it was opted into. A transport line exists only for a student who is assigned, so it always applies.
+                        IsApplicable = line.IsTransport || !line.IsOptional || (selection?.IsApplicable ?? false), IsActive = true, CreatedAt = now, UpdatedAt = now,
+                        Source = line.IsTransport ? FeeItemSources.Transport : FeeItemSources.Structure
                     };
                     await _repo.AddItemAsync(item, ct);
                     items.Add(item);
@@ -86,6 +89,14 @@ namespace smss_api_service_layer.service
                     item.BaseAmount = line.Amount;                      // the structure may have been edited
                     item.FrequencyId = line.FrequencyId;                // a student never has a frequency of their own
                     if (!allowedPlans.Contains(FeeSchedule.NormalisePlan(item.InstallmentPlan))) item.InstallmentPlan = FeeSchedule.PlanNone;
+                    if (line.IsTransport)
+                    {
+                        // the student's transport assignment is the only source of this item; the plan follows the school's transport setting (only unpaid future dues are ever re-split)
+                        item.Source = FeeItemSources.Transport;
+                        item.IsApplicable = true;
+                        var transportPlan = FeeSchedule.NormalisePlan(line.Plan);
+                        item.InstallmentPlan = allowedPlans.Contains(transportPlan) ? transportPlan : FeeSchedule.PlanNone;
+                    }
                     item.UpdatedAt = now;
                 }
             }
@@ -93,6 +104,12 @@ namespace smss_api_service_layer.service
             // 2. items whose fee head is no longer in the structure: dropped, unless money was already paid against them
             foreach (var item in items.Where(i => lines.All(l => l.FeeTypeId != i.FeeTypeId)).ToList())
             {
+                if (item.Source == FeeItemSources.Transport)
+                {
+                    // a transport item is never dropped by a structure sync (it has no structure line). Transport stopped: it stops applying; RegenerateDues removes only the unpaid FUTURE dues
+                    if (item.IsApplicable) { item.IsApplicable = false; item.UpdatedAt = now; }
+                    continue;
+                }
                 if (item.Dues.Any(d => d.AmountPaid > 0))
                 {
                     item.IsActive = false;
@@ -111,11 +128,24 @@ namespace smss_api_service_layer.service
             var typesInStructure = items.Where(i => i.IsActive).Select(i => i.FeeTypeId).ToHashSet();
             var usable = applied.Where(c => c.ApplicableFeeTypeId == null || typesInStructure.Contains(c.ApplicableFeeTypeId.Value)).ToList();
             var discounting = items.Where(i => i.IsActive && i.IsApplicable).ToList();
-            var discounts = StudentFeeService.Discounts(discounting.Select(i => (i.FeeTypeId, i.BaseAmount)).ToList(), usable);
+            var transportItem = discounting.FirstOrDefault(i => i.Source == FeeItemSources.Transport);
+            var discountOf = new Dictionary<TbStudentFeeItem, decimal>();
+            if (transportItem == null)
+            {
+                var discounts = StudentFeeService.Discounts(discounting.Select(i => (i.FeeTypeId, i.BaseAmount)).ToList(), usable);
+                for (var k = 0; k < discounting.Count; k++) discountOf[discounting[k]] = discounts[k];
+            }
+            else
+            {
+                // Transport is priced per route and opted into, so a concession "on all fees" never touches it; only a concession aimed at the Transport fee type does.
+                var structureItems = discounting.Where(i => i.Source != FeeItemSources.Transport).ToList();
+                var structureDiscounts = StudentFeeService.Discounts(structureItems.Select(i => (i.FeeTypeId, i.BaseAmount)).ToList(), usable.Where(c => c.ApplicableFeeTypeId != transportItem.FeeTypeId).ToList());
+                for (var k = 0; k < structureItems.Count; k++) discountOf[structureItems[k]] = structureDiscounts[k];
+                discountOf[transportItem] = StudentFeeService.Discounts(new List<(long, decimal)> { (transportItem.FeeTypeId, transportItem.BaseAmount) }, usable.Where(c => c.ApplicableFeeTypeId == transportItem.FeeTypeId).ToList())[0];
+            }
             foreach (var item in items)
             {
-                var idx = discounting.IndexOf(item);
-                var discount = idx >= 0 ? discounts[idx] : 0m;
+                var discount = discountOf.GetValueOrDefault(item, 0m);
                 if (item.ConcessionAmount != discount || item.NetAmount != item.BaseAmount - discount)
                 {
                     item.ConcessionAmount = discount;
@@ -416,7 +446,8 @@ namespace smss_api_service_layer.service
                 dto.HasFeeStructure = true;
                 dto.FeeStructureId = structure.FeeStructureId;
                 dto.StructureName = structure.StructureName;
-                dto.Lines = (await _repo.GetSourceLinesAsync(structure.FeeStructureId, ct)).Select(l =>
+                // the Transport fee is charged through the student's transport assignment, so a school's old structure line of it is not offered as an optional fee at admission
+                dto.Lines = (await _repo.GetSourceLinesAsync(structure.FeeStructureId, ct)).Where(l => !l.IsSystemTransport).Select(l =>
                 {
                     var from = chargeFrom > l.EffectiveFrom ? chargeFrom : l.EffectiveFrom;
                     var single = FeeSchedule.Installments(l.FrequencyCode) == 1;
@@ -447,6 +478,8 @@ namespace smss_api_service_layer.service
 
                 var item = await _repo.GetItemAsync(schoolId, studentId, itemId, ct);
                 if (item == null || !item.IsActive) return Result<StudentFeeItemsDto>(404, "Fee item not found.", null);
+                if (item.Source == FeeItemSources.Transport)
+                    return Result<StudentFeeItemsDto>(409, "This is the student's transport fee. Change it on the student's Transport card (assign, change the area or stop transport).", null);
 
                 if (req.InstallmentPlan != null)
                 {
@@ -514,7 +547,9 @@ namespace smss_api_service_layer.service
             if (ctx.Year == null) return dto;
 
             var assignment = await _fees.GetAssignmentAsync(schoolId, studentId, ctx.Year.AcademicYearId, track: false, ct);
-            var lines = assignment == null ? new List<SourceLineRow>() : await _repo.GetSourceLinesAsync(assignment.FeeStructureId, ct);
+            var transport = await _repo.GetTransportBillingAsync(schoolId, studentId, ctx.Year.AcademicYearId, ct);
+            var lines = assignment == null ? new List<SourceLineRow>() : TransportBilling.StructureLines(await _repo.GetSourceLinesAsync(assignment.FeeStructureId, ct), transport);
+            if (transport != null) lines.Add(TransportBilling.ToLine(transport));   // shown even after transport stopped (as "not applicable"), so paid history is visible
             var today = SchoolClock.Today();
 
             foreach (var item in ctx.Items.Where(i => i.IsActive))
@@ -534,7 +569,8 @@ namespace smss_api_service_layer.service
                     AllowedPlans = AllowedPlans(line, item.NetAmount, ctx.Year?.StartDate ?? today, null, today, false),
                     EffectiveFrom = line.EffectiveFrom,
                     DueDay = line.DueDay,
-                    IsOptional = line.IsOptional,
+                    IsOptional = line.IsOptional && !line.IsTransport,   // the transport fee has no switch: it follows the Transport card
+                    Source = item.Source, AreaName = line.AreaName,
                     BaseAmount = item.BaseAmount, ConcessionAmount = item.ConcessionAmount, NetAmount = item.NetAmount,
                     AnnualNetAmount = item.NetAmount * FeeSchedule.Installments(line.FrequencyCode),
                     IsApplicable = item.IsApplicable,

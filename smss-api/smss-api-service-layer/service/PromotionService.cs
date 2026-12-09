@@ -439,7 +439,12 @@ namespace smss_api_service_layer.service
                     try
                     {
                         var structure = await _years.FindActiveStructureAsync(schoolId, r.Target!.ClassId, tgt.YearId, ct);
-                        if (structure == null) { result.FeesNoStructure++; continue; }
+                        if (structure == null)
+                        {
+                            result.FeesNoStructure++;
+                            if (result.TransportCarried > 0) await _billing.SyncAsync(schoolId, r.StudentId, tgt.YearId, null, ct);   // a carried transport assignment is billed even where the class has no fee structure
+                            continue;
+                        }
                         var options = backdate ? new FeeSyncOptions { ChargeFrom = tgt.StartDate, Backdate = true, BackdatingReason = reason, UserId = userId } : null;
                         var warning = await FeeAutoAssignment.TryAssignAsync(_admission, _billing, choices.GetValueOrDefault(r.StudentId), _logger, schoolId, r.StudentId, tgt.YearId, structure.FeeStructureId, DateTime.UtcNow, ct, options);
                         if (warning == null) result.FeesAssigned++;

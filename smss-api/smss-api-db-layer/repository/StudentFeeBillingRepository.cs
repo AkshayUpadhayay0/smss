@@ -24,13 +24,37 @@ namespace smss_api_db_layer.repository
                 join f in _db.FeeFrequencies.AsNoTracking() on d.FrequencyId equals f.FrequencyId
                 where d.FeeStructureId == feeStructureId
                 orderby t.FeeTypeName
-                select new { d.FeeTypeId, t.FeeTypeName, t.FeeTypeCode, t.IsOptional, d.Amount, d.FrequencyId, f.FrequencyName, f.FrequencyCode, d.DueDay, d.EffectiveFrom }).ToListAsync(ct);
+                select new { d.FeeTypeId, t.FeeTypeName, t.FeeTypeCode, t.IsOptional, d.Amount, d.FrequencyId, f.FrequencyName, f.FrequencyCode, d.DueDay, d.EffectiveFrom, t.SystemKey }).ToListAsync(ct);
 
             return rows.Select(r => new SourceLineRow
             {
                 FeeTypeId = r.FeeTypeId, FeeTypeName = r.FeeTypeName, FeeTypeCode = r.FeeTypeCode, IsOptional = r.IsOptional, Amount = r.Amount,
-                FrequencyId = r.FrequencyId, FrequencyName = r.FrequencyName, FrequencyCode = r.FrequencyCode, DueDay = r.DueDay, EffectiveFrom = r.EffectiveFrom
+                FrequencyId = r.FrequencyId, FrequencyName = r.FrequencyName, FrequencyCode = r.FrequencyCode, DueDay = r.DueDay, EffectiveFrom = r.EffectiveFrom,
+                IsSystemTransport = r.SystemKey == FeeTypeSystemKeys.Transport
             }).ToList();
+        }
+
+        public async Task<TransportBillingInfo?> GetTransportBillingAsync(string schoolId, string studentId, long academicYearId, CancellationToken ct)
+        {
+            var row = await (from t in _db.StudentTransports.AsNoTracking()
+                             where t.SchoolId == schoolId && t.StudentId == studentId && t.AcademicYearId == academicYearId
+                             join a in _db.TransportAreas.AsNoTracking() on new { t.SchoolId, t.AreaId } equals new { a.SchoolId, a.AreaId }
+                             select new { Row = t, a.AreaName }).FirstOrDefaultAsync(ct);
+            if (row == null) return null;
+            var type = await _db.FeeTypes.AsNoTracking().Where(x => x.SchoolId == schoolId && x.SystemKey == FeeTypeSystemKeys.Transport).FirstOrDefaultAsync(ct);
+            if (type == null) return null;
+            var activeId = await _db.LutStatus.AsNoTracking().Where(s => s.Sname == "Active" && s.Stype == "general status").Select(s => (int?)s.Sid).FirstOrDefaultAsync(ct);
+            var setting = await _db.TransportBillingSettings.AsNoTracking().FirstOrDefaultAsync(x => x.SchoolId == schoolId, ct);
+            var freq = setting != null
+                ? await _db.FeeFrequencies.AsNoTracking().FirstAsync(f => f.FrequencyId == setting.FrequencyId, ct)
+                : await _db.FeeFrequencies.AsNoTracking().FirstAsync(f => f.FrequencyCode == "MONTHLY", ct);
+            return new TransportBillingInfo
+            {
+                Assignment = row.Row, AssignmentIsActive = activeId != null && row.Row.StatusId == activeId.Value, AreaName = row.AreaName,
+                FeeTypeId = type.FeeTypeId, FeeTypeName = type.FeeTypeName, FeeTypeCode = type.FeeTypeCode,
+                FrequencyId = freq.FrequencyId, FrequencyName = freq.FrequencyName, FrequencyCode = freq.FrequencyCode,
+                DueDay = setting?.DueDay ?? TransportBillingDefaults.DueDay, Plan = setting?.InstallmentPlan ?? TransportBillingDefaults.Plan
+            };
         }
 
         public Task<TbFeeStructures?> FindActiveStructureAsync(string schoolId, long classId, long academicYearId, CancellationToken ct) =>

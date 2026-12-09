@@ -61,6 +61,9 @@ export interface StudentFeeItem {
   feeTypeId: number;
   feeTypeName: string;
   feeTypeCode: string;
+  /** STRUCTURE (class fee structure) or TRANSPORT (student's transport assignment; edited on the Transport card). */
+  source?: 'STRUCTURE' | 'TRANSPORT';
+  areaName?: string | null;
   /** The billing cycle: always the fee line's frequency (amounts are per cycle). */
   frequencyId: number;
   frequencyName: string;

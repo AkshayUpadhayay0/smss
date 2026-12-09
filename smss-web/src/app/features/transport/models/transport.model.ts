@@ -290,6 +290,12 @@ export interface StudentTransportAssignment {
   areaName: string;
   /** False when the area was deactivated after the student was assigned: the school should move the student. */
   areaIsActive: boolean;
+  /** Billing fields: the first day billed, the area fee locked on the assignment, an optional School Admin override and what is actually charged. The server sends the fee side to the School Admin only. */
+  startDate?: string;
+  feeAmount?: number;
+  overrideAmount?: number | null;
+  overrideReason?: string | null;
+  effectiveFee?: number;
 }
 
 export interface StudentTransport {
