@@ -7,8 +7,8 @@ namespace smss_api_service_layer.@interface
     {
         /// <summary>Records a payment and puts it against installments, all or nothing. Returns the receipt.</summary>
         Task<ApiResponse<FeeReceiptDto>> RecordPaymentAsync(string? schoolId, string studentId, long collectedByUserId, RecordPaymentRequest req, CancellationToken ct);
-        /// <summary>Soft void: marks the payment Voided (kept, never deleted) and takes its amounts back off the installments, in one transaction.</summary>
-        Task<ApiResponse<PaymentSummaryDto>> VoidPaymentAsync(string? schoolId, long paymentId, long voidedByUserId, VoidPaymentRequest req, CancellationToken ct);
+        /// <summary>Soft void: marks the payment Voided (kept, never deleted) and takes its amounts back off the installments, in one transaction. A receipt dated in an earlier month needs a School Admin; a payment with an Active refund can't be voided (void the refund first).</summary>
+        Task<ApiResponse<PaymentSummaryDto>> VoidPaymentAsync(string? schoolId, long paymentId, long voidedByUserId, VoidPaymentRequest req, CancellationToken ct, bool isSchoolAdmin = false);
         Task<ApiResponse<List<PaymentSummaryDto>>> GetPaymentsAsync(string? schoolId, string studentId, CancellationToken ct);
         Task<ApiResponse<FeeReceiptDto>> GetReceiptAsync(string? schoolId, long paymentId, CancellationToken ct);
         /// <summary>The school's ACTIVE concessions, for the Collect Payment form.</summary>

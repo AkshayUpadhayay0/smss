@@ -123,3 +123,9 @@ Not covered, because no student or leave-request id is involved: the section-id 
 ## 10. School finance: salary slip (8 Dec 2026)
 
 1 new action (`SchoolFinanceController.GetSalarySlip`): 588 actions in total. School Admin and Accountant only; there is no "my slip", so no employee reaches any slip through their own login, and the Principal and everyone else get 403. Another school's payment is 404; a voided one is 409.
+
+## 11. School finance stage 6: fee refunds (9 Dec 2026)
+
+4 new actions in 1 new controller (`SchoolFinanceRefundsController`): 592 actions and 95 controllers in total. `POST fee-payments/{paymentId}/refunds` and `POST refunds/{id}/void`: **School Admin only** (Accountant, Principal and everyone else 403). `GET refunds` and `GET refunds/{id}`: School Admin and Accountant. The school and the recording user come from the token; a request carries no school, student or voucher; another school's payment or refund is 404 (and the database refuses a cross-school link by its composite key). The golden role file gains these four lines and no existing line changes.
+
+**`FeePaymentController.VoidPayment`** keeps its roles (School Admin, Accountant) but now passes whether the caller is a School Admin to the service: a receipt dated in an earlier month is voided by a School Admin only (the Accountant gets 403 with the reason), and a payment with an Active refund cannot be voided (409). The role check is therefore also inside the service (default: not a School Admin), tested through the controller. Covered by `FeeRefundTests`.

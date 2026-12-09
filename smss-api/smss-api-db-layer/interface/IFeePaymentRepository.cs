@@ -71,6 +71,9 @@ namespace smss_api_db_layer.@interface
         Task<TbFeePayment?> LockPaymentAsync(string schoolId, long paymentId, CancellationToken ct);
         Task<List<TbFeePaymentAllocation>> GetAllocationsAsync(long paymentId, CancellationToken ct);
 
+        /// <summary>True when the payment has an Active refund (a refund is money paid back: the payment cannot be voided while one stands). Call after <see cref="LockPaymentAsync"/>.</summary>
+        Task<bool> HasActiveRefundAsync(string schoolId, long paymentId, CancellationToken ct);
+
         /// <summary>Takes a transaction-scoped lock for this school's receipt numbers (released at commit/rollback), so concurrent payments queue up instead of colliding on the same number. Inside a transaction.</summary>
         Task LockReceiptNumbersAsync(string schoolId, CancellationToken ct);
 

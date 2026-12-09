@@ -42,7 +42,7 @@ namespace smss_api_service_layer.service
                 await VoidedAsync(schoolId, filter, dto, ct);
                 dto.HasData = rows.Count > 0;
                 dto.Totals = Totals(rows, new FinanceTotalsDto());
-                // with one or two payments the total is (nearly) a person's salary. Total expense and net go too: either is one subtraction from it.
+                // with one or two payments the total is (nearly) a person's salary. Total expense and net go too: either is one subtraction from it (refunds and expenses are shown, so they do not hide it).
                 if (!detailed && rows.Where(r => r.SourceType == "SALARY").Sum(r => r.Count) < MinSalaryPaymentsForTotal)
                     dto.Totals.Salaries = dto.Totals.TotalExpense = dto.Totals.Net = null;
                 if (detailed)
@@ -178,10 +178,11 @@ namespace smss_api_service_layer.service
                     case "INCOME": t.OtherIncome += r.Amount; break;
                     case "SALARY": t.Salaries += r.Amount; break;
                     case "EXPENSE": t.Expenses += r.Amount; break;
+                    case "REFUND": t.Refunds += r.Amount; break;
                     default: throw new InvalidOperationException($"The finance reports do not know the ledger type {r.SourceType}.");   // a new kind of money must be given its line
                 }
             t.TotalIncome = t.Fees + t.LateFees + t.FeeTax + t.OtherIncome;
-            t.TotalExpense = t.Salaries + t.Expenses;
+            t.TotalExpense = t.Salaries + t.Expenses + t.Refunds;
             t.Net = t.TotalIncome - t.TotalExpense;
             return t;
         }

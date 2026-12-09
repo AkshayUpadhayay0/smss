@@ -15,7 +15,7 @@ namespace smss_api_db_layer.repository
 
         // The ONE definition of "a school's money in and out": a read over the source tables, nothing is copied.
         // A fee receipt gives up to three lines (fee, late fee, tax) which add up to its amount exactly (a database CHECK on tb_fee_payments).
-        // A fee's day is the India day of the receipt. Cash transfers are not here: they are neither money in nor money out.
+        // A fee refund is money OUT of its own (RFD- voucher), never a negative fee line: the fee rows above are left exactly as they were. A fee's day is the India day of the receipt. Cash transfers are not here: they are neither money in nor money out.
         private const string Ledger = @"
 WITH txn AS (
     SELECT l.source_type, p.payment_id AS source_id, p.receipt_number::text AS voucher_number, (p.payment_date AT TIME ZONE 'Asia/Kolkata')::date AS txn_date,
@@ -33,6 +33,12 @@ WITH txn AS (
     FROM public.tb_salary_payments y
     LEFT JOIN public.tb_employees e ON e.employee_id = y.employee_id AND e.school_id = y.school_id
     WHERE y.school_id = @school
+    UNION ALL
+    SELECT 'REFUND', r.refund_id, r.voucher_number::text, r.refund_date, 'OUT', r.amount, r.payment_mode::text, r.reference::text, NULL::bigint, 'Fee refund',
+           concat_ws(' ', s.first_name, s.middle_name, s.last_name), r.reason::text, r.status::text, r.voided_at, r.void_reason::text, r.recorded_by, r.created_at
+    FROM public.tb_fee_refunds r
+    LEFT JOIN public.tb_students s ON s.student_id = r.student_id AND s.school_id = r.school_id
+    WHERE r.school_id = @school
     UNION ALL
     SELECT 'EXPENSE', x.expense_id, x.voucher_number::text, x.expense_date, 'OUT', x.amount, x.payment_mode::text, x.reference::text, x.category_id, c.category_name::text,
            x.paid_to::text, x.description::text, x.status::text, x.voided_at, x.void_reason::text, x.recorded_by, x.created_at

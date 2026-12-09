@@ -14,6 +14,8 @@ namespace smss_api_service_layer.dto
         /// <summary>Salaries, TotalExpense and Net are null ONLY for a totals-only reader when the period has too few salary payments (the three go together, or one gives the others away).</summary>
         public decimal? Salaries { get; set; } = 0;
         public decimal Expenses { get; set; }
+        /// <summary>Fee money paid back (money out). Part of TotalExpense and so of Net; shown to a totals-only reader too (it holds no salary).</summary>
+        public decimal Refunds { get; set; }
         public decimal? TotalExpense { get; set; } = 0;
         /// <summary>Net cash movement (not profit: it ignores dues, unpaid salaries and tax owed).</summary>
         public decimal? Net { get; set; } = 0;
@@ -27,7 +29,7 @@ namespace smss_api_service_layer.dto
 
     public class FinanceCategoryTotalDto
     {
-        /// <summary>FEE, LATE_FEE, FEE_TAX, INCOME, SALARY or EXPENSE.</summary>
+        /// <summary>FEE, LATE_FEE, FEE_TAX, INCOME, SALARY, EXPENSE or REFUND.</summary>
         public string SourceType { get; set; } = null!;
         /// <summary>IN or OUT.</summary>
         public string Direction { get; set; } = null!;

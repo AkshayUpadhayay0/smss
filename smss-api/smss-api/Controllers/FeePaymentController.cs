@@ -54,7 +54,7 @@ namespace smss_api.Controllers
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             if (!User.CanManageFees())
                 return Reply(new ApiResponse<object> { Status = false, StatusCode = 403, Message = "Only a School Admin or an Accountant can void a payment.", Data = null });
-            return Reply(await _service.VoidPaymentAsync(User.GetSchoolId(), paymentId, userId, request, ct));
+            return Reply(await _service.VoidPaymentAsync(User.GetSchoolId(), paymentId, userId, request, ct, User.IsSchoolAdmin()));
         }
 
         // GET api/FeePayment/{paymentId}/receipt

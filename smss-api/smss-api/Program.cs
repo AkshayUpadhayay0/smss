@@ -195,6 +195,8 @@ builder.Services.AddScoped<IFinanceCategoryService, FinanceCategoryService>();
 builder.Services.AddScoped<IFinanceEntryService, FinanceEntryService>();
 builder.Services.AddScoped<ISchoolLedgerRepository, SchoolLedgerRepository>();
 builder.Services.AddScoped<ISchoolLedgerService, SchoolLedgerService>();
+builder.Services.AddScoped<IFeeRefundRepository, FeeRefundRepository>();
+builder.Services.AddScoped<IFeeRefundService, FeeRefundService>();
 builder.Services.AddScoped<ISchoolFinanceReportService, SchoolFinanceReportService>();
 builder.Services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
 builder.Services.AddScoped<ISubscriptionPricingService, SubscriptionPricingService>();

@@ -13,7 +13,7 @@ namespace smss_api_service_layer.service
         public const string CashToBank = "CASH_TO_BANK", BankToCash = "BANK_TO_CASH";
         public const int MaxMonths = 60;
         private const string Cash = "Cash";
-        private static readonly string[] Types = { "FEE", "LATE_FEE", "FEE_TAX", "SALARY", "EXPENSE", "INCOME" };
+        private static readonly string[] Types = { "FEE", "LATE_FEE", "FEE_TAX", "SALARY", "EXPENSE", "INCOME", "REFUND" };
 
         private readonly ISchoolLedgerRepository _repo;
         private readonly ILogger<SchoolLedgerService> _logger;

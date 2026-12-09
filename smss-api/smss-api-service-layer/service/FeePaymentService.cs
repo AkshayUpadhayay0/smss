@@ -247,7 +247,7 @@ namespace smss_api_service_layer.service
         /// amount_paid on every read, so the installment simply reads Overdue / Pending again: nothing else needs to be touched.
         /// This reverses the fee bookkeeping only; it does not move or track any cash. The tax of the payment is not reversed separately: the whole payment (fee and tax) is marked Voided and keeps its tax lines, so the voided receipt still prints them.
         /// </summary>
-        public async Task<ApiResponse<PaymentSummaryDto>> VoidPaymentAsync(string? schoolId, long paymentId, long voidedByUserId, VoidPaymentRequest req, CancellationToken ct)
+        public async Task<ApiResponse<PaymentSummaryDto>> VoidPaymentAsync(string? schoolId, long paymentId, long voidedByUserId, VoidPaymentRequest req, CancellationToken ct, bool isSchoolAdmin = false)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<PaymentSummaryDto>(400, TenantMessages.NoSchool, null);
             var reason = req.VoidReason?.Trim();
@@ -262,6 +262,11 @@ namespace smss_api_service_layer.service
                 if (payment == null) return Result<PaymentSummaryDto>(404, "Payment not found.", null);
                 if (payment.Status == PaymentStatuses.Voided)
                     return Result<PaymentSummaryDto>(404, $"Payment {payment.ReceiptNumber} has already been voided, so it can't be voided again.", null);
+
+                // stage 6: a receipt dated in an earlier month changes figures already reported (School Admin only, like every other finance entry), and money already paid back must be un-recorded first
+                if (!FinanceRules.MayVoid(SchoolClock.DateOf(payment.PaymentDate), isSchoolAdmin, SchoolClock.Today())) return Result<PaymentSummaryDto>(403, "This receipt is dated in an earlier month: only a School Admin can void it.", null);
+                if (await _repo.HasActiveRefundAsync(schoolId, paymentId, ct))
+                    return Result<PaymentSummaryDto>(409, $"Payment {payment.ReceiptNumber} has an active refund. Void the refund first, then void the payment.", null);
 
                 var allocations = await _repo.GetAllocationsAsync(paymentId, ct);
                 var dues = await _repo.LockDuesAsync(schoolId, payment.StudentId, allocations.Select(a => a.FeeDueId).ToList(), ct);

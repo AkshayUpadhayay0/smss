@@ -1537,7 +1537,7 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - One slip = one paid salary (one employee, one month). "Salary slip" on a paid Payroll row and on each salary register row; a preview with Print / Save as PDF (the browser's own, no server PDF, no email).
 - Header from the school's record (name, address, phone, email). Amounts are the ones locked on the payment, so a later salary revision changes nothing. Employee name and designation are the current ones.
 - Only for a paid, not voided salary. School Admin and Accountant only; an employee has no view of their own slip in v1.
-- Stage 6 (refunds, and the earlier-month void rule for fee receipts) is not built.
+- Stage 6 (refunds, and the earlier-month void rule for fee receipts) is section 54.
 
 ## 52. School Admin dashboard: expense, salary and net tiles — BUILT, NOT DEPLOYED (no schema change; needs scripts 33 and 34)
 
@@ -1553,3 +1553,13 @@ Backend scratch smoke: 18/18 for `/Student/me`, 38/38 for self-service leave, 48
 - A driver drives, shows on the live map and signs in only while the employee is working AND the driver record is Active. Deactivating the employee (or Resigned / Terminated / Retired) ends the duty session and signs the driver out. Deactivating on the Drivers page keeps them employed and payable.
 - A driver gets no staff login and keeps designation and type. Drivers receive staff notices and can apply for their own leave through the API (no screen yet).
 - Billing: drivers count as staff where "include staff in billing" is on (accepted by the owner, 8 Dec 2026).
+
+## 54. School finance, stage 6: fee refunds and the salary-slip snapshot — BUILT, NOT DEPLOYED (needs scripts 33, 34 and 36)
+
+- A refund is money paid back for a fee payment: its own money-out entry (`RFD-` voucher), recorded and voided by the School Admin only, with a reason. It never changes the payment, its allocations, its receipt or the student's dues (to make a fee payable again: void the payment and collect it again).
+- The amount can never exceed the payment's total (fee, late fee and tax) minus its Active refunds; partial refunds add up; parallel refunds queue on the payment row.
+- A payment with an Active refund cannot be voided (void the refund first); a voided payment cannot be refunded.
+- Refunds appear as money out in Transactions, the cash book (Cash), the finance reports ("Fee refunds", inside total expense and net) and the dashboards; voided refunds are in no figure. The Principal's totals show the refunds line; the "—" salary rule is unchanged.
+- Voiding a fee receipt dated in an earlier month needs a School Admin (and a reason), like every other finance entry.
+- Salary slips print the name and designation as they were when the salary was paid.
+- Design, differences and decisions: `Docs/school-finance-design.md`.

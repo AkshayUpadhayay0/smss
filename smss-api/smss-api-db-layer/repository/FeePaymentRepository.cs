@@ -91,6 +91,9 @@ namespace smss_api_db_layer.repository
                 .FromSqlInterpolated($@"SELECT * FROM public.tb_fee_payments WHERE school_id = {schoolId} AND payment_id = {paymentId} FOR UPDATE")
                 .FirstOrDefaultAsync(ct);
 
+        public Task<bool> HasActiveRefundAsync(string schoolId, long paymentId, CancellationToken ct) =>
+            _db.FeeRefunds.AsNoTracking().AnyAsync(r => r.SchoolId == schoolId && r.PaymentId == paymentId && r.Status == "Active", ct);
+
         public Task<List<TbFeePaymentAllocation>> GetAllocationsAsync(long paymentId, CancellationToken ct) =>
             _db.FeePaymentAllocations.AsNoTracking().Where(a => a.PaymentId == paymentId).OrderBy(a => a.AllocationId).ToListAsync(ct);
 
