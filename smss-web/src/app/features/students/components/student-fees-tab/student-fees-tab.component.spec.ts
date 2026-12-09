@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../../../environments/environment';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
+import { FeeRefund } from '../../../finance/models/finance.model';
 import { FeeReceipt, PaymentSummary } from '../../models/fee-payment.model';
 import { StudentFeeDues, StudentFeeItems } from '../../models/student-billing.model';
 import { StudentFees } from '../../models/student-fees.model';
@@ -96,8 +97,17 @@ describe('StudentFeesTabComponent', () => {
     http.expectOne(`${URL}/fee-dues`).flush(env(dues));
   }
 
-  function flushPayments(payments: PaymentSummary[] = PAYMENTS) {
+  const REFUNDS_URL = `${API}/api/SchoolFinance/refunds`;
+  const refundPage = (items: FeeRefund[] = []) => ({ items, totalCount: items.length, page: 1, pageSize: 100, activeTotal: items.filter((r) => r.status === 'Active').reduce((t, r) => t + r.amount, 0) });
+
+  /** The payment history, and (for a School Admin or an Accountant, the roles that may read refunds) the refunds read beside it. */
+  function flushPayments(payments: PaymentSummary[] = PAYMENTS, refunds: FeeRefund[] = []) {
     http.expectOne(`${API}/api/FeePayment/students/DPS001ST001`).flush(env(payments));
+    flushRefunds(refunds);
+  }
+
+  function flushRefunds(refunds: FeeRefund[] = []) {
+    for (const r of http.match((q) => q.url === REFUNDS_URL)) r.flush(env(refundPage(refunds)));
   }
 
   /** Once a structure is assigned the tab also loads the fee items and the installment schedule. */
@@ -307,6 +317,7 @@ describe('StudentFeesTabComponent', () => {
       http.expectOne(DUE_URL).flush(env(DUES));
       http.expectOne(`${URL}/fee-items`).flush(env(ITEMS));
       http.expectOne(`${API}/api/FeePayment/students/DPS001ST001`).flush(env([{ ...PAYMENTS[0] }, { ...PAYMENTS[0], paymentId: 12, receiptNumber: 'RCP-2026-0002' }]));
+      flushRefunds();
       fixture.detectChanges();
 
       expect(cmp()['collectOpen']()).toBe(false);
@@ -384,6 +395,7 @@ describe('StudentFeesTabComponent', () => {
 
       // the history and the schedule are re-read straight away
       http.expectOne(`${API}/api/FeePayment/students/DPS001ST001`).flush(env([{ ...PAYMENTS[0], status: 'Voided', voidReason: 'Entered against the wrong student' }]));
+      flushRefunds();
       http.expectOne(URL).flush(env(assigned));
       http.expectOne(DUE_URL).flush(env({ ...DUES, dues: DUES.dues.map((d) => ({ ...d, amountPaid: 0, outstanding: d.amountDue, status: 'Overdue' })) }));
       http.expectOne(`${URL}/fee-items`).flush(env({ ...ITEMS, items: [{ ...ITEMS.items[0], totalPaid: 0 }] }));
@@ -445,5 +457,123 @@ describe('StudentFeesTabComponent', () => {
     flushNoStructureDues({ ...EARLIER_DUES, dues: [] });
     fixture.detectChanges();
     expect(cmp()['canCollect']()).toBe(true);
+  });
+
+  // ---------------------------------------------------------------------------------------------- refunds (stage 6)
+  const REFUND: FeeRefund = {
+    refundId: 5, voucherNumber: 'RFD-2026-0001', paymentId: 11, receiptNumber: 'RCP-2026-0001', paymentAmount: 2500, studentId: 'DPS001ST001', amount: 400, date: '2026-10-12',
+    paymentMode: 'Cash', reason: 'Paid twice', status: 'Active', createdAt: '2026-10-12T08:00:00Z', paymentRefundable: 2100,
+  };
+
+  function openAs(role: string, refunds: FeeRefund[]) {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: [role] }) });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StudentFeesTabComponent);
+    fixture.componentRef.setInput('studentId', 'DPS001ST001');
+    fixture.detectChanges();
+    http.expectOne(URL).flush(env(assigned));
+    http.expectOne(`${API}/api/FeePayment/students/DPS001ST001`).flush(env(PAYMENTS));
+    flushRefunds(refunds);
+    http.expectOne(`${URL}/fee-items`).flush(env(ITEMS));
+    http.expectOne(`${URL}/fee-dues`).flush(env(DUES));
+    fixture.detectChanges();
+  }
+  const buttonsText = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '');
+
+  it('School Admin: a payment shows what was refunded, offers Refund while something is left, and cannot be voided until the refund is', () => {
+    openAs('School Admin', [REFUND]);
+    const row = cmp()['paymentRows']()[0];
+    expect([row.refunded, row.refundable, row.hasActiveRefund]).toEqual(['₹400.00', 2100, true]);
+    expect(buttonsText().some((b) => b.includes('Refund') && !b.includes('Void'))).toBe(true);
+    const host = (fixture.nativeElement as HTMLElement).querySelector('app-button[aria-label^="Void payment"]') as HTMLElement;
+    expect((host.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(host.getAttribute('title')).toBe('Void the refund first');
+    // the refunds list, with the voucher and a way to void it
+    expect(text()).toContain('RFD-2026-0001');
+    expect(buttonsText().some((b) => b.includes('Void Refund'))).toBe(true);
+  });
+
+  it('a payment refunded in full offers no Refund, and a voided refund frees the payment again', () => {
+    openAs('School Admin', [{ ...REFUND, amount: 2500, paymentRefundable: 0 }]);
+    expect(cmp()['paymentRows']()[0].refundable).toBe(0);
+    expect(buttonsText().some((b) => b === 'Refund')).toBe(false);
+    cmp()['refunds'].set([{ ...REFUND, amount: 2500, status: 'Voided', voidReason: 'wrong payment' }]);
+    fixture.detectChanges();
+    expect(cmp()['paymentRows']()[0].hasActiveRefund).toBe(false);
+    expect(cmp()['paymentRows']()[0].refundable).toBe(2500);
+    expect(buttonsText().some((b) => b.includes('Refund') && !b.includes('Void'))).toBe(true);
+  });
+
+  it('Accountant: reads the refunds but cannot record or void one; a Principal does not even ask for them', () => {
+    openAs('Accountant', [REFUND]);
+    expect(text()).toContain('RFD-2026-0001');
+    expect(buttonsText().some((b) => b.includes('Refund'))).toBe(false);
+    expect(cmp()['paymentRows']()[0].refunded).toBe('₹400.00');
+
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['Principal'] }) });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StudentFeesTabComponent);
+    fixture.componentRef.setInput('studentId', 'DPS001ST001');
+    fixture.detectChanges();
+    http.expectOne(URL).flush(env(assigned));
+    flushBilling();
+    http.expectNone(REFUNDS_URL);
+  });
+
+  it('the Refund dialog posts the refund for that payment once, with a reason, then the list is read again', () => {
+    openAs('School Admin', []);
+    cmp()['openRefund'](cmp()['paymentRows']()[0]);
+    fixture.detectChanges();
+    expect(text()).toContain('Refund receipt RCP-2026-0001');
+    expect(text()).toContain('₹2,500.00');
+    const dialog = fixture.debugElement.query((d) => d.name === 'app-refund-dialog').componentInstance as Record<string, any>;
+    dialog['form'].patchValue({ amount: 400, paymentMode: 'Cash', reason: 'Paid twice' });
+    dialog['submit']();
+    const req = http.expectOne(`${API}/api/SchoolFinance/fee-payments/11/refunds`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toMatchObject({ amount: 400, paymentMode: 'Cash', reason: 'Paid twice', reference: null });
+    expect(typeof req.request.body.requestId).toBe('string');
+    req.flush(env({ ...REFUND }, 201));
+    flushRefunds([REFUND]);
+    fixture.detectChanges();
+    expect(cmp()['refunding']()).toBeNull();
+    expect(text()).toContain('RFD-2026-0001');
+  });
+
+  it('the Refund dialog refuses a missing reason, a zero amount and more than is left, and sends nothing', () => {
+    openAs('School Admin', [REFUND]);
+    cmp()['openRefund'](cmp()['paymentRows']()[0]);
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query((d) => d.name === 'app-refund-dialog').componentInstance as Record<string, any>;
+    for (const bad of [{ amount: 400, reason: '   ' }, { amount: 0, reason: 'x' }, { amount: 2100.01, reason: 'x' }]) {
+      dialog['form'].patchValue({ paymentMode: 'Cash', ...bad });
+      dialog['submit']();
+      http.expectNone(`${API}/api/SchoolFinance/fee-payments/11/refunds`);
+      expect(dialog['form'].invalid).toBe(true);
+    }
+    dialog['form'].patchValue({ amount: 2100, reason: 'rest of it' });
+    expect(dialog['form'].valid).toBe(true);
+  });
+
+  it('voiding a refund needs a typed reason and POSTs it', () => {
+    openAs('School Admin', [REFUND]);
+    cmp()['voidingRefund'].set(REFUND);
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query((d) => d.name === 'app-refund-void-dialog').componentInstance as Record<string, any>;
+    expect(dialog['ready']()).toBe(false);
+    dialog['reason'].setValue('Entered for the wrong payment');
+    expect(dialog['ready']()).toBe(true);
+    dialog['submit']();
+    const req = http.expectOne(`${API}/api/SchoolFinance/refunds/5/void`);
+    expect(req.request.body).toEqual({ reason: 'Entered for the wrong payment' });
+    req.flush(env({ ...REFUND, status: 'Voided' }));
+    flushRefunds([{ ...REFUND, status: 'Voided' }]);
+    expect(cmp()['voidingRefund']()).toBeNull();
   });
 });

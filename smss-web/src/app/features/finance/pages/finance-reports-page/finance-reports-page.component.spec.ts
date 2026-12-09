@@ -18,7 +18,7 @@ const REGISTER = `${API}/api/SchoolFinance/reports/salary-register`;
 const env = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data });
 const year = (id: number, name: string, over: Record<string, unknown> = {}) => ({ academicYearId: id, schoolId: 'S', yearName: name, startDate: '2026-04-01', endDate: '2027-03-31', isCurrent: false, statusName: 'Active', isClosed: false, ...over });
 
-const TOTALS: FinanceTotals = { fees: 1000.1, lateFees: 50, feeTax: 18, otherIncome: 60, totalIncome: 1128.1, salaries: 1500, expenses: 120, totalExpense: 1620, net: -491.9 };
+const TOTALS: FinanceTotals = { fees: 1000.1, lateFees: 50, feeTax: 18, otherIncome: 60, totalIncome: 1128.1, salaries: 1500, expenses: 120, refunds: 0, totalExpense: 1620, net: -491.9 };
 const summary = (over: Partial<FinanceSummary> = {}): FinanceSummary => ({
   view: 'financial', label: 'FY 2026-27', from: '2026-04-01', to: '2027-03-31', detailed: true, hasData: true, totals: TOTALS, voidedLaterCount: 0, voidedLaterMonths: [],
   months: [{ ...TOTALS, month: '2026-04-01' }],
@@ -85,6 +85,26 @@ describe('FinanceReportsPageComponent', () => {
     expect(el().querySelector('[data-note="salary-hidden"]')!.textContent).toContain('fewer than 3 salary payments');
   });
 
+  it('fee refunds are a line of their own in the totals, in every month and in the export, and a Principal sees the refunds while the dash rule still hides the salary figures', () => {
+    create('School Admin');
+    const withRefunds = { ...TOTALS, refunds: 250.5, totalExpense: 1870.5, net: -742.4 };
+    asked(SUMMARY).flush(env(summary({ totals: withRefunds, months: [{ ...withRefunds, month: '2026-04-01' }] })));
+    asked(REGISTER).flush(env(register()));
+    settle();
+    expect(el().querySelector('[data-total="refunds"]')!.textContent).toContain('250.5');
+    expect(el().querySelector('[data-table="months"]')!.textContent).toContain('Refunds');
+    expect(el().querySelector('[data-table="months"] tbody')!.textContent).toContain('250.5');
+  });
+
+  it('a Principal sees the refunds line while the dash rule still hides the salary figures', () => {
+    const withRefunds = { ...TOTALS, refunds: 250.5, totalExpense: 1870.5, net: -742.4 };
+    create('Principal');
+    asked(SUMMARY).flush(env(summary({ detailed: false, months: null, categories: null, totals: { ...withRefunds, salaries: null, totalExpense: null, net: null } })));
+    settle();
+    expect(el().querySelector('[data-total="refunds"]')!.textContent).toContain('250.5');
+    for (const line of ['salaries', 'expense', 'net']) expect(el().querySelector(`[data-total="${line}"] .num`)!.textContent!.trim()).toBe('—');
+  });
+
   it('the academic view asks for the year chosen in the top bar, follows it, and shows an empty year as empty', () => {
     create('School Admin');
     answer();
@@ -129,7 +149,8 @@ describe('finance report exports and access', () => {
   it('the exports carry money as plain numbers (a negative one too) and defuse typed text', () => {
     const months = monthlyCsv(summary()).split('\r\n');
     expect(months[0]).toContain('"Net cash movement"');
-    expect(months[1]).toBe('"April 2026",1000.10,50.00,18.00,60.00,1128.10,1500.00,120.00,1620.00,-491.90');
+    expect(months[0]).toContain('"Fee refunds"');
+    expect(months[1]).toBe('"April 2026",1000.10,50.00,18.00,60.00,1128.10,1500.00,120.00,0.00,1620.00,-491.90');
     expect(months[2].startsWith('"Total FY 2026-27",1000.10')).toBe(true);
     expect(categoryCsv(summary().categories!).split('\r\n')[1]).toBe('"Money out","Expense","\'=Rent","1",120.00');
     const salaries = salaryRegisterCsv(register()).split('\r\n');

@@ -182,8 +182,13 @@
                   <app-button variant="secondary" size="sm" [disabled]="receiptLoading() !== null" [attr.aria-label]="'View receipt ' + row.receiptNumber" (click)="viewReceipt(row)">
                     <app-icon name="file-text" [size]="14" />{{ receiptLoading() === row.paymentId ? 'Opening…' : 'Receipt' }}
                   </app-button>
+                  @if (canRefund() && row.status === 'Active' && row.refundable > 0) {
+                    <app-button variant="secondary" size="sm" [attr.aria-label]="'Refund payment ' + row.receiptNumber" (click)="openRefund(row)">
+                      <app-icon name="indian-rupee" [size]="14" />Refund
+                    </app-button>
+                  }
                   @if (canVoid() && row.status === 'Active') {
-                    <app-button variant="secondary" size="sm" [attr.aria-label]="'Void payment ' + row.receiptNumber" (click)="openVoid(row)">
+                    <app-button variant="secondary" size="sm" [disabled]="row.hasActiveRefund" [attr.title]="row.hasActiveRefund ? 'Void the refund first' : null" [attr.aria-label]="'Void payment ' + row.receiptNumber" (click)="openVoid(row)">
                       <app-icon name="x" [size]="14" />Void Payment
                     </app-button>
                   }
@@ -191,6 +196,37 @@
               </app-table>
             }
           </app-card>
+
+          @if (refunds().length > 0) {
+            <app-card title="Refunds" [noPadding]="true">
+              <div class="refunds-scroll">
+                <table class="refunds" data-table="refunds">
+                  <thead><tr><th>Voucher</th><th>Date</th><th>Receipt</th><th class="num">Amount</th><th>Mode</th><th>Reason</th><th>Status</th>@if (canRefund()) {<th><span class="sr-only">Actions</span></th>}</tr></thead>
+                  <tbody>
+                    @for (r of refunds(); track r.refundId) {
+                      <tr [class.voided]="r.status === 'Voided'">
+                        <td>{{ r.voucherNumber }}</td>
+                        <td>{{ r.date }}</td>
+                        <td>{{ r.receiptNumber }}</td>
+                        <td class="num">{{ inr(r.amount) }}</td>
+                        <td>{{ r.paymentMode }}</td>
+                        <td>{{ r.reason }}@if (r.status === 'Voided' && r.voidReason) { <span class="meta">· voided: {{ r.voidReason }}</span> }</td>
+                        <td><span class="pill" [class]="'pill tone-' + (r.status === 'Voided' ? 'red' : 'green')">{{ r.status }}</span></td>
+                        @if (canRefund()) {
+                          <td>
+                            @if (r.status === 'Active') {
+                              <app-button variant="secondary" size="sm" [attr.aria-label]="'Void refund ' + r.voucherNumber" (click)="voidingRefund.set(r)"><app-icon name="x" [size]="14" />Void Refund</app-button>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="card-note">A refund is money paid back. It does not change the receipt or what the student owes.</div>
+            </app-card>
+          }
 
           <app-card title="Net payable">
             <div class="totals" role="table" aria-label="Net payable per frequency">
@@ -242,6 +278,14 @@
 
     @if (collectOpen() && dues(); as d) {
       <app-collect-payment-dialog [studentId]="studentId()" [dues]="d.dues" [earlierDues]="d.earlierDues ?? []" (recorded)="onRecorded($event)" (closed)="collectOpen.set(false)" />
+    }
+
+    @if (refunding(); as p) {
+      <app-refund-dialog [payment]="p" (saved)="refundSaved()" (closed)="refunding.set(null)" />
+    }
+
+    @if (voidingRefund(); as r) {
+      <app-refund-void-dialog [refund]="r" (done)="refundVoided()" (closed)="voidingRefund.set(null)" />
     }
 
     @if (voiding(); as v) {

@@ -38,6 +38,7 @@
             <tr data-total="income"><td><strong>Total income</strong></td><td class="num"><strong>{{ inr(d.totals.totalIncome) }}</strong></td></tr>
             <tr data-total="salaries"><td>Salaries</td><td class="num">{{ money(d.totals.salaries) }}</td></tr>
             <tr data-total="expenses"><td>Other expenses</td><td class="num">{{ inr(d.totals.expenses) }}</td></tr>
+            <tr data-total="refunds"><td>Fee refunds <span class="muted">(paid back)</span></td><td class="num">{{ inr(d.totals.refunds) }}</td></tr>
             <tr data-total="expense"><td><strong>Total expense</strong></td><td class="num"><strong>{{ money(d.totals.totalExpense) }}</strong></td></tr>
             <tr data-total="net"><td><strong>Net cash movement</strong> <span class="muted">(not profit)</span></td><td class="num"><strong>{{ money(d.totals.net) }}</strong></td></tr>
           </tbody>
@@ -62,7 +63,7 @@
           <thead>
             <tr>
               <th>Month</th><th class="num">Fees</th><th class="num">Late fee</th><th class="num">Tax</th><th class="num">Other income</th>
-              <th class="num">Salaries</th><th class="num">Expenses</th><th class="num">Net</th>
+              <th class="num">Salaries</th><th class="num">Expenses</th><th class="num">Refunds</th><th class="num">Net</th>
             </tr>
           </thead>
           <tbody>
@@ -75,6 +76,7 @@
                 <td class="num">{{ inr(m.otherIncome) }}</td>
                 <td class="num">{{ money(m.salaries) }}</td>
                 <td class="num">{{ inr(m.expenses) }}</td>
+                <td class="num">{{ inr(m.refunds) }}</td>
                 <td class="num">{{ money(m.net) }}</td>
               </tr>
             }

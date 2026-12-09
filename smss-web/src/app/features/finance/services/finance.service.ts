@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { FeeRefund, FeeRefundPage, FeeRefundRequest, BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
@@ -102,6 +102,19 @@ export class SchoolFinanceService {
 
   dashboard(): Observable<FinanceDashboard> {
     return this.api.get<FinanceDashboard>(`${BASE}/dashboard`);
+  }
+
+  /** The student's refunds, newest first (School Admin and Accountant read; only a School Admin records or voids). */
+  refundsOf(studentId: string): Observable<FeeRefundPage> {
+    return this.api.get<FeeRefundPage>(`${BASE}/refunds`, { studentId, pageSize: 100 });
+  }
+
+  refund(paymentId: number, request: FeeRefundRequest): Observable<FeeRefund> {
+    return this.api.post<FeeRefund>(`${BASE}/fee-payments/${paymentId}/refunds`, request);
+  }
+
+  voidRefund(refundId: number, reason: string): Observable<FeeRefund> {
+    return this.api.post<FeeRefund>(`${BASE}/refunds/${refundId}/void`, { reason });
   }
 
   transactions(filter: LedgerFilter): Observable<LedgerPage> {

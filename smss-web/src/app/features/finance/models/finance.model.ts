@@ -170,8 +170,8 @@ export interface FinanceEntryFilter {
 
 // ---- transactions and cash book
 
-export type LedgerType = 'FEE' | 'LATE_FEE' | 'FEE_TAX' | 'SALARY' | 'EXPENSE' | 'INCOME';
-export const LEDGER_TYPE_LABEL: Record<LedgerType, string> = { FEE: 'Fees', LATE_FEE: 'Late fee', FEE_TAX: 'Tax on fees', SALARY: 'Salary', EXPENSE: 'Expense', INCOME: 'Other income' };
+export type LedgerType = 'FEE' | 'LATE_FEE' | 'FEE_TAX' | 'SALARY' | 'EXPENSE' | 'INCOME' | 'REFUND';
+export const LEDGER_TYPE_LABEL: Record<LedgerType, string> = { FEE: 'Fees', LATE_FEE: 'Late fee', FEE_TAX: 'Tax on fees', SALARY: 'Salary', EXPENSE: 'Expense', INCOME: 'Other income', REFUND: 'Fee refund' };
 
 export interface LedgerLine {
   sourceType: LedgerType;
@@ -261,6 +261,49 @@ export interface CashTransferRequest {
   requestId: string;
 }
 
+// ---------------------------------------------------------------- fee refunds (stage 6)
+/** A refund is money paid back for a fee payment: its own money-out entry. It never changes the payment, its receipt or the student's dues. */
+export interface FeeRefund {
+  refundId: number;
+  voucherNumber: string;
+  paymentId: number;
+  receiptNumber: string;
+  paymentAmount: number;
+  studentId: string;
+  studentName?: string | null;
+  admissionNumber?: string | null;
+  amount: number;
+  date: string;
+  paymentMode: string;
+  reference?: string | null;
+  reason: string;
+  status: 'Active' | 'Voided';
+  recordedByName?: string | null;
+  createdAt: string;
+  voidedByName?: string | null;
+  voidedAt?: string | null;
+  voidReason?: string | null;
+  /** What can still be refunded on the payment after this refund. */
+  paymentRefundable: number;
+}
+
+export interface FeeRefundPage {
+  items: FeeRefund[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  activeTotal: number;
+}
+
+export interface FeeRefundRequest {
+  amount: number;
+  date: string;
+  paymentMode: string;
+  reference: string | null;
+  reason: string;
+  requestId: string;
+}
+
 // ---------------------------------------------------------------- reports (stage 5)
 export type ReportView = 'financial' | 'academic';
 
@@ -273,6 +316,8 @@ export interface FinanceTotals {
   /** salaries, totalExpense and net are null together: a Principal's report for a period with fewer than 3 salary payments. */
   salaries: number | null;
   expenses: number;
+  /** Fee money paid back (money out). Shown to a Principal too: it holds no salary. */
+  refunds: number;
   totalExpense: number | null;
   net: number | null;
 }

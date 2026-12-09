@@ -204,6 +204,12 @@ export interface PaymentRow extends Record<string, unknown> {
   tax: string;
   lateFee: string;
   amount: string;
+  /** "₹250.00" refunded so far (active refunds), or "—". */
+  refunded: string;
+  /** The payment's total, and what can still be refunded of it. */
+  total: number;
+  refundable: number;
+  hasActiveRefund: boolean;
   paymentMode: string;
   collectedByName: string;
   status: string;

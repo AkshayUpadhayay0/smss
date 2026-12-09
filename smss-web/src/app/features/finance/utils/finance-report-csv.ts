@@ -6,9 +6,9 @@ const cell = (v: string | number | null): string => (typeof v === 'number' ? v.t
 export const csv = (lines: (string | number | null)[][]): string => '﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
 
 export function monthlyCsv(s: FinanceSummary): string {
-  const line = (label: string, t: FinanceTotals): (string | number | null)[] => [label, t.fees, t.lateFees, t.feeTax, t.otherIncome, t.totalIncome, t.salaries, t.expenses, t.totalExpense, t.net];
+  const line = (label: string, t: FinanceTotals): (string | number | null)[] => [label, t.fees, t.lateFees, t.feeTax, t.otherIncome, t.totalIncome, t.salaries, t.expenses, t.refunds, t.totalExpense, t.net];
   return csv([
-    ['Month', 'Fees', 'Late fee', 'Tax on fees', 'Other income', 'Total income', 'Salaries', 'Expenses', 'Total expense', 'Net cash movement'],
+    ['Month', 'Fees', 'Late fee', 'Tax on fees', 'Other income', 'Total income', 'Salaries', 'Expenses', 'Fee refunds', 'Total expense', 'Net cash movement'],
     ...(s.months ?? []).map((m) => line(monthLabel(m.month), m)),
     line(`Total ${s.label}`, s.totals),
   ]);

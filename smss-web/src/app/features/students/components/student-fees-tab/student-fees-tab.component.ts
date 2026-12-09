@@ -14,6 +14,10 @@ import { FeeReceiptDialogComponent } from '../fee-receipt-dialog/fee-receipt-dia
 import { FEE_MANAGER_ROLES, FeeReceipt, PaymentRow, PaymentSummary, concessionLabel, hasConcession, hasLateFee, hasTax, lateFeeWaived, paymentStatusTone, taxLabel } from '../../models/fee-payment.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { StudentService } from '../../services/student.service';
+import { FeeRefund } from '../../../finance/models/finance.model';
+import { SchoolFinanceService } from '../../../finance/services/finance.service';
+import { RefundDialogComponent, RefundablePayment } from '../refund-dialog/refund-dialog.component';
+import { RefundVoidDialogComponent } from '../refund-dialog/refund-void-dialog.component';
 
 const LINE_COLUMNS: TableColumn<StudentFeeLineRow>[] = [
   { key: 'feeTypeName', label: 'Fee Head' },
@@ -39,6 +43,7 @@ const PAYMENT_COLUMNS: TableColumn<PaymentRow>[] = [
   { key: 'tax', label: 'Tax' },
   { key: 'lateFee', label: 'Late fee' },
   { key: 'amount', label: 'Total paid' },
+  { key: 'refunded', label: 'Refunded' },
   { key: 'paymentMode', label: 'Mode' },
   { key: 'collectedByName', label: 'Collected By' },
   { key: 'status', label: 'Status', type: 'badge', tone: paymentStatusTone },
@@ -51,13 +56,14 @@ const describeValue = (type: 'PERCENTAGE' | 'FIXED', value: number) =>
 /** The student's Fees tab: assigned structure, fee heads, applied concessions and net payable per frequency. */
 @Component({
   selector: 'app-student-fees-tab',
-  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, CollectPaymentDialogComponent, FeeReceiptDialogComponent, IconComponent, ModalComponent, SelectComponent, TableComponent, TextareaComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, CollectPaymentDialogComponent, FeeReceiptDialogComponent, IconComponent, ModalComponent, RefundDialogComponent, RefundVoidDialogComponent, SelectComponent, TableComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './student-fees-tab.component.scss',
   templateUrl: './student-fees-tab.component.html',
 })
 export class StudentFeesTabComponent implements OnInit {
   private readonly students = inject(StudentService);
+  private readonly finance = inject(SchoolFinanceService);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
@@ -88,6 +94,20 @@ export class StudentFeesTabComponent implements OnInit {
    */
   protected readonly canConfigure = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
 
+  // ---- refunds (stage 6): money paid back, shown beside the payment it belongs to. A School Admin records and voids them; an Accountant only reads.
+  protected readonly canRefund = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
+  private readonly canSeeRefunds = computed(() => this.auth.currentUserRoles().some((r) => ['school admin', 'accountant'].includes(r.trim().toLowerCase())));
+  protected readonly inr = formatInr;
+  protected readonly refunds = signal<FeeRefund[]>([]);
+  protected readonly refunding = signal<RefundablePayment | null>(null);
+  protected readonly voidingRefund = signal<FeeRefund | null>(null);
+  /** What each payment has had refunded (active refunds only). */
+  private readonly refundedBy = computed(() => {
+    const map = new Map<number, number>();
+    for (const r of this.refunds()) if (r.status === 'Active') map.set(r.paymentId, (map.get(r.paymentId) ?? 0) + r.amount);
+    return map;
+  });
+
   // ---- void a payment
   protected readonly canVoid = computed(() => this.auth.currentUserRoles().some((r) => (FEE_MANAGER_ROLES as readonly string[]).includes(r)));
   protected readonly voiding = signal<PaymentRow | null>(null);
@@ -110,6 +130,10 @@ export class StudentFeesTabComponent implements OnInit {
       tax: hasTax(p) ? `${taxLabel(p)} · ${formatInr(p.taxAmount ?? 0)}` : '—',
       lateFee: hasLateFee(p) ? formatInr(p.lateFee!.amount) : lateFeeWaived(p) ? 'Waived' : '—',
       amount: formatInr(p.amount),
+      refunded: (this.refundedBy().get(p.paymentId) ?? 0) > 0 ? formatInr(this.refundedBy().get(p.paymentId)!) : '—',
+      total: p.amount,
+      refundable: Math.max(Math.round((p.amount - (this.refundedBy().get(p.paymentId) ?? 0)) * 100) / 100, 0),
+      hasActiveRefund: (this.refundedBy().get(p.paymentId) ?? 0) > 0,
       paymentMode: p.paymentMode,
       collectedByName: p.collectedByName ?? '—',
       status: p.status,
@@ -259,8 +283,31 @@ export class StudentFeesTabComponent implements OnInit {
       });
   }
 
+  private loadRefunds(): void {
+    if (!this.canSeeRefunds()) return;
+    this.finance
+      .refundsOf(this.studentId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (p) => this.refunds.set(p?.items ?? []), error: () => undefined }); // already toasted by the interceptor
+  }
+
+  protected openRefund(row: PaymentRow): void {
+    this.refunding.set({ paymentId: row.paymentId, receiptNumber: row.receiptNumber, total: row.total, refundable: row.refundable });
+  }
+
+  protected refundSaved(): void {
+    this.refunding.set(null);
+    this.loadRefunds();
+  }
+
+  protected refundVoided(): void {
+    this.voidingRefund.set(null);
+    this.loadRefunds();
+  }
+
   private loadPayments(): void {
     this.paymentsFailed.set(false);
+    this.loadRefunds();
     this.students
       .getPayments(this.studentId())
       .pipe(takeUntilDestroyed(this.destroyRef))

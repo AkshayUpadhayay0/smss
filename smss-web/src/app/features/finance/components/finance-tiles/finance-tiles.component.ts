@@ -58,7 +58,7 @@ export class FinanceTilesComponent implements OnInit {
     const noCash = d.cashInHand === null || d.cashInHand === undefined;
     return [
       tile('today-in', 'Money in today', down('money'), inr(d.todayIn), 'Fees with late fee and tax, and other income', '/finance/transactions'),
-      tile('today-out', 'Money out today', down('money'), inr(d.todayOut), 'Salaries and expenses', '/finance/transactions'),
+      tile('today-out', 'Money out today', down('money'), inr(d.todayOut), 'Salaries, expenses and fee refunds', '/finance/transactions'),
       tile('month-net', 'Net cash movement this month', down('money'), inr(d.monthNet), `In ${inr(d.monthIn)} · out ${inr(d.monthOut)}`, '/finance/reports'),
       tile('cash', 'Cash in hand', down('cash'), noCash ? 'Not set' : inr(d.cashInHand), noCash ? 'No opening balance yet' : 'From the cash book, today', '/finance/cash-book'),
       tile('unpaid', 'Salaries unpaid this month', down('salaries'), String(d.unpaidSalaryCount ?? 0), inr(d.unpaidSalaryAmount), '/finance/payroll'),

@@ -238,6 +238,58 @@
   }
 }
 
+.refunds-scroll {
+  overflow-x: auto;
+}
+
+table.refunds {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  th,
+  td {
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+  }
+
+  th.num,
+  td.num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  tr.voided td {
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+  }
+
+  tr.voided td:last-child,
+  tr.voided td:nth-last-child(2) {
+    text-decoration: none;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px var(--space-2);
+    border-radius: 999px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+
+    &.tone-green {
+      background: var(--color-success-bg, #e7f6ec);
+      color: var(--color-success, #157347);
+    }
+
+    &.tone-red {
+      background: var(--color-danger-bg, #fdecec);
+      color: var(--color-danger, #b42318);
+    }
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
