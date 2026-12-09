@@ -88,6 +88,7 @@ namespace smss_api_db_layer.context
         public DbSet<TbFinanceAttachment> FinanceAttachments { get; set; } = null!;
         public DbSet<TbSchoolFinanceSettings> SchoolFinanceSettings { get; set; } = null!;
         public DbSet<TbCashTransfer> CashTransfers { get; set; } = null!;
+        public DbSet<TbFeeRefund> FeeRefunds { get; set; } = null!;
         // Transport (stage 1)
         public DbSet<LutVehicleType> LutVehicleTypes { get; set; } = null!;
         public DbSet<LutVehicleOwnership> LutVehicleOwnerships { get; set; } = null!;

@@ -141,6 +141,7 @@ namespace smss_api_service_layer.service
                     SalaryId = salary.SalaryId, SalaryAmount = salary.MonthlyAmount, Amount = amount, DifferenceNote = note,
                     PaymentDate = req.PaymentDate!.Value, PaymentMode = SalaryRules.CanonicalMode(req.PaymentMode)!,
                     Reference = Clean(req.Reference), Remarks = Clean(req.Remarks),
+                    EmployeeNameSnapshot = Name(e), DesignationSnapshot = e.DesignationName,   // what the slip will print, whatever the employee is called later
                     VoucherNumber = $"{prefix}{await _repo.GetMaxVoucherSequenceAsync(schoolId, prefix, ct) + 1:D4}",
                     Status = SalaryRules.Active, RecordedBy = userId, CreatedAt = now, UpdatedAt = now
                 };
@@ -232,7 +233,7 @@ namespace smss_api_service_layer.service
                 {
                     SalaryPaymentId = payment.SalaryPaymentId, VoucherNumber = payment.VoucherNumber, Month = payment.PeriodMonth, Year = payment.PeriodYear,
                     SchoolName = school.SchoolName, SchoolAddress = Address(school), SchoolPhone = school.MobileNumber, SchoolEmail = school.Email,
-                    EmployeeId = employee.EmployeeId, EmployeeName = Name(employee), DesignationName = employee.DesignationName, DateOfJoining = employee.DateOfJoining,
+                    EmployeeId = employee.EmployeeId, EmployeeName = payment.EmployeeNameSnapshot ?? Name(employee), DesignationName = payment.DesignationSnapshot ?? employee.DesignationName, DateOfJoining = employee.DateOfJoining,
                     SalaryAmount = payment.SalaryAmount, Amount = payment.Amount, DifferenceNote = payment.DifferenceNote,
                     PaymentDate = payment.PaymentDate, PaymentMode = payment.PaymentMode, Reference = payment.Reference
                 });

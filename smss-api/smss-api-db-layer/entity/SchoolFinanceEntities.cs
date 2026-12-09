@@ -43,6 +43,9 @@ namespace smss_api_db_layer.entity
         [Column("reference")][StringLength(100)] public string? Reference { get; set; }
         [Column("voucher_number")][StringLength(30)] public string VoucherNumber { get; set; } = null!;
         [Column("remarks")][StringLength(500)] public string? Remarks { get; set; }
+        /// <summary>The employee's name and designation AT THE TIME of payment (salary slips print from these). Null only on a row paid before script 36 was run on a database that has not been backfilled.</summary>
+        [Column("employee_name_snapshot")][StringLength(300)] public string? EmployeeNameSnapshot { get; set; }
+        [Column("designation_snapshot")][StringLength(100)] public string? DesignationSnapshot { get; set; }
         [Column("status")][StringLength(20)] public string Status { get; set; } = "Active";
         [Column("voided_by")] public long? VoidedBy { get; set; }
         [Column("voided_at")] public DateTime? VoidedAt { get; set; }

@@ -128,7 +128,7 @@ namespace smss_api_service_layer.dto
         public List<BulkPayItemRequest>? Items { get; set; }
     }
 
-    /// <summary>The printable slip of one paid salary. The amounts are the ones locked on the payment; the school header is the school's own record.</summary>
+    /// <summary>The printable slip of one paid salary. The amounts and the employee name and designation are the ones locked on the payment at the time it was paid; the school header is the school's own record.</summary>
     public class SalarySlipDto
     {
         public long SalaryPaymentId { get; set; }
