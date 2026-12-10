@@ -15,6 +15,9 @@ import { homeTimeLine } from '../../lib/busTimes';
 import { classLabel } from '../../lib/format';
 import { diffDays, formatShort, formatTime } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
+import { PlanNote } from '../lock/components';
+import { useIsOpen } from '../lock/queries';
+import { allLocked, STUDENT_HOME_FEATURES } from '../lock/rules';
 import { useDashboard, useHomework, useMyBus, useUnreadCount } from './queries';
 import { DueChip, LeaveStatusChip, SectionHeader } from './parts';
 import { YearBanner } from './YearBanner';
@@ -42,8 +45,9 @@ function Bell({ count, onPress }: { count: number; onPress: () => void }) {
 export function StudentHome() {
   const router = useRouter();
   const go = (path: string) => router.navigate(path as Href);
+  const open = useIsOpen();
   const dashboard = useDashboard();
-  const homework = useHomework();
+  const homework = useHomework(open('HOMEWORK'));
   const unread = useUnreadCount();
 
   const d = dashboard.data;
@@ -52,12 +56,12 @@ export function StudentHome() {
   const refreshing = dashboard.isRefetching || homework.isRefetching;
   const refresh = () => {
     void dashboard.refetch();
-    void homework.refetch();
-    void unread.refetch();
+    if (open('HOMEWORK')) void homework.refetch();
+    if (open('NOTICES')) void unread.refetch();
   };
 
   // The card's second line shows the approximate time when the school has set one. One request, no polling; if it fails or has nothing, the card is exactly as before.
-  const bus = useMyBus(false);
+  const bus = useMyBus(false, open('LIVE_TRACKING'));
   const busLine = bus.data?.assigned ? homeTimeLine([...(bus.data.buses ?? []), ...(bus.data.scheduled ?? [])]) : null;
 
   const classText = d ? classLabel(d.profile.className, d.profile.sectionName) : null;
@@ -72,30 +76,32 @@ export function StudentHome() {
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <HomeHeader subtitle={classText} classText={classText} trailing={<Bell count={unreadCount} onPress={() => go('/(student)/(tabs)/notices')} />} />
+      <HomeHeader subtitle={classText} classText={classText} trailing={open('NOTICES') ? <Bell count={unreadCount} onPress={() => go('/(student)/(tabs)/notices')} /> : undefined} />
       <YearBanner />
 
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {d && today ? (
           <>
-            {/* My bus: always offered (the screen says "not assigned" itself): where the school bus for the student's area is */}
-            <Pressable onPress={() => go('/(student)/bus')} accessibilityRole="button" accessibilityLabel="Where is my bus">
-              <Card style={styles.busRow}>
-                <View style={styles.busIcon}>
-                  <Icon name="map-pin" size={22} color={colors.primaryText} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="heading" style={{ fontSize: 15 }}>
-                    My bus
-                  </Text>
-                  <Text variant="small">{busLine ?? 'See where your school bus is'}</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color={colors.muted} />
-              </Card>
-            </Pressable>
+            {/* My bus: offered while Live Tracking is open (the screen says "not assigned" itself): where the school bus for the student's area is */}
+            {open('LIVE_TRACKING') ? (
+              <Pressable onPress={() => go('/(student)/bus')} accessibilityRole="button" accessibilityLabel="Where is my bus">
+                <Card style={styles.busRow}>
+                  <View style={styles.busIcon}>
+                    <Icon name="map-pin" size={22} color={colors.primaryText} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="heading" style={{ fontSize: 15 }}>
+                      My bus
+                    </Text>
+                    <Text variant="small">{busLine ?? 'See where your school bus is'}</Text>
+                  </View>
+                  <Icon name="chevron-right" size={20} color={colors.muted} />
+                </Card>
+              </Pressable>
+            ) : null}
 
             {/* Attendance summary */}
-            {d.attendance ? (
+            {!open('ATTENDANCE') ? null : d.attendance ? (
               <Pressable onPress={() => go('/(student)/attendance')} accessibilityRole="button" accessibilityLabel="Attendance details">
                 <Card style={{ gap: 12 }}>
                   <View style={styles.rowBetween}>
@@ -134,59 +140,63 @@ export function StudentHome() {
             )}
 
             {/* Today's classes */}
-            <Card style={{ gap: 8 }}>
-              <SectionHeader title="Today's classes" actionLabel="Timetable" onAction={() => go('/(student)/(tabs)/timetable')} />
-              {d.todayClasses.length === 0 ? (
-                <Text variant="small">No classes today.</Text>
-              ) : (
-                d.todayClasses.slice(0, 3).map((c) => (
-                  <View key={c.periodNumber} style={styles.classRow}>
-                    <View style={styles.badgeNum}>
-                      <Text variant="label" color={colors.primaryText} weight="bold">
-                        {c.periodNumber}
-                      </Text>
+            {open('TIMETABLE') ? (
+              <Card style={{ gap: 8 }}>
+                <SectionHeader title="Today's classes" actionLabel="Timetable" onAction={() => go('/(student)/(tabs)/timetable')} />
+                {d.todayClasses.length === 0 ? (
+                  <Text variant="small">No classes today.</Text>
+                ) : (
+                  d.todayClasses.slice(0, 3).map((c) => (
+                    <View key={c.periodNumber} style={styles.classRow}>
+                      <View style={styles.badgeNum}>
+                        <Text variant="label" color={colors.primaryText} weight="bold">
+                          {c.periodNumber}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="heading" style={{ fontSize: 15 }}>
+                          {c.subjectName}
+                        </Text>
+                        <Text variant="small">
+                          {c.teacherName} · {formatTime(c.startTime)} – {formatTime(c.endTime)}
+                        </Text>
+                      </View>
+                      {c.status === 'InProgress' ? <Chip label="Now" tone="primary" icon="play-circle" /> : null}
+                      {c.status === 'Completed' ? <Chip label="Done" tone="neutral" icon="check" /> : null}
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="heading" style={{ fontSize: 15 }}>
-                        {c.subjectName}
-                      </Text>
-                      <Text variant="small">
-                        {c.teacherName} · {formatTime(c.startTime)} – {formatTime(c.endTime)}
-                      </Text>
-                    </View>
-                    {c.status === 'InProgress' ? <Chip label="Now" tone="primary" icon="play-circle" /> : null}
-                    {c.status === 'Completed' ? <Chip label="Done" tone="neutral" icon="check" /> : null}
-                  </View>
-                ))
-              )}
-            </Card>
+                  ))
+                )}
+              </Card>
+            ) : null}
 
             {/* Homework due */}
-            <Card style={{ gap: 8 }}>
-              <SectionHeader title="Homework due" actionLabel="See all" onAction={() => go('/(student)/(tabs)/homework')} />
-              {homework.isPending ? (
-                <Skeleton height={40} />
-              ) : homework.isError ? (
-                <ErrorState message={messageOf(homework.error)} onRetry={() => void homework.refetch()} />
-              ) : dueSoon.length === 0 ? (
-                <Text variant="small">Nothing due. Enjoy the break!</Text>
-              ) : (
-                dueSoon.map((h) => (
-                  <View key={h.homeworkId} style={styles.hwRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
-                        {h.title}
-                      </Text>
-                      <Text variant="small">{h.subjectName}</Text>
+            {open('HOMEWORK') ? (
+              <Card style={{ gap: 8 }}>
+                <SectionHeader title="Homework due" actionLabel="See all" onAction={() => go('/(student)/(tabs)/homework')} />
+                {homework.isPending ? (
+                  <Skeleton height={40} />
+                ) : homework.isError ? (
+                  <ErrorState message={messageOf(homework.error)} onRetry={() => void homework.refetch()} />
+                ) : dueSoon.length === 0 ? (
+                  <Text variant="small">Nothing due. Enjoy the break!</Text>
+                ) : (
+                  dueSoon.map((h) => (
+                    <View key={h.homeworkId} style={styles.hwRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
+                          {h.title}
+                        </Text>
+                        <Text variant="small">{h.subjectName}</Text>
+                      </View>
+                      <DueChip dueDate={h.dueDate} today={today} />
                     </View>
-                    <DueChip dueDate={h.dueDate} today={today} />
-                  </View>
-                ))
-              )}
-            </Card>
+                  ))
+                )}
+              </Card>
+            ) : null}
 
             {/* Leave request status */}
-            {latestLeave ? (
+            {open('LEAVE') && latestLeave ? (
               <Card style={styles.leaveRow}>
                 <View style={{ flex: 1 }}>
                   <Text variant="heading" style={{ fontSize: 15 }}>
@@ -200,6 +210,8 @@ export function StudentHome() {
                 <LeaveStatusChip status={latestLeave.status} />
               </Card>
             ) : null}
+
+            {allLocked(open, STUDENT_HOME_FEATURES) ? <PlanNote title="That is everything for now" message="New things your school shares with you will appear here." /> : null}
           </>
         ) : (
           <Button title="Reload" variant="secondary" icon="refresh-cw" onPress={refresh} />

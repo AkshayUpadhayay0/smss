@@ -9,18 +9,20 @@ import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { colors } from '../../theme/tokens';
 import { cardChip, classLabel, rupees, unreadBadge } from './rules';
+import { useIsOpen } from '../lock/queries';
 import { useChildren, useUnread } from './queries';
 
 /** The parent's home: one card per linked child (even with one), the fee tile, and the Notices and Calendar buttons. Reads only /api/Family. */
 export function FamilyHome() {
   const router = useRouter();
+  const open = useIsOpen();
   const children = useChildren();
   const unread = useUnread();
   const data = children.data;
   const badge = unreadBadge(unread.data);
 
   return (
-    <Screen title="Your family" onRefresh={() => { void children.refetch(); void unread.refetch(); }} refreshing={children.isRefetching}>
+    <Screen title="Your family" onRefresh={() => { void children.refetch(); if (open('NOTICES')) void unread.refetch(); }} refreshing={children.isRefetching}>
       <QueryState
         loading={children.isPending}
         error={children.error}
@@ -29,33 +31,36 @@ export function FamilyHome() {
       >
         {data ? (
           <>
-            <Card style={[styles.tile, data.feeTile.allPaid ? styles.paid : styles.due]} accessibilityLabel={data.feeTile.allPaid ? 'Fees: paid' : `Fees due now ${rupees(data.feeTile.totalDueNow)}`}>
-              {data.feeTile.allPaid ? (
-                <>
-                  <Text variant="heading" weight="bold" color={colors.ink}>Fees: Paid</Text>
-                  <Text variant="small">Nothing is due right now for any of your children.</Text>
-                </>
-              ) : (
-                <>
-                  <Text variant="heading" weight="bold" color={colors.ink}>Fees due now: {rupees(data.feeTile.totalDueNow)}</Text>
-                  {(data.feeTile.totalEarlierYears ?? 0) > 0 ? <Text variant="body" weight="bold">Outstanding from earlier years: {rupees(data.feeTile.totalEarlierYears ?? 0)}</Text> : null}
-                  {data.feeTile.children.map((c) => (
-                    <Pressable key={c.studentId} onPress={() => router.push({ pathname: '/(family)/child/[studentId]', params: { studentId: c.studentId, tab: 'fees' } } as unknown as Href)} accessibilityRole="button" accessibilityLabel={`${c.fullName}, ${rupees(c.dueNow)} due`}>
-                      <Text variant="body">{c.fullName}: {rupees(c.dueNow)}{(c.earlierYears ?? 0) > 0 ? ` + ${rupees(c.earlierYears ?? 0)} from earlier years` : ''}</Text>
-                    </Pressable>
-                  ))}
-                </>
-              )}
-            </Card>
+            {open('FEES') ? (
+              <Card style={[styles.tile, data.feeTile.allPaid ? styles.paid : styles.due]} accessibilityLabel={data.feeTile.allPaid ? 'Fees: paid' : `Fees due now ${rupees(data.feeTile.totalDueNow)}`}>
+                {data.feeTile.allPaid ? (
+                  <>
+                    <Text variant="heading" weight="bold" color={colors.ink}>Fees: Paid</Text>
+                    <Text variant="small">Nothing is due right now for any of your children.</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text variant="heading" weight="bold" color={colors.ink}>Fees due now: {rupees(data.feeTile.totalDueNow)}</Text>
+                    {(data.feeTile.totalEarlierYears ?? 0) > 0 ? <Text variant="body" weight="bold">Outstanding from earlier years: {rupees(data.feeTile.totalEarlierYears ?? 0)}</Text> : null}
+                    {data.feeTile.children.map((c) => (
+                      <Pressable key={c.studentId} onPress={() => router.push({ pathname: '/(family)/child/[studentId]', params: { studentId: c.studentId, tab: 'fees' } } as unknown as Href)} accessibilityRole="button" accessibilityLabel={`${c.fullName}, ${rupees(c.dueNow)} due`}>
+                        <Text variant="body">{c.fullName}: {rupees(c.dueNow)}{(c.earlierYears ?? 0) > 0 ? ` + ${rupees(c.earlierYears ?? 0)} from earlier years` : ''}</Text>
+                      </Pressable>
+                    ))}
+                  </>
+                )}
+              </Card>
+            ) : null}
 
             {data.children.map((c) => {
               const chip = cardChip(c);
+              const showChip = !!c.chipState || open('ATTENDANCE'); // today's attendance, unless the chip says the child has left or passed out
               return (
                 <Pressable
                   key={c.studentId}
                   onPress={() => router.push({ pathname: '/(family)/child/[studentId]', params: { studentId: c.studentId } } as unknown as Href)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${c.fullName}, ${classLabel(c)}, ${chip.label}`}
+                  accessibilityLabel={`${c.fullName}, ${classLabel(c)}${showChip ? `, ${chip.label}` : ''}`}
                 >
                   <Card style={[styles.card, c.readOnly && styles.readOnly]}>
                     <Avatar name={c.fullName} size={52} />
@@ -64,9 +69,9 @@ export function FamilyHome() {
                       <Text variant="small">{c.studentId} · {classLabel(c)}{c.academicYearName ? ` · ${c.academicYearName}` : ''}</Text>
                       {c.yearNotice ? <Text variant="small" color={colors.warningText}>{c.yearNotice}</Text> : null}
                       <View style={styles.chips}>
-                        <Chip label={chip.label} tone={chip.tone} />
-                        {c.feeDueNow > 0 ? <Chip label={`Fee due ${rupees(c.feeDueNow)}`} tone="danger" /> : null}
-                        {(c.feeEarlierYears ?? 0) > 0 ? <Chip label={`Earlier years ${rupees(c.feeEarlierYears ?? 0)}`} tone="danger" /> : null}
+                        {showChip ? <Chip label={chip.label} tone={chip.tone} /> : null}
+                        {open('FEES') && c.feeDueNow > 0 ? <Chip label={`Fee due ${rupees(c.feeDueNow)}`} tone="danger" /> : null}
+                        {open('FEES') && (c.feeEarlierYears ?? 0) > 0 ? <Chip label={`Earlier years ${rupees(c.feeEarlierYears ?? 0)}`} tone="danger" /> : null}
                       </View>
                     </View>
                     <Icon name="chevron-right" size={20} color={colors.muted} />
@@ -79,15 +84,19 @@ export function FamilyHome() {
       </QueryState>
 
       <View style={styles.actions}>
-        <Pressable style={styles.action} onPress={() => router.push('/(family)/(tabs)/notices' as Href)} accessibilityRole="button" accessibilityLabel={badge ? `School Notifications, ${badge} unread` : 'School Notifications'}>
-          <Icon name="bell" size={20} color={colors.onPrimary} />
-          <Text weight="bold" color={colors.onPrimary}>School Notifications</Text>
-          {badge ? <View style={styles.badge}><Text variant="small" weight="bold" color={colors.danger}>{badge}</Text></View> : null}
-        </Pressable>
-        <Pressable style={styles.action} onPress={() => router.push('/(family)/(tabs)/calendar' as Href)} accessibilityRole="button" accessibilityLabel="Academic Calendar">
-          <Icon name="calendar" size={20} color={colors.onPrimary} />
-          <Text weight="bold" color={colors.onPrimary}>Academic Calendar</Text>
-        </Pressable>
+        {open('NOTICES') ? (
+          <Pressable style={styles.action} onPress={() => router.push('/(family)/(tabs)/notices' as Href)} accessibilityRole="button" accessibilityLabel={badge ? `School Notifications, ${badge} unread` : 'School Notifications'}>
+            <Icon name="bell" size={20} color={colors.onPrimary} />
+            <Text weight="bold" color={colors.onPrimary}>School Notifications</Text>
+            {badge ? <View style={styles.badge}><Text variant="small" weight="bold" color={colors.danger}>{badge}</Text></View> : null}
+          </Pressable>
+        ) : null}
+        {open('CALENDAR') ? (
+          <Pressable style={styles.action} onPress={() => router.push('/(family)/(tabs)/calendar' as Href)} accessibilityRole="button" accessibilityLabel="Academic Calendar">
+            <Icon name="calendar" size={20} color={colors.onPrimary} />
+            <Text weight="bold" color={colors.onPrimary}>Academic Calendar</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Screen>
   );

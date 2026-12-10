@@ -1,5 +1,10 @@
 import { TeacherMarks } from '../../../src/features/teacher/MarksTab';
+import { OnlyOpen } from '../../../src/features/lock/components';
 
 export default function MarksTab() {
-  return <TeacherMarks />;
+  return (
+    <OnlyOpen feature="ASSESSMENTS" home="/(teacher)/(tabs)">
+      <TeacherMarks />
+    </OnlyOpen>
+  );
 }

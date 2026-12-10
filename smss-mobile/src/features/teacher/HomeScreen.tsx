@@ -11,6 +11,9 @@ import { Text } from '../../components/Text';
 import { apiDayOfWeek, formatTime } from '../../lib/dates';
 import { classLabel } from '../../lib/format';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
+import { PlanNote } from '../lock/components';
+import { useIsOpen } from '../lock/queries';
+import { allLocked, TEACHER_HOME_FEATURES } from '../lock/rules';
 import { SectionHeader } from '../student/parts';
 import { distinctSectionCount, periodsForDay, splitLeave } from './derive';
 import { useMySections, useMyTimetable, useStudentLeave, useTeacherDashboard } from './queries';
@@ -35,27 +38,28 @@ function Tile({ icon, label, value }: { icon: 'users' | 'layers' | 'credit-card'
 export function TeacherHome() {
   const router = useRouter();
   const go = (path: string) => router.navigate(path as Href);
+  const open = useIsOpen();
   const dashboard = useTeacherDashboard();
-  const timetable = useMyTimetable();
+  const timetable = useMyTimetable(open('TIMETABLE'));
   const d = dashboard.data;
   const isClassTeacher = !!d && d.classTeacherOf.length > 0;
-  const mySections = useMySections(isClassTeacher);
-  const leave = useStudentLeave(isClassTeacher);
+  const showsAttendance = isClassTeacher && open('ATTENDANCE');
+  const showsLeave = isClassTeacher && open('LEAVE');
+  const mySections = useMySections(showsAttendance);
+  const leave = useStudentLeave(showsLeave);
 
   const refresh = () => {
     void dashboard.refetch();
-    void timetable.refetch();
-    if (isClassTeacher) {
-      void mySections.refetch();
-      void leave.refetch();
-    }
+    if (open('TIMETABLE')) void timetable.refetch();
+    if (showsAttendance) void mySections.refetch();
+    if (showsLeave) void leave.refetch();
   };
 
   const unavailable = new Set(d?.partsUnavailable ?? []);
   // "My periods today" comes from the teacher's own weekly timetable, filtered by the weekday of the SERVER's date.
   const todayDow = d ? apiDayOfWeek(d.today) : null;
   const periods = d && timetable.data && todayDow !== null && todayDow <= 6 ? periodsForDay(timetable.data, todayDow) : [];
-  const sectionCount = timetable.data ? distinctSectionCount(timetable.data) : null;
+  const sectionCount = open('TIMETABLE') && timetable.data ? distinctSectionCount(timetable.data) : null;
   const pendingLeave = leave.data ? splitLeave(leave.data).pending.length : null;
 
   return (
@@ -86,22 +90,24 @@ export function TeacherHome() {
                         <Text variant="title">{label}</Text>
                         {ms ? <Text variant="small">{ms.rosterCount} {ms.rosterCount === 1 ? 'student' : 'students'}</Text> : null}
                       </View>
-                      {markedToday === undefined ? null : markedToday ? (
+                      {!open('ATTENDANCE') || markedToday === undefined ? null : markedToday ? (
                         <Chip label="Marked today" tone="success" icon="check" />
                       ) : (
                         <Chip label="Not marked today" tone="warning" icon="alert-circle" />
                       )}
                     </View>
-                    {markedToday && d.classTeacherOf.length === 1 && d.presentToday !== null && d.absentToday !== null ? (
+                    {open('ATTENDANCE') && markedToday && d.classTeacherOf.length === 1 && d.presentToday !== null && d.absentToday !== null ? (
                       <Text variant="small">
                         Today: {d.presentToday} present · {d.absentToday} absent
                       </Text>
                     ) : null}
-                    <Button
-                      title={markedToday ? "Update today's attendance" : "Mark today's attendance"}
-                      icon="check-square"
-                      onPress={() => go(`/(teacher)/mark-attendance/${section.sectionId}`)}
-                    />
+                    {open('ATTENDANCE') ? (
+                      <Button
+                        title={markedToday ? "Update today's attendance" : "Mark today's attendance"}
+                        icon="check-square"
+                        onPress={() => go(`/(teacher)/mark-attendance/${section.sectionId}`)}
+                      />
+                    ) : null}
                   </Card>
                 );
               })
@@ -112,48 +118,50 @@ export function TeacherHome() {
               const tiles: React.ReactNode[] = [];
               if (!unavailable.has(PART_STUDENTS) && d.totalStudents !== null) tiles.push(<Tile key="students" icon="users" label="Students in your class" value={d.totalStudents} />);
               if (sectionCount !== null) tiles.push(<Tile key="sections" icon="layers" label="Sections you teach" value={sectionCount} />);
-              if (!unavailable.has(PART_FEES) && d.feePending !== null) tiles.push(<Tile key="fees" icon="credit-card" label="Students with fees pending" value={d.feePending} />);
+              if (open('FEES') && !unavailable.has(PART_FEES) && d.feePending !== null) tiles.push(<Tile key="fees" icon="credit-card" label="Students with fees pending" value={d.feePending} />);
               return tiles.length ? <View style={styles.tiles}>{tiles}</View> : null;
             })()}
 
             {/* My periods today */}
-            <Card style={{ gap: 8 }}>
-              <SectionHeader title="My periods today" />
-              {timetable.isPending ? (
-                <Text variant="small">Loading…</Text>
-              ) : timetable.isError ? (
-                <Button title="Retry" icon="refresh-cw" variant="secondary" onPress={() => void timetable.refetch()} />
-              ) : periods.length === 0 ? (
-                <Text variant="small">No classes today.</Text>
-              ) : (
-                periods.map((p) => (
-                  <View key={p.periodNumber} style={styles.periodRow} accessible accessibilityLabel={`Period ${p.periodNumber}, ${p.subjectName}, ${p.sectionLabel}, ${formatTime(p.startTime)} to ${formatTime(p.endTime)}`}>
-                    <View style={styles.num}>
-                      <Text variant="label" weight="bold" color={colors.primaryText}>
-                        {p.periodNumber}
+            {open('TIMETABLE') ? (
+              <Card style={{ gap: 8 }}>
+                <SectionHeader title="My periods today" />
+                {timetable.isPending ? (
+                  <Text variant="small">Loading…</Text>
+                ) : timetable.isError ? (
+                  <Button title="Retry" icon="refresh-cw" variant="secondary" onPress={() => void timetable.refetch()} />
+                ) : periods.length === 0 ? (
+                  <Text variant="small">No classes today.</Text>
+                ) : (
+                  periods.map((p) => (
+                    <View key={p.periodNumber} style={styles.periodRow} accessible accessibilityLabel={`Period ${p.periodNumber}, ${p.subjectName}, ${p.sectionLabel}, ${formatTime(p.startTime)} to ${formatTime(p.endTime)}`}>
+                      <View style={styles.num}>
+                        <Text variant="label" weight="bold" color={colors.primaryText}>
+                          {p.periodNumber}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text variant="heading" style={{ fontSize: 15 }}>
+                          {p.subjectName}
+                        </Text>
+                        <Text variant="small">
+                          {p.sectionLabel}
+                          {p.roomNo ? ` · Room ${p.roomNo}` : ''}
+                        </Text>
+                      </View>
+                      <Text variant="small" style={{ textAlign: 'right' }}>
+                        {formatTime(p.startTime)}
+                        {'\n'}
+                        {formatTime(p.endTime)}
                       </Text>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="heading" style={{ fontSize: 15 }}>
-                        {p.subjectName}
-                      </Text>
-                      <Text variant="small">
-                        {p.sectionLabel}
-                        {p.roomNo ? ` · Room ${p.roomNo}` : ''}
-                      </Text>
-                    </View>
-                    <Text variant="small" style={{ textAlign: 'right' }}>
-                      {formatTime(p.startTime)}
-                      {'\n'}
-                      {formatTime(p.endTime)}
-                    </Text>
-                  </View>
-                ))
-              )}
-            </Card>
+                  ))
+                )}
+              </Card>
+            ) : null}
 
             {/* Pending student leave (class teachers only) */}
-            {isClassTeacher ? (
+            {showsLeave ? (
               <Pressable onPress={() => go('/(teacher)/(tabs)/leave')} accessibilityRole="button" accessibilityLabel={pendingLeave === null ? 'Student leave' : `Student leave, ${pendingLeave} pending`}>
                 <Card style={styles.leaveRow}>
                   <View style={{ flex: 1 }}>
@@ -169,6 +177,8 @@ export function TeacherHome() {
                 </Card>
               </Pressable>
             ) : null}
+
+            {allLocked(open, TEACHER_HOME_FEATURES) ? <PlanNote title="Your home screen is ready" message="The other modules are not part of your school's current plan." /> : null}
           </>
         ) : null}
       </QueryState>

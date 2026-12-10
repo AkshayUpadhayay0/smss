@@ -97,13 +97,14 @@ describe('web links', () => {
 
 describe('child tabs when the school has Examinations locked', () => {
   const values = (open: string[] | undefined) => childTabs(open).map((t) => t.value);
+  const allButExams = ['ATTENDANCE', 'HOMEWORK', 'TIMETABLE', 'FEES', 'LEAVE'];
 
   it('hides Exams and Report cards from the parent, and nothing else', () => {
-    expect(values([])).toEqual(['profile', 'attendance', 'homework', 'timetable', 'fees', 'leave']);
+    expect(values(allButExams)).toEqual(['profile', 'attendance', 'homework', 'timetable', 'fees', 'leave']);
   });
 
   it('shows every tab when the feature is open, or the list is not known', () => {
-    expect(values(['EXAMINATIONS'])).toHaveLength(8);
+    expect(values([...allButExams, 'EXAMINATIONS'])).toHaveLength(8);
     expect(values(undefined)).toHaveLength(8);
   });
 });

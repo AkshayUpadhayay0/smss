@@ -1,5 +1,5 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -11,20 +11,30 @@ import { SessionProvider, useSession } from '../src/auth/session';
 import { env } from '../src/config/env';
 import { ApiError } from '../src/api/errors';
 import { PushBanner } from '../src/components/PushBanner';
+import { onLockRefusal, refreshLocksThenFocus } from '../src/features/lock/refresh';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // React Query's focus = the app coming back to the foreground, so a student who opens the app the next morning sees fresh data (and the new server date).
-function useAppFocus() {
+function useAppFocus(client: QueryClient) {
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const sub = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        focusManager.setFocused(false);
+        return;
+      }
+      // the school's feature list first, so a screen locked while the app was away asks for nothing
+      void refreshLocksThenFocus(client, () => focusManager.setFocused(AppState.currentState === 'active'));
+    });
     return () => sub.remove();
-  }, []);
+  }, [client]);
 }
 
 function makeQueryClient() {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: (error) => onLockRefusal(client, error) }),
+    mutationCache: new MutationCache({ onError: (error) => onLockRefusal(client, error) }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -33,6 +43,7 @@ function makeQueryClient() {
       },
     },
   });
+  return client;
 }
 
 function RootStack() {
@@ -85,7 +96,7 @@ function Gate() {
 
 export default function RootLayout() {
   const [queryClient] = useState(makeQueryClient);
-  useAppFocus();
+  useAppFocus(queryClient);
 
   // A missing / non-HTTPS API URL is a build mistake: say so plainly instead of failing on the first request.
   let configError: string | null = null;

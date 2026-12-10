@@ -14,7 +14,7 @@ export const teacherKeys = {
 };
 
 export const useTeacherDashboard = () => useQuery({ queryKey: teacherKeys.dashboard, queryFn: teacher.getTeacherDashboard });
-export const useMyTimetable = () => useQuery({ queryKey: teacherKeys.timetable, queryFn: teacher.getMyTimetable });
+export const useMyTimetable = (enabled = true) => useQuery({ queryKey: teacherKeys.timetable, queryFn: teacher.getMyTimetable, enabled });
 export const useMySections = (enabled = true) => useQuery({ queryKey: teacherKeys.mySections, queryFn: teacher.getMySections, enabled });
 export const useMyHomework = () => useQuery({ queryKey: teacherKeys.homework, queryFn: teacher.getMyHomework });
 export const useAssessmentTypes = () => useQuery({ queryKey: teacherKeys.types, queryFn: teacher.getAssessmentTypes, staleTime: 5 * 60_000 });

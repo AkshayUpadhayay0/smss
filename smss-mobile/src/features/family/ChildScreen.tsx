@@ -14,7 +14,8 @@ import { Text } from '../../components/Text';
 import { formatFull, formatShort } from '../../lib/dates';
 import { openReportCardPdf } from '../../lib/attachments';
 import { colors, MIN_TOUCH } from '../../theme/tokens';
-import { useAttendance, useChildren, useExams, useFees, useHomework, useLeave, useOpenFeatures, useProfile, useReceipt, useReportCards, useTimetable } from './queries';
+import { useAttendance, useChildren, useExams, useFees, useHomework, useLeave, useProfile, useReceipt, useReportCards, useTimetable } from './queries';
+import { useIsOpen, useOpenFeatures } from '../lock/queries';
 import { CHILD_TABS, childTabs, classLabel, lastThirtyDays, readOnlyBanner, rupees, tabNotice, type ChildTab } from './rules';
 
 /** One child's read-only dashboard: a header with a child switcher, the read-only banner, and a tab per area. A tab asks the server only while it is open. */
@@ -210,22 +211,27 @@ function ReportsTab({ id }: { id: string }) {
 
 function FeesTab({ id }: { id: string }) {
   const q = useFees(id);
+  const receiptsOnly = !useIsOpen()('FEES'); // locked: what was already paid, and nothing about what is owed
   const [receiptId, setReceiptId] = useState<number | null>(null);
   const f = q.data;
   return (
-    <QueryState loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} empty={f && !f.hasFees && !((f.earlierYearsOutstanding ?? 0) > 0) ? { title: 'No fees', message: 'No fees have been set for this child yet.', icon: 'credit-card' } : null}>
+    <QueryState loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} empty={!f ? null : receiptsOnly ? (f.payments.length === 0 ? { title: 'No receipts', message: 'There are no receipts for this child.', icon: 'file-text' } : null) : !f.hasFees && !((f.earlierYearsOutstanding ?? 0) > 0) ? { title: 'No fees', message: 'No fees have been set for this child yet.', icon: 'credit-card' } : null}>
       {f ? (
         <>
-          {(f.earlierYearsOutstanding ?? 0) > 0 ? (
+          {!receiptsOnly && (f.earlierYearsOutstanding ?? 0) > 0 ? (
             <Card accessibilityLabel={`Outstanding from earlier years ${rupees(f.earlierYearsOutstanding ?? 0)}`}>
               <Text weight="bold" color={colors.ink}>Outstanding from earlier years: {rupees(f.earlierYearsOutstanding ?? 0)}</Text>
               {(f.earlierYears ?? []).map((y) => (<Text key={y.academicYearId} variant="small">{y.academicYearName}: {rupees(y.outstanding)}</Text>))}
             </Card>
           ) : null}
-          <Card><Text weight="bold" color={colors.ink}>{f.overallStatus}</Text><Text>Total {rupees(f.totalDue)} · Paid {rupees(f.totalPaid)} · Balance {rupees(f.balance)}</Text></Card>
-          <Text weight="bold" color={colors.ink}>Instalments</Text>
-          {f.dues.map((d) => (<Card key={d.dueDate + d.feeTypeName} style={styles.line}><View style={{ flex: 1 }}><Text>{d.feeTypeName}</Text><Text variant="small">Due {formatShort(d.dueDate)} · {rupees(d.amountPaid)} of {rupees(d.amountDue)}</Text></View><Chip label={d.status} tone={d.status === 'Paid' ? 'success' : d.status === 'Overdue' ? 'danger' : 'neutral'} /></Card>))}
-          <Text weight="bold" color={colors.ink}>Payments and receipts</Text>
+          {receiptsOnly ? null : (
+            <>
+              <Card><Text weight="bold" color={colors.ink}>{f.overallStatus}</Text><Text>Total {rupees(f.totalDue)} · Paid {rupees(f.totalPaid)} · Balance {rupees(f.balance)}</Text></Card>
+              <Text weight="bold" color={colors.ink}>Instalments</Text>
+              {f.dues.map((d) => (<Card key={d.dueDate + d.feeTypeName} style={styles.line}><View style={{ flex: 1 }}><Text>{d.feeTypeName}</Text><Text variant="small">Due {formatShort(d.dueDate)} · {rupees(d.amountPaid)} of {rupees(d.amountDue)}</Text></View><Chip label={d.status} tone={d.status === 'Paid' ? 'success' : d.status === 'Overdue' ? 'danger' : 'neutral'} /></Card>))}
+            </>
+          )}
+          <Text weight="bold" color={colors.ink}>{receiptsOnly ? 'Receipts' : 'Payments and receipts'}</Text>
           {f.payments.length === 0 ? <Text variant="small">No payment has been made yet.</Text> : null}
           {f.payments.map((p) => (
             <Card key={p.receiptNumber} style={{ gap: 4 }}>

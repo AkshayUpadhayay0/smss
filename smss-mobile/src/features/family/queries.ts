@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as family from '../../api/family';
-import { getOpenFeatures } from '../../api/features';
+import { useIsOpen } from '../lock/queries';
 
 // One place for the parent app's query keys and hooks. The cache is cleared on sign-in / sign-out (src/auth/session.tsx), so keys need no user id.
 export const familyKeys = {
@@ -11,10 +11,13 @@ export const familyKeys = {
   child: (id: string, part: string, ...extra: string[]) => ['family', 'child', id, part, ...extra] as const,
 };
 
-export const useOpenFeatures = () => useQuery({ queryKey: ['features', 'open'], queryFn: getOpenFeatures });
 export const useChildren = () => useQuery({ queryKey: familyKeys.children, queryFn: family.getChildren });
 export const useNotices = () => useQuery({ queryKey: familyKeys.notices, queryFn: family.getNotices });
-export const useUnread = () => useQuery({ queryKey: familyKeys.unread, queryFn: family.getUnreadNotices });
+/** Asks nothing while Notices is locked. */
+export const useUnread = () => {
+  const open = useIsOpen();
+  return useQuery({ queryKey: familyKeys.unread, queryFn: family.getUnreadNotices, enabled: open('NOTICES') });
+};
 export const useCalendar = (from: string, to: string) => useQuery({ queryKey: familyKeys.calendar(from, to), queryFn: () => family.getCalendar(from, to) });
 
 export const useProfile = (id: string) => useQuery({ queryKey: familyKeys.child(id, 'profile'), queryFn: () => family.getProfile(id) });

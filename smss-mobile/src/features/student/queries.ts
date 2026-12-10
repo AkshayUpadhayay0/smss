@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as student from '../../api/student';
+import { useIsOpen } from '../lock/queries';
 
 // One place for the student app's query keys and hooks. The cache is cleared on sign-in / sign-out (src/auth/session.tsx), so keys need no user id.
 export const studentKeys = {
@@ -16,11 +17,15 @@ export const studentKeys = {
 
 export const useStudentYear = () => useQuery({ queryKey: studentKeys.year, queryFn: student.getStudentYear });
 export const useDashboard = () => useQuery({ queryKey: studentKeys.dashboard, queryFn: student.getDashboard });
-export const useHomework = () => useQuery({ queryKey: studentKeys.homework, queryFn: student.getHomework });
+export const useHomework = (enabled = true) => useQuery({ queryKey: studentKeys.homework, queryFn: student.getHomework, enabled });
 export const useMarks = () => useQuery({ queryKey: studentKeys.marks, queryFn: student.getMarks });
 export const useTimetable = () => useQuery({ queryKey: studentKeys.timetable, queryFn: student.getTimetable });
 export const useNotices = () => useQuery({ queryKey: studentKeys.notices, queryFn: student.getNotices });
-export const useUnreadCount = () => useQuery({ queryKey: studentKeys.unread, queryFn: student.getUnreadCount });
+/** Asks nothing while Notices is locked. */
+export const useUnreadCount = () => {
+  const open = useIsOpen();
+  return useQuery({ queryKey: studentKeys.unread, queryFn: student.getUnreadCount, enabled: open('NOTICES') });
+};
 export const useOwnAttendance = (from: string, to: string, enabled = true) =>
   useQuery({ queryKey: studentKeys.attendance(from, to), queryFn: () => student.getOwnAttendance(from, to), enabled });
 
@@ -34,5 +39,5 @@ export function useServerToday() {
  * The student's bus. Polled every `pollSeconds` ONLY while the screen is focused (and, through react-query's focus manager, only while the app is in the foreground);
  * the answer is never reused for long: a position older than a few seconds is stale news.
  */
-export const useMyBus = (pollSeconds: number | false) =>
-  useQuery({ queryKey: studentKeys.bus, queryFn: student.getMyBus, refetchInterval: pollSeconds === false ? false : pollSeconds * 1000, staleTime: 0, gcTime: 60_000 });
+export const useMyBus = (pollSeconds: number | false, enabled = true) =>
+  useQuery({ queryKey: studentKeys.bus, queryFn: student.getMyBus, enabled, refetchInterval: pollSeconds === false ? false : pollSeconds * 1000, staleTime: 0, gcTime: 60_000 });

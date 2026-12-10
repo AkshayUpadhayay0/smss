@@ -22,6 +22,8 @@ export class ApiError extends Error {
     /** Safe to show to the user: either the server's own message for a 4xx, or a generic one. Never a stack trace or raw body. */
     message: string,
     public readonly status: number | null = null,
+    /** The server's machine-readable code, when it sends one (only FEATURE_LOCKED today). */
+    public readonly code: string | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -42,7 +44,7 @@ function firstValidationMessage(data: unknown): string | null {
  * a 5xx or an unreadable body gets the generic text. Nothing from the body is ever logged.
  */
 export function toApiError(status: number, body: unknown): ApiError {
-  const env = body && typeof body === 'object' ? (body as { message?: unknown; data?: unknown }) : {};
+  const env = body && typeof body === 'object' ? (body as { message?: unknown; data?: unknown; code?: unknown }) : {};
   const serverMessage = typeof env.message === 'string' && env.message.trim() ? env.message.trim() : null;
 
   if (status === 403 && serverMessage?.startsWith(PASSWORD_CHANGE_PREFIX)) {
@@ -58,7 +60,7 @@ export function toApiError(status: number, body: unknown): ApiError {
     case 401:
       return new ApiError('unauthorized', serverMessage ?? 'Your session has expired. Please sign in again.', status);
     case 403:
-      return new ApiError('forbidden', serverMessage ?? "You don't have permission to do that.", status);
+      return new ApiError('forbidden', serverMessage ?? "You don't have permission to do that.", status, typeof env.code === 'string' ? env.code : null);
     case 404:
       return new ApiError('not_found', serverMessage ?? 'We could not find that.', status);
     case 409:

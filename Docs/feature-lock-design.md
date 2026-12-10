@@ -2,7 +2,7 @@
 
 Round 1 (seven paid features) built 10 Dec 2026. Round 2 (every school module lockable, per-school override) agreed the same day, branch `10Dec`. Investigations: `Docs/feature-lock-phase1.md`, `Docs/feature-lock-extension-report.md`.
 
-**Round 2 progress:** (1) database and API: **done**. (2) Super Admin card and menu: **done**. (3) dashboards and shared screens: **done**. (4) mobile: not yet.
+**Round 2 progress:** (1) database and API: **done**. (2) Super Admin card and menu: **done**. (3) dashboards and shared screens: **done**. (4) mobile: **done** (not yet run on a device or released).
 
 ## What it does
 
@@ -112,7 +112,17 @@ The confirmation before a lock, a trial on an open feature, "Use default" (when 
 - **Still shown with Fees locked, on purpose:** the unpaid-dues blocks on Promotion, Student Leaving and Transfer Certificates (the server enforces them, and the override is needed), and the class fee preview on the admission forms.
 - `features/dashboard/all-locked.spec.ts` opens each web role's screens with everything locked and fails on any other API call, link into a locked screen or error text.
 - The route list is in one place: `smss-web/src/app/core/config/features.ts`. If the web cannot read the school's list, screens stay as they are and the API still refuses.
-- Mobile: the parent's Exams and Report cards tabs and the School Admin's expense and net cards are hidden.
+
+## Mobile app
+
+The code is in `smss-mobile/src/features/lock/`.
+
+- **When the list is read:** at launch (a role's screens wait for it) and on every resume, before any screen refreshes. If a call is refused because a lock changed while the app was in front, the list is read again at once. If the list cannot be read, screens stay as they are and the API still refuses.
+- **Teacher, student, parent:** locked tabs, cards, buttons and chips are hidden, their routes lead back to Home, and their APIs are not called. A Home with nothing left says so calmly.
+- **Fees locked:** the parent's child page has a Receipts tab with existing receipts only; no fee tile, due chips or instalments.
+- **Live Tracking locked (driver):** no start, resume or location setup. A running trip can be ended. When the app learns of the lock it stops sending the location; the trip stays open until the driver ends it.
+- **Students:** My bus is hidden with Live Tracking locked.
+- **School Admin (mobile):** only the expense and net cards follow the lock (Finance); the other cards are not hidden yet.
 
 ## Adding or moving something
 
@@ -125,4 +135,5 @@ A new controller needs `[RequireFeature]` or a place on the never-locked list in
 - The employee joining-date check can ask for a salary payment to be voided first, which is not possible while Finance is locked.
 - Transfer Certificates need a leaving or promotion outcome. If Student Leaving and Promotion are both locked, only outcomes recorded earlier qualify.
 - Examinations locked: students and parents also lose report cards that were already published, until it is unlocked.
-- Mobile apps installed before this change do not know the lock: the parent's two tabs show the refusal message and the money cards read "Unavailable" until the app is updated.
+- Mobile apps installed before this change do not know the lock: locked screens show the refusal message and the money cards read "Unavailable" until the app is updated. Nothing has been released yet.
+- The location call of a running trip uses the trip's own token, which the lock does not check: an app that has not learned of the lock (or an older app) keeps sending, and the server keeps the latest position. Nobody can view it while Live Tracking is locked.

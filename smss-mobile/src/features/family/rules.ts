@@ -1,4 +1,5 @@
 import type { ChipState, FamilyChild } from '../../api/family';
+import { openIn, type FeatureCode } from '../lock/rules';
 
 // Pure wording and rules for the parent screens (unit-tested). Nothing here touches the network or a native module.
 
@@ -14,10 +15,15 @@ export const CHILD_TABS = [
 ] as const;
 export type ChildTab = (typeof CHILD_TABS)[number]['value'];
 
-/** Exams and report cards belong to Examinations: a parent does not see them while it is locked. Until the server has said so (or if it cannot be asked) every tab shows. */
-export function childTabs(openFeatures: readonly string[] | undefined) {
-  const locked = !!openFeatures && !openFeatures.includes('EXAMINATIONS');
-  return CHILD_TABS.filter((t) => !locked || (t.value !== 'exams' && t.value !== 'reports'));
+// The child tabs that belong to a feature. Profile always shows, and so does Fees: with Fees locked it holds the existing receipts only.
+const CHILD_TAB_FEATURE: Partial<Record<ChildTab, FeatureCode>> = { attendance: 'ATTENDANCE', homework: 'HOMEWORK', timetable: 'TIMETABLE', exams: 'EXAMINATIONS', reports: 'EXAMINATIONS', leave: 'LEAVE' };
+
+export function childTabs(openFeatures: readonly string[] | undefined): { value: ChildTab; label: string }[] {
+  const open = openIn(openFeatures);
+  return CHILD_TABS.filter((t) => {
+    const code = CHILD_TAB_FEATURE[t.value];
+    return !code || open(code);
+  }).map((t) => ({ value: t.value, label: t.value === 'fees' && !open('FEES') ? 'Receipts' : t.label }));
 }
 
 export function chipLabel(state: ChipState): string {

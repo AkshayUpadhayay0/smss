@@ -35,6 +35,14 @@ export function deriveDutyView(input: { serverOnDuty: boolean; serviceRunning: b
   return stopped ? { kind: 'ENDED', reason: stopped } : { kind: 'OFF' };
 }
 
+/**
+ * Which duty buttons the Home screen offers. With Live Tracking locked a trip that is open can only be ENDED: no start, no resume, no location setup.
+ */
+export function dutyActions(view: DutyView, trackingOpen: boolean): { start: boolean; resume: boolean; end: boolean; setup: boolean } {
+  const onDuty = view.kind === 'SHARING' || view.kind === 'NOT_SHARING';
+  return { start: trackingOpen && !onDuty, resume: trackingOpen && view.kind === 'NOT_SHARING', end: onDuty, setup: trackingOpen };
+}
+
 /** null when "Mark today's attendance" can be pressed; otherwise the plain-words reason it is disabled. */
 export function startBlockedMessage(me: Pick<DriverMe, 'canStartDuty' | 'startBlockedReason'> | null | undefined, perms: PermSnapshot | null, androidApi: number): string | null {
   if (!me) return 'Loading your details…';

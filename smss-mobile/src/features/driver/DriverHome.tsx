@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { messageOf } from '../../api/errors';
+import { ApiError, messageOf } from '../../api/errors';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
@@ -12,10 +12,13 @@ import { QueryState } from '../../components/QueryState';
 import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { colors, spacing } from '../../theme/tokens';
+import { PlanNote } from '../lock/components';
+import { useIsOpen } from '../lock/queries';
+import { onLockRefusal } from '../lock/refresh';
 import { SIGN_OUT_ON_DUTY_WARNING, STOP_MESSAGES } from './copy';
 import { onSessionEnded } from '../../auth/session';
 import { abandonDuty, endDuty, startDuty, stopSharing } from './duty';
-import { deriveDutyView, formatClock, lastSentText, startBlockedMessage, STATUS_HELP, STATUS_TEXT, type DutyStatus } from './dutyView';
+import { deriveDutyView, dutyActions, formatClock, lastSentText, startBlockedMessage, STATUS_HELP, STATUS_TEXT, type DutyStatus } from './dutyView';
 import { dutyStore } from './nativeStore';
 import { canShareLocation, gateFor } from './permissions';
 import { androidApi } from './permissionsNative';
@@ -31,6 +34,7 @@ const STATUS_TONE: Record<DutyStatus, 'success' | 'warning' | 'neutral'> = { LIV
 export function DriverHome() {
   const router = useRouter();
   const qc = useQueryClient();
+  const tracking = useIsOpen()('LIVE_TRACKING');
   const me = useDriverMe();
   const running = useServiceRunning();
   const stopped = useStoppedReason();
@@ -42,6 +46,7 @@ export function DriverHome() {
   const serverOnDuty = !!d?.duty.onDuty;
   const serviceRunning = !!running.data;
   const view = deriveDutyView({ serverOnDuty, serviceRunning, stopped: stopped.data ?? null });
+  const actions = dutyActions(view, tracking);
   const gate = disclosure.data !== undefined && perms.data ? gateFor(disclosure.data, perms.data, androidApi) : null;
   const canShare = !!perms.data && canShareLocation(perms.data, androidApi);
 
@@ -52,19 +57,27 @@ export function DriverHome() {
     }
   }, [d, serviceRunning, busy, qc]);
 
+  // Live Tracking was locked: stop sending the location. The trip stays open on the server until the driver ends it.
+  useEffect(() => {
+    if (!tracking && serviceRunning && busy === null) {
+      void stopSharing().then(() => qc.invalidateQueries({ queryKey: driverKeys.sharing }));
+    }
+  }, [tracking, serviceRunning, busy, qc]);
+
   const refreshAll = async () => {
     await Promise.all([me.refetch(), running.refetch(), stopped.refetch(), perms.refetch()]);
   };
 
   // First run: the disclosure comes first, before any permission prompt. "Not now" skips it for this run only.
-  if (disclosure.data === false && !setupSkipped()) return <Redirect href={'/(driver)/disclosure' as Href} />;
+  if (tracking && disclosure.data === false && !setupSkipped()) return <Redirect href={'/(driver)/disclosure' as Href} />;
 
   async function onStart() {
     setBusy('start');
     try {
       await startDuty();
     } catch (e) {
-      Alert.alert('Could not start duty', messageOf(e)); // the server's own words for a 409 ("No vehicle is assigned to you...")
+      if (e instanceof ApiError && e.code === 'FEATURE_LOCKED') onLockRefusal(qc, e); // locked while the app was open: the button goes away
+      else Alert.alert('Could not start duty', messageOf(e)); // the server's own words for a 409 ("No vehicle is assigned to you...")
     } finally {
       await refreshAll();
       setBusy(null);
@@ -170,17 +183,17 @@ export function DriverHome() {
                   <Text variant="body" color={colors.ink}>
                     {since ? `On duty since ${since}` : 'On duty'}
                   </Text>
-                  {d.duty.status ? (
+                  {tracking && d.duty.status ? (
                     <View style={{ gap: 4 }}>
                       <Chip label={STATUS_TEXT[d.duty.status]} tone={STATUS_TONE[d.duty.status]} />
                       <Text variant="small">{STATUS_HELP[d.duty.status]}</Text>
                     </View>
                   ) : null}
-                  <Text variant="small">{lastSentText(d.duty.lastSentAgeSeconds)}</Text>
+                  <Text variant="small">{tracking ? lastSentText(d.duty.lastSentAgeSeconds) : 'This phone is not sending its location. End your duty when you finish.'}</Text>
                 </>
               ) : null}
 
-              {view.kind === 'NOT_SHARING' ? (
+              {actions.resume ? (
                 <View style={styles.notice} accessibilityRole="alert">
                   <Text variant="label" weight="semibold" color={colors.warningText}>
                     Location sharing stopped. Resume?
@@ -204,14 +217,11 @@ export function DriverHome() {
               ) : null}
             </Card>
 
-            {view.kind === 'SHARING' ? (
-              <Button title="End duty" icon="square" variant="danger" loading={busy === 'end'} disabled={busy !== null} onPress={onEnd} />
-            ) : view.kind === 'NOT_SHARING' ? (
-              <View style={{ gap: spacing.md }}>
-                <Button title="Resume sharing" icon="play" loading={busy === 'start'} disabled={busy !== null || !canShare} onPress={() => void onStart()} />
-                <Button title="End duty" icon="square" variant="danger" loading={busy === 'end'} disabled={busy !== null} onPress={onEnd} />
-              </View>
-            ) : (
+            {actions.resume ? (
+              <Button title="Resume sharing" icon="play" loading={busy === 'start'} disabled={busy !== null || !canShare} onPress={() => void onStart()} />
+            ) : null}
+            {actions.end ? <Button title="End duty" icon="square" variant="danger" loading={busy === 'end'} disabled={busy !== null} onPress={onEnd} /> : null}
+            {actions.start ? (
               <View style={{ gap: spacing.sm }}>
                 <Button
                   title="Mark today's attendance"
@@ -228,9 +238,11 @@ export function DriverHome() {
                   <Text variant="small">{"Starts your duty and shares this vehicle's location until you tap End duty."}</Text>
                 )}
               </View>
-            )}
+            ) : null}
 
-            {gate && gate !== 'ready' ? (
+            {!actions.setup ? (
+              actions.end ? null : <PlanNote title="No trips to start" message="Live tracking is not part of your school's current plan." />
+            ) : gate && gate !== 'ready' ? (
               <Button
                 title="Set up location sharing"
                 icon="settings"

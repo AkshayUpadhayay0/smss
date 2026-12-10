@@ -131,6 +131,10 @@ Render real API data only; a screen that has fewer fields than a design shows fe
 - Day rollover: a long session can cross midnight; re-read the server's "today" (`/api/StudentDashboard`) instead of reusing one saved earlier.
 
 
+## Per-school feature lock (`../Docs/feature-lock-design.md`, "Mobile app")
+`src/features/lock/`: `rules.ts` (which tabs belong to which feature), `queries.ts` (`useIsOpen`), `components.tsx` (`FeatureReady` in each role's `_layout`, `OnlyOpen` around a locked route, `PlanNote`), `refresh.ts` (read at launch and on resume).
+A new screen or card of a lockable feature must be hidden AND its query switched off (`enabled`) when locked; note `refetch()` fetches even a disabled query, so guard it too. Driver: with Live Tracking locked a trip can only be ended (`dutyActions`).
+
 ## Driver duty (live location) — Stage B
 The DRIVER role (a `tb_users` login with role "Driver", `org_user_id` = `tb_drivers.driver_id`) gets its own app: `app/(driver)` + `src/features/driver/`.
 Home shows the vehicle, areas and the duty state; **Mark today's attendance** starts a duty session and location sharing; **End duty** stops it.
