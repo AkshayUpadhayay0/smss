@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FEATURES } from '../../../../core/config/features';
+import { FEATURES, FeatureCode } from '../../../../core/config/features';
 import { FeatureService } from '../../../../core/services/feature.service';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -15,6 +15,16 @@ export const CHILD_TABS = [
   { key: 'exams', label: 'Exams' }, { key: 'reports', label: 'Report cards' }, { key: 'fees', label: 'Fees' }, { key: 'leave', label: 'Leave' },
 ] as const;
 export type ChildTab = (typeof CHILD_TABS)[number]['key'];
+
+/** The feature each tab belongs to. */
+const TAB_FEATURES: Partial<Record<ChildTab, FeatureCode>> = {
+  attendance: FEATURES.ATTENDANCE,
+  homework: FEATURES.HOMEWORK,
+  timetable: FEATURES.TIMETABLE,
+  exams: FEATURES.EXAMINATIONS,
+  reports: FEATURES.EXAMINATIONS,
+  leave: FEATURES.LEAVE,
+};
 
 /** One child's read-only dashboard, with a header switcher to move between children. A tab asks the server only when it is opened. The route carries the child id and the tab; the id is never put anywhere else. */
 @Component({
@@ -80,8 +90,11 @@ export class ChildDashboardComponent implements OnInit {
   readonly studentId = input.required<string>();
   readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
 
-  /** Exams and report cards belong to Examinations: a parent does not see them at all while it is locked. */
-  protected readonly tabs = computed(() => CHILD_TABS.filter((t) => (t.key !== 'exams' && t.key !== 'reports') || !this.features.isLocked(FEATURES.EXAMINATIONS)));
+  /** A parent does not see the tab of a locked feature at all. Profile always shows; Fees stays because the receipts stay reachable. */
+  protected readonly tabs = computed(() => CHILD_TABS.filter((t) => {
+    const feature = TAB_FEATURES[t.key];
+    return !feature || !this.features.isLocked(feature);
+  }));
   protected readonly siblings = signal<FamilyChildCard[]>([]);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);

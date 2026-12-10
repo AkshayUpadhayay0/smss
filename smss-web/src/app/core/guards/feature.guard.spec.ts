@@ -71,8 +71,16 @@ describe('featureGuard', () => {
   it('knows which screens belong to which feature', () => {
     expect(featureForUrl('/finance/expenses?month=2026-12')).toBe(FEATURES.FINANCE);
     expect(featureForUrl('/examinations')).toBe(FEATURES.EXAMINATIONS);
-    expect(featureForUrl('/fee-setup/fee-types')).toBeNull();
-    expect(featureForUrl('/assessments/my')).toBeNull();
+    expect(featureForUrl('/fee-setup/fee-types')).toBe(FEATURES.FEE_SETUP);
+    expect(featureForUrl('/transport/live')).toBe(FEATURES.LIVE_TRACKING);
+    expect(featureForUrl('/transport/areas')).toBe(FEATURES.TRANSPORT);
+    expect(featureForUrl('/students/import')).toBe(FEATURES.STUDENTS);
+    expect(featureForUrl('/family/calendar')).toBe(FEATURES.CALENDAR);
+    expect(featureForUrl('/assessments/my')).toBe(FEATURES.ASSESSMENTS);
+    // The student list and profile stay readable, and the receipts reachable, whatever is locked.
+    for (const url of ['/dashboard', '/school-profile', '/school-setup/periods', '/students', '/students/DPS001ST001', '/my-fees', '/my-student-profile']) {
+      expect(featureForUrl(url), url).toBeNull();
+    }
     expect(featureForUrl('/financeX')).toBeNull();
   });
 
@@ -83,7 +91,7 @@ describe('featureGuard', () => {
 
   it('lets an open feature and an unrelated page through', async () => {
     setUp(['School Admin']);
-    expect(await visit('/finance/expenses', ['FINANCE'])).toBe('/finance/expenses');
+    expect(await visit('/finance/expenses', ['FINANCE', 'NOTICES'])).toBe('/finance/expenses');
     expect(await visit('/notices/my', null)).toBe('/notices/my');
   });
 

@@ -2,7 +2,7 @@
 
 Round 1 (seven paid features) built 10 Dec 2026. Round 2 (every school module lockable, per-school override) agreed the same day, branch `10Dec`. Investigations: `Docs/feature-lock-phase1.md`, `Docs/feature-lock-extension-report.md`.
 
-**Round 2 progress:** (1) database and API: **done**. (2) Super Admin card and menu: not yet. (3) dashboards and shared screens: not yet. (4) mobile: not yet. The "Screens" section below still describes round 1.
+**Round 2 progress:** (1) database and API: **done**. (2) Super Admin card and menu: **done**. (3) dashboards and shared screens: not yet. (4) mobile: not yet.
 
 ## What it does
 
@@ -88,18 +88,23 @@ Take a `pg_dump` first, and run each script **before** the API build that needs 
 
 Inside open endpoints: with Finance locked a sent salary is refused (an omitted one is kept) and the School Admin dashboard sends no expense figures; the Principal dashboard sends no results with Examinations locked; year copy leaves out the fee structures, report schemes, timetables and holidays/events parts of locked features; fee reminders and the setup checklist as in B and C.
 
-## Warnings for the card
+## Warnings on the card
 
 - Locking **Timetable** stops teachers posting homework, tests and marks in a new school or a new year.
 - **Fee Setup** is needed for transport billing, and for a new year's fee structures.
 - Locking **Employees** also stops salary changes (they are made on the employee's page).
 - Locking **Students** stops new students everywhere. Locking **Promotion** stops the year rollover. Locking **Student Leaving** means leavers cannot be recorded.
 
+The confirmation before a lock, a trial on an open feature, "Use default" (when it takes the feature away) and Lock all names what else is affected. The Timetable and Fee Setup notes are also shown on the card all the time. The texts are in `school-features/feature-warnings.ts`.
+
 ## Screens
 
+- **Super Admin** card: features grouped by area; Unlock, Trial, Lock and Use default on each; Unlock all, Trial all and Lock all above, each confirmed.
 - **Staff** see a locked menu entry with a lock; clicking it shows the message. A typed URL opens `/feature-locked`. A Store Keeper with Inventory locked lands on that page (no redirect loop).
 - **Students and parents** do not see locked entries, in the menu or in search, and a typed URL goes to their home page.
-- Links, tabs, cards and fields that belong to a locked feature are hidden on open screens.
+- Parents' links and child tabs of locked features are hidden (Profile and Fees always show). With Notices locked there is no bell and no unread count is asked for.
+- Not listed as locked routes, on purpose: the student list and a student's page (A), and My Fees (H).
+- Links, tabs, cards and fields on open screens are hidden for round 1's seven features. **Step 3** does the same for the rest, and shows only receipts on the fee screens while Fees is locked.
 - The route list is in one place: `smss-web/src/app/core/config/features.ts`. If the web cannot read the school's list, screens stay as they are and the API still refuses.
 - Mobile: the parent's Exams and Report cards tabs and the School Admin's expense and net cards are hidden.
 

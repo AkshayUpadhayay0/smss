@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { FeatureService } from '../../../core/services/feature.service';
 import { IconComponent, IconName } from '../../../shared/components';
 import { FamilyService } from '../services/family.service';
 
@@ -37,7 +38,7 @@ interface ParentNavItem { label: string; link: string; icon: IconName; exact: bo
         <span data-field="parent">{{ user()?.displayName }}</span>
       </div>
       <nav aria-label="Parent navigation">
-        @for (n of items; track n.link) {
+        @for (n of items(); track n.link) {
           <a [routerLink]="n.link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: n.exact }" [attr.data-nav]="n.label">
             <app-icon [name]="n.icon" [size]="20" />{{ n.label }}
             @if (n.badge && (unread() ?? 0) > 0) { <span class="badge" data-field="unread" aria-label="Unread notices">{{ unread() }}</span> }
@@ -51,20 +52,27 @@ interface ParentNavItem { label: string; link: string; icon: IconName; exact: bo
 export class ParentLayoutComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly family = inject(FamilyService);
+  private readonly features = inject(FeatureService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly user = this.auth.user;
   protected readonly unread = this.family.unread;
-  protected readonly items: ParentNavItem[] = [
+  private readonly allItems: ParentNavItem[] = [
     { label: 'Family', link: '/family', icon: 'users', exact: true },
     { label: 'Notices', link: '/family/notices', icon: 'bell', exact: false, badge: true },
     { label: 'Calendar', link: '/family/calendar', icon: 'calendar', exact: false },
     { label: 'Account', link: '/family/account', icon: 'user', exact: false },
   ];
+  /** A parent does not see the links of locked features at all. */
+  protected readonly items = computed(() => this.allItems.filter((n) => !this.features.isRouteLocked(n.link)));
 
   ngOnInit(): void {
-    this.family.refreshUnread();
-    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.family.refreshUnread());
+    this.refreshUnread();
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshUnread());
+  }
+
+  private refreshUnread(): void {
+    if (!this.features.isRouteLocked('/family/notices')) this.family.refreshUnread();
   }
 }

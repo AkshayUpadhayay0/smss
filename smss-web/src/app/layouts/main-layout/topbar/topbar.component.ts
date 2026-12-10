@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, output, signal } from '@angular/core';
+import { FEATURES } from '../../../core/config/features';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -56,6 +57,8 @@ export class TopbarComponent implements OnInit {
     const roles = this.auth.user()?.roles ?? [];
     return ['/my-profile', '/my-student-profile'].find((r) => canAccess(r, roles)) ?? null;
   });
+  /** Notices locked: no bell, and nothing is asked. */
+  protected readonly noticesLocked = computed(() => this.features.isLocked(FEATURES.NOTICES));
   /** The bell: the unread count (shared with My Notices) and the latest unread notices, loaded when the dropdown opens. Only users of a school have notices. */
   protected readonly unreadCount = this.notices.unreadCount;
   protected readonly latestUnread = signal<Notice[]>([]);
@@ -101,8 +104,8 @@ export class TopbarComponent implements OnInit {
       next: (b) => this.auth.patchUser({ schoolName: b.schoolName, logoUrl: b.logoUrl ?? null }),
       error: () => undefined,
     });
-    this.notices.refreshUnread();
-    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.notices.refreshUnread());
+    this.refreshUnread();
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshUnread());
   }
 
   protected logout(): void {
@@ -139,5 +142,9 @@ export class TopbarComponent implements OnInit {
   protected onEscape(): void {
     this.openMenu.set(null);
     this.closeSearch();
+  }
+
+  private refreshUnread(): void {
+    if (!this.features.isLocked(FEATURES.NOTICES)) this.notices.refreshUnread();
   }
 }

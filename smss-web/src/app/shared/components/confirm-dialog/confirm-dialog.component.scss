@@ -25,6 +25,9 @@
   p {
     margin-top: var(--space-2);
     color: var(--color-text-muted);
+    white-space: pre-line; // a message may list things line by line
+    max-height: 50vh;
+    overflow-y: auto;
   }
 }
 

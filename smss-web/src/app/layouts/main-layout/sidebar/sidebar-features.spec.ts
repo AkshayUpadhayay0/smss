@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { FEATURES } from '../../../core/config/features';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { FeatureService } from '../../../core/services/feature.service';
 import { clearSessions, makeUser, seedSession } from '../../../core/testing/auth-test-utils';
@@ -42,7 +43,7 @@ describe('SidebarComponent: locked features', () => {
   });
 
   it('shows no lock on features the school has', () => {
-    const el = open(['School Admin'], ['EXAMINATIONS', 'FINANCE', 'INVENTORY', 'PROMOTION', 'STUDENT_LEAVING', 'SECTION_CHANGE', 'TRANSFER_CERTIFICATES']);
+    const el = open(['School Admin'], Object.values(FEATURES));
     expect(el.querySelectorAll('.link.paid').length).toBe(0);
     expect(entry(el, 'Finance')).not.toBeNull();
   });
@@ -52,5 +53,20 @@ describe('SidebarComponent: locked features', () => {
     expect(el.querySelectorAll('.link.paid').length).toBe(0);
     expect(el.querySelector('a[href="/my-report-cards"]')).toBeNull();
     expect(el.textContent).not.toContain('Report Cards');
+  });
+
+  it('with everything locked, staff keep Dashboard, School Setup, School Profile and the student list without a lock', () => {
+    const el = open(['School Admin'], []);
+    for (const label of ['Dashboard', 'School Setup', 'School Profile', 'Students']) {
+      expect(entry(el, label)?.classList, label).not.toContain('paid');
+    }
+    for (const label of ['Finance', 'Calendar']) {
+      expect(entry(el, label)!.classList, label).toContain('paid');
+    }
+  });
+
+  it('with everything locked, a student keeps only the dashboard, the profiles and their fees', () => {
+    const el = open(['Student'], []);
+    expect(Array.from(el.querySelectorAll('.link .label'), (l) => l.textContent?.trim())).toEqual(['Dashboard', 'School Profile', 'My Profile', 'My Fees']);
   });
 });
