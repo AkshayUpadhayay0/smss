@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 
@@ -51,16 +52,20 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Timetable(string studentId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.TimetableAsync(c, studentId, ct)) : Unauthorized();
 
         // GET api/Family/children/{studentId}/exam-schedule   (only the schemes of the child's own class)
+        [RequireFeature(FeatureCodes.Examinations)]
         [HttpGet("children/{studentId:length(1,20)}/exam-schedule")]
         public async Task<IActionResult> ExamSchedule(string studentId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.ExamScheduleAsync(c, studentId, ct)) : Unauthorized();
 
         // GET api/Family/children/{studentId}/report-cards   PUBLISHED cards only
+        [RequireFeature(FeatureCodes.Examinations)]
         [HttpGet("children/{studentId:length(1,20)}/report-cards")]
         public async Task<IActionResult> ReportCards(string studentId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.ReportCardsAsync(c, studentId, ct)) : Unauthorized();
 
+        [RequireFeature(FeatureCodes.Examinations)]
         [HttpGet("children/{studentId:length(1,20)}/report-cards/{publicationId:long}")]
         public async Task<IActionResult> ReportCard(string studentId, long publicationId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.ReportCardAsync(c, studentId, publicationId, ct)) : Unauthorized();
 
+        [RequireFeature(FeatureCodes.Examinations)]
         [HttpGet("children/{studentId:length(1,20)}/report-cards/{publicationId:long}/pdf")]
         public async Task<IActionResult> ReportCardPdf(string studentId, long publicationId, CancellationToken ct)
         {

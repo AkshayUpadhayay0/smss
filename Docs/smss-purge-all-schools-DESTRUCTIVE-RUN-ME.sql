@@ -16,6 +16,7 @@
 -- HOW IT DECIDES WHAT TO DELETE (nothing is a hard-coded list of tenant tables; all of it is read from the catalog):
 --   KEEP     every lut_ table, the EF migrations history table (if there is one), and every table with no link to a school.
 --   TENANT   every table with a NOT NULL school_id column (tb_schools included): rows of the schools being deleted.
+--            (tb_school_features and tb_school_feature_audit of the feature lock, script 38, are of this kind; lut_features is kept.)
 --   CHILD    every other table that has a NOT NULL foreign key (directly or through other CHILD tables) into a TENANT table:
 --            rows that point at a row being deleted.
 --   MIXED    seven tables can hold school rows and platform rows together (tb_users, tb_user_roles, tb_refresh_tokens,

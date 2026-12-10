@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -27,6 +29,8 @@ import { EmployeeService } from '../../services/employee.service';
 })
 export class EmployeeDetailComponent implements OnInit {
   private readonly service = inject(EmployeeService);
+  private readonly features = inject(FeatureService);
+  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);

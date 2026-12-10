@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -42,6 +44,7 @@ const titleCase = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : s
 })
 export class StudentProfileComponent implements OnInit {
   private readonly students = inject(StudentService);
+  private readonly features = inject(FeatureService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -138,7 +141,7 @@ export class StudentProfileComponent implements OnInit {
   protected readonly isSchoolAdmin = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === ROLES.SCHOOL_ADMIN.toLowerCase()));
   /** The Profile tab is shown to a School Admin and, read-only, in restricted mode; everyone else (an Accountant) gets the Fees tab only. */
   /** The section-change history is for the School Admin and the Principal only (a Teacher's restricted view never shows it). */
-  protected readonly canSeeSectionHistory = computed(() => !this.restricted() && this.auth.currentUserRoles().some((r) => [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL].some((x) => r.trim().toLowerCase() === x.toLowerCase())));
+  protected readonly canSeeSectionHistory = computed(() => !this.features.isLocked(FEATURES.SECTION_CHANGE) && !this.restricted() && this.auth.currentUserRoles().some((r) => [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL].some((x) => r.trim().toLowerCase() === x.toLowerCase())));
   protected readonly showProfile = computed(() => this.restricted() || this.isSchoolAdmin());
   /** Fees are never part of the restricted view. */
   protected readonly showFees = computed(() => !this.restricted());

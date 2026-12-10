@@ -28,14 +28,16 @@
       }
     </app-card>
 
-    <app-card title="Salary">
-      <div class="grid">
-        <app-input label="Monthly salary (₹)" type="number" formControlName="monthlySalary" [errorText]="err('monthlySalary') ? 'Enter an amount greater than zero' : undefined"
-          [helpText]="editing() ? 'A different figure is saved as a revision; blank changes nothing.' : 'Optional. Payroll shows salary not set until it is added.'" />
-        <app-input label="Salary effective from" type="date" formControlName="salaryEffectiveFrom"
-          [helpText]="editing() ? 'Left blank: today (the date of joining for a first salary).' : 'Left blank: the date of joining.'" />
-      </div>
-    </app-card>
+    @if (!financeLocked()) {
+      <app-card title="Salary">
+        <div class="grid">
+          <app-input label="Monthly salary (₹)" type="number" formControlName="monthlySalary" [errorText]="err('monthlySalary') ? 'Enter an amount greater than zero' : undefined"
+            [helpText]="editing() ? 'A different figure is saved as a revision; blank changes nothing.' : 'Optional. Payroll shows salary not set until it is added.'" />
+          <app-input label="Salary effective from" type="date" formControlName="salaryEffectiveFrom"
+            [helpText]="editing() ? 'Left blank: today (the date of joining for a first salary).' : 'Left blank: the date of joining.'" />
+        </div>
+      </app-card>
+    }
 
     <app-card title="Personal Details">
       <div class="grid">

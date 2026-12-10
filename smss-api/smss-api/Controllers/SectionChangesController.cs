@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 
@@ -11,6 +12,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/SectionChanges")]
     [Authorize]
+    [RequireFeature(FeatureCodes.SectionChange)]
     public class SectionChangesController : ControllerBase
     {
         private readonly ISectionChangeService _service;

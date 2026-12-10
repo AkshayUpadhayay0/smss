@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -27,6 +29,9 @@ function pastDate(c: AbstractControl): ValidationErrors | null {
 })
 export class EmployeeFormComponent implements OnInit {
   private readonly service = inject(EmployeeService);
+  private readonly features = inject(FeatureService);
+  /** Finance locked: no salary fields, no salary read, and none sent, so a saved salary is left as it is. */
+  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   private readonly toast = inject(ToastService);
   private readonly finance = inject(SchoolFinanceService);
   private readonly router = inject(Router);
@@ -95,7 +100,7 @@ export class EmployeeFormComponent implements OnInit {
     const id = this.employeeId();
     if (id) {
       this.loadEmployee(id);
-      this.loadSalary(id);
+      if (!this.financeLocked()) this.loadSalary(id);
     }
   }
 

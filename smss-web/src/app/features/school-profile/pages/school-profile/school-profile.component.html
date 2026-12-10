@@ -151,3 +151,8 @@
     }
   </form>
 }
+
+<!-- Super Admin only: which paid features this school has -->
+@if (isAdminView()) {
+  <app-school-features [schoolId]="schoolId()!" />
+}

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { PromotionPending } from '../../models/promotion.model';
@@ -43,6 +45,7 @@ type TileState = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'unavailable
 })
 export class PendingPromotionTileComponent implements OnInit {
   private readonly api = inject(PromotionService);
+  private readonly features = inject(FeatureService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly state = signal<TileState>({ kind: 'loading' });
 
@@ -51,6 +54,7 @@ export class PendingPromotionTileComponent implements OnInit {
   protected target(): string { const s = this.state(); return s.kind === 'count' ? (s.pending.targetYearName ?? '') : ''; }
 
   ngOnInit(): void {
+    if (this.features.isLocked(FEATURES.PROMOTION)) { this.state.set({ kind: 'hidden' }); return; }
     this.api.pending(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => this.state.set(p.hasPair ? { kind: 'count', pending: p } : { kind: 'hidden' }),
       error: () => this.state.set({ kind: 'unavailable' }),

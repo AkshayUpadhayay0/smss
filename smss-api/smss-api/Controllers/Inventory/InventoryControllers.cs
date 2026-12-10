@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 using System.Security.Claims;
@@ -14,6 +15,7 @@ namespace smss_api.Controllers
     // Non-idempotent single-purpose actions are POST (never PATCH), by project convention.
     [ApiController]
     [Authorize]
+    [RequireFeature(FeatureCodes.Inventory)]
     public abstract class InventoryControllerBase : ControllerBase
     {
         protected IActionResult Reply<T>(ApiResponse<T> r) => StatusCode(r.StatusCode, r);

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 
@@ -12,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/TransferCertificates")]
     [Authorize]
+    [RequireFeature(FeatureCodes.TransferCertificates)]
     public class TransferCertificatesController : ControllerBase
     {
         private readonly ITransferCertificateService _service;

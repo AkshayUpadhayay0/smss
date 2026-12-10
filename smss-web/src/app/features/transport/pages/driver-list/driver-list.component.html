@@ -28,7 +28,7 @@
     <ng-template #rowActions let-row>
       <app-button variant="secondary" size="sm" aria-label="Edit" title="Edit" (click)="openForm(row)"><app-icon name="pencil" [size]="14" /></app-button>
       <app-button variant="secondary" size="sm" aria-label="Photo" title="Photo" (click)="photoFor.set(itemOf(row))"><app-icon name="upload" [size]="14" /></app-button>
-      <app-button variant="secondary" size="sm" aria-label="Open employee record" title="Employee record and salary" (click)="openEmployee(row.driverId)"><app-icon name="user" [size]="14" /></app-button>
+      <app-button variant="secondary" size="sm" aria-label="Open employee record" [title]="recordTitle()" (click)="openEmployee(row.driverId)"><app-icon name="user" [size]="14" /></app-button>
       @if (!row.hasLogin && row.isActive) {
         <app-button variant="secondary" size="sm" aria-label="Create login" title="Create login" (click)="loginFor.set(itemOf(row))"><app-icon name="lock" [size]="14" />Login</app-button>
       }

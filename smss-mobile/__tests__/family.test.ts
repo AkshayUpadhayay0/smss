@@ -1,5 +1,5 @@
 ﻿import { resolveRole } from '../src/auth/roles';
-import { cardChip, chipLabel, classLabel, lastThirtyDays, monthWindow, passwordProblem, readOnlyBanner, rupees, unreadBadge } from '../src/features/family/rules';
+import { cardChip, childTabs, chipLabel, classLabel, lastThirtyDays, monthWindow, passwordProblem, readOnlyBanner, rupees, unreadBadge } from '../src/features/family/rules';
 import { FORGOT_PATH, webPageUrl } from '../src/lib/webLinks';
 
 const mockRequest = jest.fn().mockResolvedValue({ count: 3 });
@@ -92,5 +92,18 @@ describe('web links', () => {
     expect(webPageUrl(null, FORGOT_PATH)).toBeNull();
     expect(webPageUrl('http://x.test/p', FORGOT_PATH)).toBeNull();
     expect(webPageUrl('not a url', FORGOT_PATH)).toBeNull();
+  });
+});
+
+describe('child tabs when the school has Examinations locked', () => {
+  const values = (open: string[] | undefined) => childTabs(open).map((t) => t.value);
+
+  it('hides Exams and Report cards from the parent, and nothing else', () => {
+    expect(values([])).toEqual(['profile', 'attendance', 'homework', 'timetable', 'fees', 'leave']);
+  });
+
+  it('shows every tab when the feature is open, or the list is not known', () => {
+    expect(values(['EXAMINATIONS'])).toHaveLength(8);
+    expect(values(undefined)).toHaveLength(8);
   });
 });

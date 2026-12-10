@@ -12,6 +12,10 @@ namespace smss_api_service_layer.dto
 
         public string Message { get; set; } = string.Empty;
         public T? Data { get; set; }
+
+        /// <summary>A machine-readable reason, only where a client must react to it (FEATURE_LOCKED). Left out of the JSON otherwise.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Code { get; set; }
     }
 
 

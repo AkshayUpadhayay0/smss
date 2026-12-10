@@ -14,6 +14,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/SchoolFinance")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Finance)]
     public class SchoolFinanceBooksController : ControllerBase
     {
         private readonly IFinanceCategoryService _categories;

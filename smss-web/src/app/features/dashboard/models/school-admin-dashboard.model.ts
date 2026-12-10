@@ -57,6 +57,8 @@ export interface SchoolAdminDashboard {
   incomeThisSession: number | null;
   /** false = the expense figures could not be read: show "Unavailable", never 0. */
   expensesSetUp: boolean;
+  /** The school has Finance locked: the expense, salary and net figures are not sent. */
+  financeLocked?: boolean;
   expensesThisMonth: number | null;
   /** Recorded expenses plus salaries paid, by the date paid; voided entries left out. */
   expensesThisSession: number | null;

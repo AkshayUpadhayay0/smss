@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 using smss_api_service_layer.service;
@@ -17,6 +18,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class GradeScaleController : ControllerBase
     {
         private readonly IGradeScaleService _service;
@@ -63,6 +65,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportSchemeController : ControllerBase
     {
         private readonly IReportSchemeService _service;
@@ -154,6 +157,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportActivityAreaController : ControllerBase
     {
         private readonly IReportActivityAreaService _service;
@@ -187,6 +191,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportScheduleController : ControllerBase
     {
         private readonly IReportScheduleService _service;

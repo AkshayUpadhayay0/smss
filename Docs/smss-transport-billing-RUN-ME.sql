@@ -303,8 +303,7 @@ BEGIN
         ELSIF b.what = 'tb_transport_areas' THEN
             SELECT count(*), coalesce(md5(string_agg(t::text, E'\n' ORDER BY t::text)), '') INTO v_rows, v_print FROM public.tb_transport_areas t;
         ELSIF b.what = 'tb_fee_types' THEN   -- the types that existed before: every column but system_key is as it was
-            SELECT count(*), coalesce(md5(string_agg((to_jsonb(t) - 'system_key')::text, E'
-' ORDER BY (to_jsonb(t) - 'system_key')::text)), '') INTO v_rows, v_print
+            SELECT count(*), coalesce(md5(string_agg((to_jsonb(t) - 'system_key')::text, E'\n' ORDER BY (to_jsonb(t) - 'system_key')::text)), '') INTO v_rows, v_print
               FROM public.tb_fee_types t WHERE t.fee_type_id IN (SELECT fee_type_id FROM _tb37_types);
         ELSE
             SELECT count(*), coalesce(md5(string_agg(concat_ws('|', t.student_transport_id, t.school_id, t.student_id, t.academic_year_id, t.area_id, t.status_id), E'\n' ORDER BY t.student_transport_id)), '') INTO v_rows, v_print FROM public.tb_student_transport t;

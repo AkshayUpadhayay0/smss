@@ -29,10 +29,12 @@ namespace smss_api_service_layer.service
         private readonly ILogger<PrincipalDashboardService> _logger;
         private readonly IStudentDocumentService? _documents;
         private readonly IGuardianService? _guardians;
+        private readonly IFeatureAccessService? _features;
 
         public PrincipalDashboardService(IFeeReportService fees, IEmployeeService employees, IEmployeeLeaveService employeeLeave, IAdmissionService admissions,
-            IReportResultService results, ISchoolEventService events, INoticeService notices, ISchoolDashboardRepository repo, ILogger<PrincipalDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null)
+            IReportResultService results, ISchoolEventService events, INoticeService notices, ISchoolDashboardRepository repo, ILogger<PrincipalDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, IFeatureAccessService? features = null)
         {
+            _features = features;
             _documents = documents; _guardians = guardians;
             _fees = fees; _employees = employees; _employeeLeave = employeeLeave; _admissions = admissions;
             _results = results; _events = events; _notices = notices; _repo = repo; _logger = logger;
@@ -110,8 +112,11 @@ namespace smss_api_service_layer.service
                     catch (Exception ex) { _logger.LogWarning(ex, "Principal dashboard: could not count parent details to complete"); dto.PartsUnavailable.Add(PrincipalDashboardParts.Guardians); }
                 }
 
-                var published = await Part(() => _results.ListAsync(schoolId, new ReportCaller(callerUserId, false, true, false), null, null, ct), PrincipalDashboardParts.Results, dto);
-                if (published != null) dto.RecentPublications = RecentPublications(published);
+                if (_features == null || await _features.IsOpenAsync(schoolId, FeatureCodes.Examinations, ct))
+                {
+                    var published = await Part(() => _results.ListAsync(schoolId, new ReportCaller(callerUserId, false, true, false), null, null, ct), PrincipalDashboardParts.Results, dto);
+                    if (published != null) dto.RecentPublications = RecentPublications(published);
+                }
 
                 var events = await Part(() => _events.GetUpcomingAsync(schoolId, RecentRows, ct), PrincipalDashboardParts.Events, dto);
                 if (events != null) dto.UpcomingEvents = events.Take(RecentRows).ToList();

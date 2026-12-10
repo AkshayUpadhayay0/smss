@@ -19,7 +19,9 @@ import { IconComponent } from '../icon/icon.component';
           <h3 id="confirm-title">{{ s.title }}</h3>
           <p>{{ s.message }}</p>
           <div class="buttons">
-            <app-button variant="secondary" (click)="dialog.resolve(false)">{{ s.cancelText }}</app-button>
+            @if (s.cancelText) {
+              <app-button variant="secondary" (click)="dialog.resolve(false)">{{ s.cancelText }}</app-button>
+            }
             <app-button [variant]="s.variant === 'danger' ? 'danger' : 'primary'" (click)="dialog.resolve(true)">
               {{ s.confirmText }}
             </app-button>

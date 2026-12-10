@@ -4,6 +4,7 @@ SMSS: delete ALL registered schools and everything that belongs to them.   *** D
 
 Manual only. Not part of the deploy sequence. Never call this from a pipeline.
 Full explanation and the exact commands: Docs/purge-all-schools.md
+The tables are discovered by the SQL file, including tb_school_features and tb_school_feature_audit (script 38).
 
   Dry run (the default; only prints, changes nothing):
       python scripts/purge-all-schools.py --host <host> --port <port> --user <user> --dbname <db>

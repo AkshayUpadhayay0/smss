@@ -36,8 +36,11 @@ namespace smss_api_service_layer.service
 
         private readonly IReportSetupRepository _schemes;   // shares the request's DbContext, so it works inside the copy's transaction
 
-        public YearCopyService(IYearCopyRepository repo, IReportSetupRepository schemes, ILogger<YearCopyService> logger)
+        private readonly IFeatureAccessService? _features;
+
+        public YearCopyService(IYearCopyRepository repo, IReportSetupRepository schemes, ILogger<YearCopyService> logger, IFeatureAccessService? features = null)
         {
+            _features = features;
             _repo = repo;
             _schemes = schemes;
             _logger = logger;
@@ -60,6 +63,8 @@ namespace smss_api_service_layer.service
                 var unknown = wanted.Where(p => !Order.Contains(p)).ToList();
                 if (unknown.Count > 0) return Result<YearCopyResultDto>(400, $"Unknown part: {string.Join(", ", unknown)}.", null);
                 parts = Order.Where(wanted.Contains).ToList();   // always run in dependency order, whatever order was asked for
+                if (parts.Contains(YearCopyRepository.PartReportSchemes) && _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Examinations, ct))
+                    parts.Remove(YearCopyRepository.PartReportSchemes);   // Examinations locked: left out, the other parts are copied
                 if (!preview && !req.Confirm) return Result<YearCopyResultDto>(400, "Confirm the copy to run it (confirm = true). A preview needs no confirm.", null);
                 if (req.FeeIncreasePercent is < 0 or > 100) return Result<YearCopyResultDto>(400, "The increase must be between 0 and 100 percent.", null);
                 if (sourceYearId == targetYearId) return Result<YearCopyResultDto>(400, "The source and the target must be different academic years.", null);

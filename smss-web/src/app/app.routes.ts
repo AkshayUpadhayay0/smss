@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { featureGuard } from './core/guards/feature.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { setupGuard } from './core/guards/setup.guard';
 
@@ -25,7 +26,7 @@ export const routes: Routes = [
   {
     path: 'family',
     canActivate: [authGuard],
-    canActivateChild: [roleGuard],
+    canActivateChild: [roleGuard, featureGuard],
     loadComponent: () => import('./features/family/layout/parent-layout.component').then((m) => m.ParentLayoutComponent),
     loadChildren: () => import('./features/family/family.routes').then((m) => m.FAMILY_ROUTES),
   },
@@ -34,7 +35,7 @@ export const routes: Routes = [
   {
     path: '',
     canActivate: [authGuard],
-    canActivateChild: [roleGuard, setupGuard], // per-page role check + unfinished-setup redirect, re-run on every child navigation
+    canActivateChild: [roleGuard, featureGuard, setupGuard], // per-page role check, feature lock + unfinished-setup redirect, re-run on every child navigation
     loadComponent: () => import('./layouts/main-layout/main-layout.component').then((m) => m.MainLayoutComponent),
     children: [
       { path: '', loadChildren: () => import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES) },
@@ -68,6 +69,7 @@ export const routes: Routes = [
       { path: '', loadChildren: () => import('./features/timetable/timetable.routes').then((m) => m.TIMETABLE_ROUTES) },
       { path: '', loadChildren: () => import('./features/examinations/examinations.routes').then((m) => m.EXAMINATIONS_ROUTES) },
       { path: '', loadChildren: () => import('./features/masters/masters.routes').then((m) => m.MASTERS_ROUTES) },
+      { path: 'feature-locked', loadComponent: () => import('./features/feature-locked/feature-locked.component').then((m) => m.FeatureLockedComponent) },
       {
         path: 'change-password',
         loadComponent: () => import('./features/auth/change-password/change-password.component').then((m) => m.ChangePasswordComponent),

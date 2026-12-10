@@ -201,11 +201,11 @@ export interface NavSearchHit {
  * The top bar's search: the pages in `visibleNav(roles)` whose label (or group name) contains every word typed, case-insensitively, label matches first.
  * It only ever offers what the menu already offers this role, so it can never reveal a page the role cannot open.
  */
-export function searchNav(query: string, roles: readonly string[], hasEmployeeRecord = true, limit = 8): NavSearchHit[] {
+export function searchNav(query: string, roles: readonly string[], hasEmployeeRecord = true, limit = 8, hidden: (route: string) => boolean = () => false): NavSearchHit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const hits: (NavSearchHit & { rank: number })[] = [];
-  for (const item of visibleNav(roles, hasEmployeeRecord)) {
+  for (const item of withoutRoutes(visibleNav(roles, hasEmployeeRecord), hidden)) {
     const leaves = item.children ? item.children.map((c) => ({ label: c.label, group: item.label, route: c.route })) : item.route ? [{ label: item.label, group: undefined, route: item.route }] : [];
     for (const leaf of leaves) {
       const label = leaf.label.toLowerCase();
@@ -215,6 +215,15 @@ export function searchNav(query: string, roles: readonly string[], hasEmployeeRe
     }
   }
   return hits.sort((a, b) => a.rank - b.rank).slice(0, limit).map(({ rank: _rank, ...hit }) => hit);
+}
+
+/** The menu without the `hidden` routes (locked features, for students and parents). A group left with nothing disappears. */
+export function withoutRoutes(items: NavItem[], hidden: (route: string) => boolean): NavItem[] {
+  return items.flatMap((item): NavItem[] => {
+    if (!item.children) return item.route && hidden(item.route) ? [] : [item];
+    const children = item.children.filter((c) => !hidden(c.route));
+    return children.length ? [{ ...item, children }] : [];
+  });
 }
 
 /**

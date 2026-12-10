@@ -14,6 +14,12 @@ export const CHILD_TABS = [
 ] as const;
 export type ChildTab = (typeof CHILD_TABS)[number]['value'];
 
+/** Exams and report cards belong to Examinations: a parent does not see them while it is locked. Until the server has said so (or if it cannot be asked) every tab shows. */
+export function childTabs(openFeatures: readonly string[] | undefined) {
+  const locked = !!openFeatures && !openFeatures.includes('EXAMINATIONS');
+  return CHILD_TABS.filter((t) => !locked || (t.value !== 'exams' && t.value !== 'reports'));
+}
+
 export function chipLabel(state: ChipState): string {
   switch (state) {
     case 'PASSED_OUT': return 'Passed out';

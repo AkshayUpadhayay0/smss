@@ -1,4 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
+import { of } from 'rxjs';
+import { FeatureService } from './core/services/feature.service';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -13,6 +15,8 @@ import { environment } from '../environments/environment';
 
 describe('app routes', () => {
   beforeEach(() => {
+    // these tests are about routes and roles: the school has every feature (core/guards/feature.guard.spec.ts covers the lock)
+    vi.spyOn(FeatureService.prototype, 'ensureLoaded').mockReturnValue(of(undefined));
     clearSessions();
     // jsdom has no matchMedia (used by MainLayoutComponent)
     window.matchMedia = ((query: string) => ({ matches: false, media: query })) as typeof window.matchMedia;
@@ -21,6 +25,7 @@ describe('app routes', () => {
     });
   });
   afterEach(clearSessions);
+  afterEach(() => vi.restoreAllMocks());
 
   let sharedHarness: RouterTestingHarness | null = null;
   beforeEach(() => (sharedHarness = null));

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using smss_api.Helpers;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
@@ -15,7 +16,25 @@ namespace smss_api.Controllers
     public class SuperAdminSchoolsController : ControllerBase
     {
         private readonly IPartnerSchoolService _service;
-        public SuperAdminSchoolsController(IPartnerSchoolService service) => _service = service;
+        private readonly IFeatureAccessService _features;
+        public SuperAdminSchoolsController(IPartnerSchoolService service, IFeatureAccessService features) { _service = service; _features = features; }
+
+        // GET api/superadmin/schools/{schoolId}/features   (every feature with its state for this school)
+        [HttpGet("{schoolId}/features")]
+        public async Task<IActionResult> GetFeatures(string schoolId, CancellationToken ct)
+        {
+            var response = await _features.GetForSchoolAsync(schoolId, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        // PUT api/superadmin/schools/{schoolId}/features   Body: { featureCode, unlocked, enabledUntil? }   (one feature; both directions are audited)
+        [HttpPut("{schoolId}/features")]
+        public async Task<IActionResult> ChangeFeature(string schoolId, [FromBody] ChangeSchoolFeatureRequest request, CancellationToken ct)
+        {
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            var response = await _features.ChangeAsync(schoolId, request, userId, ct);
+            return StatusCode(response.StatusCode, response);
+        }
 
         // POST api/superadmin/schools/{schoolId}/website-visibility   Body: { show: true | false }
         [HttpPost("{schoolId}/website-visibility")]

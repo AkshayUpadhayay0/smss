@@ -122,6 +122,11 @@
   transition: transform var(--transition-fast);
 }
 
+/* a paid feature: dimmed like the setup lock, but clickable (it opens the popup) */
+.link.locked.paid {
+  cursor: pointer;
+}
+
 .children {
   display: flex;
   flex-direction: column;

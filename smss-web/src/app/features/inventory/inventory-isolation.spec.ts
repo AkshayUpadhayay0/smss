@@ -13,7 +13,7 @@ const ROLE_SETS: Record<string, string[]> = {
 const INVENTORY_ROUTES = ['/inventory', '/inventory/items', '/inventory/add-stock', '/inventory/adjustments', '/inventory/issues', '/inventory/suppliers', '/inventory/guide'];
 const isInventory = (route: string) => route === '/inventory' || route.startsWith('/inventory/');
 /** Pages added after Inventory, on purpose, by other modules. The frozen golden predates them, so they are set aside here (never added to the golden). */
-const ADDED_AFTER_INVENTORY = ['/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book'];
+const ADDED_AFTER_INVENTORY = ['/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book', '/feature-locked'];
 /** Top-level menu items that are not part of the frozen golden: Inventory itself and the later flat Promotion item (School Admin and Principal). */
 const AFTER_INVENTORY_ITEMS = ['Inventory', 'Promotion', 'Student Leaving', 'Change Section', 'Transfer Certificates', 'Finance'];
 /** Stage 7a, on purpose: a parent no longer opens the staff Calendar, My Notices and School Profile pages (they have the parent shell: /family/calendar, /family/notices); the frozen golden for the Guardian is read without them. */
@@ -91,7 +91,7 @@ describe('Inventory access by role', () => {
 
   it('a Store Keeper reaches the dashboard, change-password, Inventory and the four shared employee pages (Calendar, My Notices, My Leave, My Profile), nothing else', () => {
     const open = Object.keys(ROUTE_ROLES).filter((p) => canAccess(p, [ROLES.STORE_KEEPER])).sort();
-    expect(open).toEqual(['/change-password', '/dashboard', '/calendar', '/notices/my', '/leave/my', '/my-profile', ...INVENTORY_ROUTES].sort());
+    expect(open).toEqual(['/change-password', '/dashboard', '/feature-locked', '/calendar', '/notices/my', '/leave/my', '/my-profile', ...INVENTORY_ROUTES].sort());
     expect(visibleNav([ROLES.STORE_KEEPER]).map((i) => i.label)).toEqual(['Dashboard', 'Inventory', 'Calendar', 'My Notices', 'My Leave']);
     // a Store Keeper login is an employee; without an employee record My Leave is hidden, like for every other role
     expect(visibleNav([ROLES.STORE_KEEPER], false).map((i) => i.label)).toEqual(['Dashboard', 'Inventory', 'Calendar', 'My Notices']);

@@ -44,6 +44,8 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/family/account': [ROLES.GUARDIAN],
   '/family/account/change-password': [ROLES.GUARDIAN],
   '/change-password': AUTHENTICATED,
+  // Where a locked (paid) feature's URL lands: any signed-in user of the main layout.
+  '/feature-locked': AUTHENTICATED,
 
   // School-side page: the API resolves the school from the token (400 for accounts without one, e.g. Super Admin).
   // Every school role may OPEN it (the API hands non-admins a limited, read-only profile); only the School Admin sees Edit (the API enforces it too).

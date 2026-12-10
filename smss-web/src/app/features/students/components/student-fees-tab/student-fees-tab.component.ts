@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, finalize, forkJoin } from 'rxjs';
@@ -63,6 +65,7 @@ const describeValue = (type: 'PERCENTAGE' | 'FIXED', value: number) =>
 })
 export class StudentFeesTabComponent implements OnInit {
   private readonly students = inject(StudentService);
+  private readonly features = inject(FeatureService);
   private readonly finance = inject(SchoolFinanceService);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -78,7 +81,8 @@ export class StudentFeesTabComponent implements OnInit {
 
   protected readonly lineColumns = LINE_COLUMNS;
   protected readonly dueColumns = DUE_COLUMNS;
-  protected readonly paymentColumns = PAYMENT_COLUMNS;
+  private readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
+  protected readonly paymentColumns = computed(() => (this.financeLocked() ? PAYMENT_COLUMNS.filter((c) => c.key !== 'refunded') : PAYMENT_COLUMNS));
 
   // ---- payments
   protected readonly payments = signal<PaymentSummary[]>([]);
@@ -95,8 +99,8 @@ export class StudentFeesTabComponent implements OnInit {
   protected readonly canConfigure = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
 
   // ---- refunds (stage 6): money paid back, shown beside the payment it belongs to. A School Admin records and voids them; an Accountant only reads.
-  protected readonly canRefund = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
-  private readonly canSeeRefunds = computed(() => this.auth.currentUserRoles().some((r) => ['school admin', 'accountant'].includes(r.trim().toLowerCase())));
+  protected readonly canRefund = computed(() => !this.financeLocked() && this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
+  private readonly canSeeRefunds = computed(() => !this.financeLocked() && this.auth.currentUserRoles().some((r) => ['school admin', 'accountant'].includes(r.trim().toLowerCase())));
   protected readonly inr = formatInr;
   protected readonly refunds = signal<FeeRefund[]>([]);
   protected readonly refunding = signal<RefundablePayment | null>(null);

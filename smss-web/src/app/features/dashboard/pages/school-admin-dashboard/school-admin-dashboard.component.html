@@ -85,13 +85,15 @@
         </div>
       }
     </div>
-    <section class="panel" aria-label="Income and expenses">
-      <header><h3>Fees received vs expenses</h3></header>
-      <app-chart [options]="incomeExpense()" label="Fees received compared with expenses, this month and this session" />
-      @if (!d.expensesSetUp) {
-        <p class="muted" data-note="expenses">Expenses could not be loaded, so only fees are shown.</p>
-      }
-    </section>
+    @if (!d.financeLocked) {
+      <section class="panel" aria-label="Income and expenses">
+        <header><h3>Fees received vs expenses</h3></header>
+        <app-chart [options]="incomeExpense()" label="Fees received compared with expenses, this month and this session" />
+        @if (!d.expensesSetUp) {
+          <p class="muted" data-note="expenses">Expenses could not be loaded, so only fees are shown.</p>
+        }
+      </section>
+    }
   </section>
 
   <!-- ============================================================ People -->

@@ -4,11 +4,12 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { canAccess } from '../../../core/config/route-roles';
 import { AuthService } from '../../../core/services/auth.service';
+import { FeatureService } from '../../../core/services/feature.service';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { EnquiryService } from '../../../features/enquiries/services/enquiry.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
-import { NAV_ITEMS, NavItem, visibleNav } from '../nav.config';
+import { NAV_ITEMS, NavItem, visibleNav, withoutRoutes } from '../nav.config';
 
 @Component({
   selector: 'app-sidebar',
@@ -23,6 +24,7 @@ export class SidebarComponent {
   private readonly auth = inject(AuthService);
   private readonly enquiries = inject(EnquiryService);
   private readonly onboarding = inject(OnboardingService);
+  private readonly features = inject(FeatureService);
 
   /** Current URL path (no query / fragment), kept in a signal so the active highlight follows every navigation. */
   private readonly path = toSignal(
@@ -47,7 +49,11 @@ export class SidebarComponent {
    * Only what the signed-in user may open, decided by the same ROUTE_ROLES the route guard uses. A group
    * (e.g. Masters) disappears entirely when none of its children are allowed.
    */
-  protected readonly items = computed<NavItem[]>(() => visibleNav(this.auth.currentUserRoles(), this.auth.hasEmployeeRecord()));
+  protected readonly items = computed<NavItem[]>(() => {
+    const items = visibleNav(this.auth.currentUserRoles(), this.auth.hasEmployeeRecord());
+    // students and parents do not see a locked (paid) entry at all; staff see it with a lock
+    return this.features.isStaff() ? items : withoutRoutes(items, (route) => this.features.isRouteLocked(route));
+  });
   private readonly openGroups = signal<Set<string>>(
     new Set(NAV_ITEMS.filter((i) => this.containsUrl(i, this.router.url)).map((i) => i.label)),
   );
@@ -81,6 +87,19 @@ export class SidebarComponent {
     const matches = (r: string) => path === r || path.startsWith(r + '/');
     if (!matches(route)) return false;
     return !SidebarComponent.ALL_ROUTES.some((r) => r.length > route.length && matches(r));
+  }
+
+  /** A paid feature the school does not have: the entry shows a lock and opens the popup instead of the page. */
+  protected paid(route: string | undefined): boolean {
+    return !!route && this.features.isRouteLocked(route);
+  }
+
+  protected groupPaid(item: NavItem): boolean {
+    return !!item.children?.length && item.children.every((c) => this.paid(c.route));
+  }
+
+  protected showPaid(): void {
+    this.features.showLocked();
   }
 
   /** A menu entry that stays closed until the school's setup is complete (students, employees, transport records). */

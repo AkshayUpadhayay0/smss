@@ -347,6 +347,7 @@ SchoolEventController.GetCategories(CancellationToken) => Student|Guardian|Teach
 SchoolEventController.GetRange(Nullable`1,Nullable`1,Nullable`1,CancellationToken) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 SchoolEventController.GetUpcoming(Int32,CancellationToken) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 SchoolEventController.Update(Int64,SchoolEventRequest,CancellationToken) => Principal|School Admin
+SchoolFeaturesController.GetMine(CancellationToken) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 SchoolFinanceBooksController.AddAttachment(Int64,IFormFile,CancellationToken) => Accountant|School Admin
 SchoolFinanceBooksController.CreateCategory(FinanceCategoryRequest,CancellationToken) => Accountant|School Admin
 SchoolFinanceBooksController.CreateExpense(FinanceEntryRequest,CancellationToken) => Accountant|School Admin

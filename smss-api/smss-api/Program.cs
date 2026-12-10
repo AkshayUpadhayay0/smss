@@ -191,6 +191,9 @@ builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ISchoolPayrollRepository, SchoolPayrollRepository>();
 builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
 builder.Services.AddScoped<IPayrollService, PayrollService>();
+builder.Services.AddScoped<ISchoolFeatureRepository, SchoolFeatureRepository>();
+builder.Services.AddScoped<IFeatureAccessService, FeatureAccessService>(sp => new FeatureAccessService(
+    sp.GetRequiredService<ISchoolFeatureRepository>(), sp.GetRequiredService<ILogger<FeatureAccessService>>()));
 builder.Services.AddScoped<ISchoolFinanceBookRepository, SchoolFinanceBookRepository>();
 builder.Services.AddScoped<IFinanceCategoryService, FinanceCategoryService>();
 builder.Services.AddScoped<IFinanceEntryService, FinanceEntryService>();

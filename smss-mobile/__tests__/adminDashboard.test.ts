@@ -46,6 +46,11 @@ it('names the month from the ISO date', () => {
   expect(monthLabel('2027-01-01')).toBe('January 2027');
 });
 
+it('drops the expense and net cards while Finance is locked, keeping the fee cards', () => {
+  expect(moneyCards(dashboard({ financeLocked: true })).map((c) => c.id)).toEqual(['income-month', 'income-session']);
+  expect(moneyCards(dashboard())).toHaveLength(5);
+});
+
 describe('students and fees cards', () => {
   const cards = feeCards(dashboard());
   const by = (id: string) => cards.find((c) => c.id === id)!;

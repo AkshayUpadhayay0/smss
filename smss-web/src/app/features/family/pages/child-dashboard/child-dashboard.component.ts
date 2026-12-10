@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { SecureImageComponent } from '../../../../shared/components';
@@ -45,7 +47,7 @@ export type ChildTab = (typeof CHILD_TABS)[number]['key'];
       @if (c.yearNotice; as n) { <p class="banner" role="status" data-banner="student-year">{{ n }}</p> }
 
       <div class="tabs" role="tablist">
-        @for (t of tabs; track t.key) {
+        @for (t of tabs(); track t.key) {
           <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" [class.active]="tab() === t.key" (click)="open(t.key)" [attr.data-tab-button]="t.key">{{ t.label }}</button>
         }
       </div>
@@ -71,13 +73,15 @@ export type ChildTab = (typeof CHILD_TABS)[number]['key'];
 })
 export class ChildDashboardComponent implements OnInit {
   private readonly api = inject(FamilyService);
+  private readonly features = inject(FeatureService);
   private readonly router = inject(Router);
 
   /** Bound from the :studentId route param and the ?tab= query (withComponentInputBinding). */
   readonly studentId = input.required<string>();
   readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
 
-  protected readonly tabs = CHILD_TABS;
+  /** Exams and report cards belong to Examinations: a parent does not see them at all while it is locked. */
+  protected readonly tabs = computed(() => CHILD_TABS.filter((t) => (t.key !== 'exams' && t.key !== 'reports') || !this.features.isLocked(FEATURES.EXAMINATIONS)));
   protected readonly siblings = signal<FamilyChildCard[]>([]);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
@@ -85,7 +89,7 @@ export class ChildDashboardComponent implements OnInit {
   protected readonly chipLabel = chipLabel;
   protected readonly child = computed(() => this.siblings().find((s) => s.studentId === this.studentId()) ?? null);
   protected readonly banner = computed(() => readOnlyBanner(this.child()?.chipState));
-  protected readonly tab = computed<ChildTab>(() => (CHILD_TABS.find((t) => t.key === this.tabParam())?.key ?? 'profile'));
+  protected readonly tab = computed<ChildTab>(() => (this.tabs().find((t) => t.key === this.tabParam())?.key ?? 'profile'));
 
   ngOnInit(): void { this.load(); }
 

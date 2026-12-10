@@ -14,6 +14,7 @@ import { SchoolStats, SchoolsListModel } from '../../../schools/models/school.mo
 import { SchoolService } from '../../../schools/services/school.service';
 import { firstErrorMessage } from '../../../schools/utils/school-validators';
 import { WhatsAppSenderStatusComponent } from '../../../whatsapp-sender/components/whatsapp-sender-status/whatsapp-sender-status.component';
+import { SchoolFeaturesComponent } from '../../components/school-features/school-features.component';
 import { ProfileForm, createProfileForm, profileToFormValue, toProfileRequest } from '../../utils/profile-form';
 
 const NO_LOGO_CHANGE: LogoChange = { file: null, remove: false };
@@ -27,7 +28,7 @@ const NO_LOGO_CHANGE: LogoChange = { file: null, remove: false };
  */
 @Component({
   selector: 'app-school-profile',
-  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, IconComponent, InputComponent, SelectComponent, LogoUploadComponent, WhatsAppFieldComponent, WhatsAppSenderStatusComponent],
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, IconComponent, InputComponent, SelectComponent, LogoUploadComponent, WhatsAppFieldComponent, WhatsAppSenderStatusComponent, SchoolFeaturesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './school-profile.component.scss',
   templateUrl: './school-profile.component.html',

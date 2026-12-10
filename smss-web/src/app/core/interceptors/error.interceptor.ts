@@ -1,6 +1,8 @@
 import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Injector, inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { FEATURE_LOCKED_CODE } from '../config/features';
+import { FeatureService } from '../services/feature.service';
 import { OnboardingService, isSetupIncomplete } from '../services/onboarding.service';
 import { ToastService } from '../services/toast.service';
 import { ApiResponse } from '../models/api-response.model';
@@ -50,6 +52,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (isSetupIncomplete(error)) {
         void injector.get(OnboardingService).handleSetupIncomplete(error);
         return throwError(() => error);
+      }
+      // the school's features changed since they were read (locked by the Super Admin, or a trial ended): read them again so the menu and screens follow
+      if (error instanceof HttpErrorResponse && (error.error as { code?: string } | null)?.code === FEATURE_LOCKED_CODE) {
+        injector.get(FeatureService).reload();
       }
       if (error instanceof HttpErrorResponse && !req.context.get(SKIP_ERROR_TOAST)) {
         toast.error(extractErrorMessage(error));

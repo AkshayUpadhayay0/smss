@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -64,7 +66,9 @@ const DL = /^[A-Z0-9/-]{5,30}$/;
               }
             </div>
           }
-          @if (isEdit()) {
+          @if (financeLocked()) {
+            <!-- no salary fields: Finance is locked for this school -->
+          } @else if (isEdit()) {
             <p class="hint">Salary is changed on the driver's employee record (All Employees).</p>
           } @else {
             <div class="grid">
@@ -135,6 +139,8 @@ const DL = /^[A-Z0-9/-]{5,30}$/;
 })
 export class DriverFormModalComponent implements OnInit {
   private readonly service = inject(TransportService);
+  private readonly features = inject(FeatureService);
+  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   private readonly toast = inject(ToastService);
 
   /** The driver being edited (loaded in full by this dialog), or null to create. */

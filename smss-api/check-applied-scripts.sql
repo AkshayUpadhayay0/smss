@@ -1,5 +1,5 @@
 -- check-applied-scripts.sql
--- Which of the Docs/deploy-order.md scripts 31 to 37 are applied to the database you are connected to.
+-- Which of the Docs/deploy-order.md scripts 31 to 38 are applied to the database you are connected to.
 -- READ ONLY: one SELECT over the system catalogs. No DDL, no DML, no table of yours is read. Run it in the pgAdmin Query Tool.
 -- APPLIED = every object the script creates is there. NOT APPLIED = at least one is missing (see "missing"; "found" above 0 means it is only partly there).
 WITH expected (script_no, script_file, kind, obj, sub) AS (
@@ -46,7 +46,11 @@ WITH expected (script_no, script_file, kind, obj, sub) AS (
     (37, 'smss-transport-billing-RUN-ME.sql',             'table',      'tb_transport_billing_settings', NULL),
     (37, 'smss-transport-billing-RUN-ME.sql',             'table',      'tb_student_transport_history', NULL),
     (37, 'smss-transport-billing-RUN-ME.sql',             'table',      'tb_transport_area_fee_changes', NULL),
-    (37, 'smss-transport-billing-RUN-ME.sql',             'event',      'tb_student_transport_history', 'chk_tb_student_transport_history_event')
+    (37, 'smss-transport-billing-RUN-ME.sql',             'event',      'tb_student_transport_history', 'chk_tb_student_transport_history_event'),
+
+    (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'lut_features', NULL),
+    (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'tb_school_features', NULL),
+    (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'tb_school_feature_audit', NULL)
 ),
 checked AS (
     SELECT e.*,

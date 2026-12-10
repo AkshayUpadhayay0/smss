@@ -70,6 +70,8 @@ namespace smss_api_service_layer.dto
         public decimal? IncomeThisSession { get; set; }
         /// <summary>True when the expense figures were read; false = they could not be (the client says Unavailable, never 0). The name is kept for installed mobile apps.</summary>
         public bool ExpensesSetUp { get; set; }
+        /// <summary>The school has Finance locked: no expense, salary or net figure is sent, and the screens leave those cards out.</summary>
+        public bool FinanceLocked { get; set; }
         public decimal? ExpensesThisMonth { get; set; }
         /// <summary>Money out by the date paid: recorded expenses plus salaries, voided entries left out. Session = every date of the viewed academic year (null = no year).</summary>
         public decimal? ExpensesThisSession { get; set; }

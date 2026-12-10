@@ -42,6 +42,13 @@ describe('school admin dashboard formatting', () => {
   });
 
   describe('money cards', () => {
+    it('drops the expense and net cards, and keeps the fee ones, while Finance is locked', () => {
+      const ids = moneyCards(dashboard({ financeLocked: true })).map((c) => c.id);
+      expect(ids).toContain('income-month');
+      for (const id of ['expenses-month', 'expenses-session', 'net-month']) expect(ids).not.toContain(id);
+      expect(moneyCards(dashboard()).map((c) => c.id)).toContain('net-month');
+    });
+
     const card = (id: string, over = {}) => moneyCards(dashboard(over)).find((c) => c.id === id)!;
 
     it('shows expenses with the salary part on its own line', () => {

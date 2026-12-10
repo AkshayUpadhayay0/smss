@@ -21,6 +21,21 @@ namespace smss_api_tests
             var ctx = db.Ctx();
             return new(new YearCopyRepository(ctx), new ReportSetupRepository(ctx), NullLogger<YearCopyService>.Instance);
         }
+        /// <summary>The feature lock: with Examinations locked the report schemes part is left out and the other parts are still copied.</summary>
+        [DbFact]
+        public async Task With_Examinations_locked_the_report_schemes_are_not_copied()
+        {
+            using var db = new TaxDb();
+            var w = Build(db, "SCHEMELOCK");
+            var ctx = db.Ctx();
+            var features = new FeatureAccessService(new SchoolFeatureRepository(ctx), NullLogger<FeatureAccessService>.Instance);   // a school added after the migration: locked
+            var copy = new YearCopyService(new YearCopyRepository(ctx), new ReportSetupRepository(ctx), NullLogger<YearCopyService>.Instance, features);
+            var r = await copy.ApplyAsync(w.School, 121, w.Y2, w.Y1, Req(), default);
+            Assert.True(r.Status, r.Message);
+            Assert.Equal(new[] { "CLASSES_SECTIONS", "SUBJECTS" }, r.Data!.Parts.Select(p => p.Part).OrderBy(p => p));
+            Assert.Equal(0, db.Scalar<long>($"select count(*) from tb_report_schemes where academic_year_id={w.Y2}"));
+        }
+
         private static YearCopyRequest Req(bool confirm = true) => new() { Parts = Parts.ToList(), Confirm = confirm };
         private static string Print(TaxDb db, long year) => string.Join("|", Tables.Select(t => db.Scalar<string>(
             $"select coalesce(md5(string_agg(x::text, ',' order by x::text)), 'none') from {t} x where x.scheme_id in (select scheme_id from tb_report_schemes where academic_year_id={year})")));

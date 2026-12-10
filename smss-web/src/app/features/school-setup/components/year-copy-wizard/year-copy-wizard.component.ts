@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, IconComponent, ModalComponent } from '../../../../shared/components';
@@ -48,6 +50,7 @@ type Step = 'choose' | 'preview' | 'done';
 })
 export class YearCopyWizardComponent {
   private readonly api = inject(AcademicSetupService);
+  private readonly features = inject(FeatureService);
   private readonly toast = inject(ToastService);
 
   readonly target = input.required<AcademicYear>();
@@ -63,12 +66,16 @@ export class YearCopyWizardComponent {
   protected readonly busy = signal(false);
   protected readonly sourceId = signal<string>('');
   private readonly pickedOverride = signal<CopyPart[] | null>(null);
-  protected readonly picked = computed<CopyPart[]>(() => this.pickedOverride() ?? this.initialParts() ?? PART_CHOICES.map((c) => c.part).filter((p) => !OPT_IN.includes(p)));
+  /** What can be chosen: report schemes belong to Examinations, so they are left out while that is locked. */
+  protected readonly choices = computed(() => PART_CHOICES.filter((c) => c.part !== 'REPORT_SCHEMES' || !this.features.isLocked(FEATURES.EXAMINATIONS)));
+  protected readonly picked = computed<CopyPart[]>(() => {
+    const offered = this.choices().map((c) => c.part);
+    return (this.pickedOverride() ?? this.initialParts() ?? offered.filter((p) => !OPT_IN.includes(p))).filter((p) => offered.includes(p));
+  });
   /** Whole percent added to every copied fee amount (0 = same amounts). */
   protected readonly percent = signal(0);
   protected readonly percentValid = computed(() => Number.isFinite(this.percent()) && this.percent() >= 0 && this.percent() <= 100);
   protected readonly result = signal<YearCopyResult | null>(null);
-  protected readonly choices = PART_CHOICES;
   protected readonly rows = rowsLabel;
 
   protected readonly sources = computed(() => this.years().filter((y) => y.academicYearId !== this.target().academicYearId));

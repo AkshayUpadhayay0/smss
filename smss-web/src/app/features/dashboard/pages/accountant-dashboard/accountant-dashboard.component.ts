@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -36,10 +38,12 @@ interface PaymentRow {
 })
 export class AccountantDashboardComponent {
   private readonly service = inject(AccountantDashboardService);
+  private readonly features = inject(FeatureService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly colors = readChartColors();
 
   protected readonly breadcrumbs = [{ label: 'Dashboard' }];
+  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   protected readonly columns: TableColumn<PaymentRow>[] = [
     { key: 'receiptNumber', label: 'Receipt' },
     { key: 'student', label: 'Student' },

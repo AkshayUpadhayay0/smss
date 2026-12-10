@@ -13,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportCardSettingsController : ControllerBase
     {
         private readonly IReportCardSettingsService _service;

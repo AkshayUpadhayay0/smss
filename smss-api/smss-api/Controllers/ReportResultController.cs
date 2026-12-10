@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.@interface;
 
@@ -12,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportResultController : ControllerBase
     {
         private readonly IReportResultService _service;
@@ -86,6 +88,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/Student/me/report-cards")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class StudentReportCardController : ControllerBase
     {
         private readonly IReportResultService _service;

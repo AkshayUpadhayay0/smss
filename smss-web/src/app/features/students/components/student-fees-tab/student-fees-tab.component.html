@@ -185,7 +185,7 @@
             @if (paymentsFailed()) {
               <p class="empty pad">The payment history could not be loaded. <app-button variant="secondary" size="sm" (click)="load()">Try again</app-button></p>
             } @else {
-              <app-table [columns]="paymentColumns" [rows]="paymentRows()" [hasActions]="true" emptyMessage="No payments recorded yet.">
+              <app-table [columns]="paymentColumns()" [rows]="paymentRows()" [hasActions]="true" emptyMessage="No payments recorded yet.">
                 <ng-template #rowActions let-row>
                   <app-button variant="secondary" size="sm" [disabled]="receiptLoading() !== null" [attr.aria-label]="'View receipt ' + row.receiptNumber" (click)="viewReceipt(row)">
                     <app-icon name="file-text" [size]="14" />{{ receiptLoading() === row.paymentId ? 'Opening…' : 'Receipt' }}

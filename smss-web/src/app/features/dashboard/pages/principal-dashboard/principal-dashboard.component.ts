@@ -1,4 +1,6 @@
 import { PendingPromotionTileComponent } from '../../../promotion/components/pending-promotion-tile/pending-promotion-tile.component';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -30,6 +32,7 @@ import { readChartColors } from '../../utils/super-admin-charts';
 })
 export class PrincipalDashboardComponent {
   private readonly service = inject(PrincipalDashboardService);
+  private readonly features = inject(FeatureService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly colors = readChartColors();
 
@@ -56,6 +59,7 @@ export class PrincipalDashboardComponent {
   protected readonly anyAttendance = computed(() => (this.data()?.attendanceTrend ?? []).some((p) => p.presentPercent != null));
 
   protected readonly attendanceDown = computed(() => this.data()?.partsUnavailable.includes('attendance') ?? false);
+  protected readonly examsLocked = computed(() => this.features.isLocked(FEATURES.EXAMINATIONS));
   protected readonly resultsDown = computed(() => this.data()?.partsUnavailable.includes('results') ?? false);
   protected readonly eventsDown = computed(() => this.data()?.partsUnavailable.includes('events') ?? false);
   protected readonly noticesDown = computed(() => this.data()?.partsUnavailable.includes('notices') ?? false);

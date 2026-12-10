@@ -21,7 +21,7 @@
       </label>
       <fieldset class="parts">
         <legend>What to copy</legend>
-        @for (c of choices; track c.part) {
+        @for (c of choices(); track c.part) {
           <label class="check">
             <input type="checkbox" [attr.data-part]="c.part" [checked]="has(c.part)" (change)="toggle(c.part, $any($event.target).checked)" />
             <span><strong>{{ c.label }}</strong><small>{{ c.hint }}</small></span>

@@ -14,6 +14,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportMarksController : ControllerBase
     {
         private readonly IReportMarksService _service;
@@ -117,6 +118,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Examinations)]
     public class ReportClassController : ControllerBase
     {
         private readonly IReportClassService _service;

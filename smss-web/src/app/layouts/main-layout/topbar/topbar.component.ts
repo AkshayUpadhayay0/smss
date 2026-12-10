@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { canAccess } from '../../../core/config/route-roles';
 import { searchNav } from '../nav.config';
+import { FeatureService } from '../../../core/services/feature.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { YearContextService } from '../../../core/services/year-context.service';
 import { Notice } from '../../../features/notices/models/notice.model';
@@ -28,6 +29,7 @@ const BELL_LIMIT = 5;
 export class TopbarComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly auth = inject(AuthService);
+  private readonly features = inject(FeatureService);
   /** The viewing year: a selector (School Admin, Principal, Accountant only) and a chip whenever it is not the current year. */
   protected readonly year = inject(YearContextService);
   private readonly router = inject(Router);
@@ -66,7 +68,9 @@ export class TopbarComponent implements OnInit {
   protected readonly searchOpen = signal(false);
   protected readonly searchTerm = signal('');
   /** Pages this role can open that match what was typed (the same set the sidebar offers). */
-  protected readonly searchHits = computed(() => searchNav(this.searchTerm(), this.auth.currentUserRoles(), this.auth.hasEmployeeRecord()));
+  protected readonly searchHits = computed(() =>
+    searchNav(this.searchTerm(), this.auth.currentUserRoles(), this.auth.hasEmployeeRecord(), 8, (route) => !this.features.isStaff() && this.features.isRouteLocked(route)),
+  );
 
   protected onYearPick(event: Event): void {
     this.year.select((event.target as HTMLSelectElement).value);

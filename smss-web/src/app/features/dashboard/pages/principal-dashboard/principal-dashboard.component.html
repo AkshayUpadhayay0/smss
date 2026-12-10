@@ -43,26 +43,28 @@
       }
     </app-card>
 
-    <app-card>
-      <div class="panel-head"><h3>Latest published results</h3><a routerLink="/examinations/results">View all</a></div>
-      @if (resultsDown()) {
-        <p class="muted">This could not be loaded.</p>
-      } @else if (d.recentPublications.length === 0) {
-        <p class="muted" data-empty="results">No report cards have been published yet.</p>
-      } @else {
-        <ul class="list" aria-label="Latest published results">
-          @for (p of d.recentPublications; track p.publicationId) {
-            <li>
-              <span class="body">
-                <strong>{{ p.className }} · {{ p.sectionName }}</strong>
-                <small>{{ scopeLabel(p.scope, p.termName) }} · version {{ p.version }} · {{ p.studentCount }} students · {{ published(p.publishedAt) }}</small>
-              </span>
-              <span class="pill" [class]="p.status === 'PUBLISHED' ? 'green' : 'gray'">{{ p.status === 'PUBLISHED' ? 'Published' : 'Replaced' }}</span>
-            </li>
-          }
-        </ul>
-      }
-    </app-card>
+    @if (!examsLocked()) {
+      <app-card>
+        <div class="panel-head"><h3>Latest published results</h3><a routerLink="/examinations/results">View all</a></div>
+        @if (resultsDown()) {
+          <p class="muted">This could not be loaded.</p>
+        } @else if (d.recentPublications.length === 0) {
+          <p class="muted" data-empty="results">No report cards have been published yet.</p>
+        } @else {
+          <ul class="list" aria-label="Latest published results">
+            @for (p of d.recentPublications; track p.publicationId) {
+              <li>
+                <span class="body">
+                  <strong>{{ p.className }} · {{ p.sectionName }}</strong>
+                  <small>{{ scopeLabel(p.scope, p.termName) }} · version {{ p.version }} · {{ p.studentCount }} students · {{ published(p.publishedAt) }}</small>
+                </span>
+                <span class="pill" [class]="p.status === 'PUBLISHED' ? 'green' : 'gray'">{{ p.status === 'PUBLISHED' ? 'Published' : 'Replaced' }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </app-card>
+    }
   </div>
 
   <!-- ============================================================ waiting for a decision -->

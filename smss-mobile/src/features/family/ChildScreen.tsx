@@ -14,14 +14,16 @@ import { Text } from '../../components/Text';
 import { formatFull, formatShort } from '../../lib/dates';
 import { openReportCardPdf } from '../../lib/attachments';
 import { colors, MIN_TOUCH } from '../../theme/tokens';
-import { useAttendance, useChildren, useExams, useFees, useHomework, useLeave, useProfile, useReceipt, useReportCards, useTimetable } from './queries';
-import { CHILD_TABS, classLabel, lastThirtyDays, readOnlyBanner, rupees, tabNotice, type ChildTab } from './rules';
+import { useAttendance, useChildren, useExams, useFees, useHomework, useLeave, useOpenFeatures, useProfile, useReceipt, useReportCards, useTimetable } from './queries';
+import { CHILD_TABS, childTabs, classLabel, lastThirtyDays, readOnlyBanner, rupees, tabNotice, type ChildTab } from './rules';
 
 /** One child's read-only dashboard: a header with a child switcher, the read-only banner, and a tab per area. A tab asks the server only while it is open. */
 export function ChildDashboard({ studentId, initialTab }: { studentId: string; initialTab?: string }) {
   const router = useRouter();
   const children = useChildren();
-  const [tab, setTab] = useState<ChildTab>(CHILD_TABS.find((t) => t.value === initialTab)?.value ?? 'profile');
+  const [picked, setTab] = useState<ChildTab>(CHILD_TABS.find((t) => t.value === initialTab)?.value ?? 'profile');
+  const tabs = childTabs(useOpenFeatures().data);
+  const tab: ChildTab = tabs.some((t) => t.value === picked) ? picked : 'profile';
   const list = children.data?.children ?? [];
   const child = list.find((c) => c.studentId === studentId) ?? null;
   const banner = readOnlyBanner(child?.chipState);
@@ -52,7 +54,7 @@ export function ChildDashboard({ studentId, initialTab }: { studentId: string; i
               </Card>
             ) : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
-              {CHILD_TABS.map((t) => (
+              {tabs.map((t) => (
                 <Pressable key={t.value} onPress={() => setTab(t.value)} accessibilityRole="tab" accessibilityState={{ selected: tab === t.value }} style={[styles.tab, tab === t.value && styles.tabOn]}>
                   <Text variant="label" weight={tab === t.value ? 'bold' : 'semibold'} color={tab === t.value ? colors.onPrimary : colors.inkSoft}>{t.label}</Text>
                 </Pressable>

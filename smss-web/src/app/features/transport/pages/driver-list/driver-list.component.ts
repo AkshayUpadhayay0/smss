@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -77,6 +79,8 @@ const COLUMNS: TableColumn<DriverRow>[] = [
 })
 export class DriverListComponent implements OnInit {
   private readonly service = inject(TransportService);
+  private readonly features = inject(FeatureService);
+  protected readonly recordTitle = computed(() => (this.features.isLocked(FEATURES.FINANCE) ? 'Employee record' : 'Employee record and salary'));
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);

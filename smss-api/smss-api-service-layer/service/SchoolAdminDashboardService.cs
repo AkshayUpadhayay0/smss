@@ -21,9 +21,11 @@ namespace smss_api_service_layer.service
         private readonly IGuardianService? _guardians;
         private readonly ILateFeeReportRepository? _lateFees;
         private readonly ISchoolLedgerRepository? _ledger;
+        private readonly IFeatureAccessService? _features;
 
-        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null, ISchoolLedgerRepository? ledger = null)
+        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null, ISchoolLedgerRepository? ledger = null, IFeatureAccessService? features = null)
         {
+            _features = features;
             _repo = repo; _attendance = attendance; _logger = logger; _documents = documents; _guardians = guardians; _lateFees = lateFees; _ledger = ledger;
         }
 
@@ -78,7 +80,8 @@ namespace smss_api_service_layer.service
                         dto.IncomeThisSession = await _repo.CollectedAsync(schoolId, year.AcademicYearId, null, null, ct);
                     }
                 }
-                await FillMoneyAsync(schoolId, year, monthStart, monthEnd, dto, ct);
+                dto.FinanceLocked = _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Finance, ct);
+                if (!dto.FinanceLocked) await FillMoneyAsync(schoolId, year, monthStart, monthEnd, dto, ct);
 
                 // today's marks belong to the viewed year only when today is inside it
                 var att = year != null && (today < year.StartDate || today > year.EndDate) ? null

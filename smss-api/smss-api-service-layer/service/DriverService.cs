@@ -21,8 +21,11 @@ namespace smss_api_service_layer.service
         private readonly IFileStorageService _storage;
         private readonly INotificationService _notify;
 
-        public DriverService(IDriverRepository repo, IEmployeeRepository people, IFileStorageService storage, INotificationService notify, ILogger<DriverService> logger) : base(logger)
+        private readonly IFeatureAccessService? _features;
+
+        public DriverService(IDriverRepository repo, IEmployeeRepository people, IFileStorageService storage, INotificationService notify, ILogger<DriverService> logger, IFeatureAccessService? features = null) : base(logger)
         {
+            _features = features;
             _repo = repo;
             _people = people;
             _storage = storage;
@@ -108,6 +111,8 @@ namespace smss_api_service_layer.service
                 if (refs != null) return Result<DriverDto>(refs.Value.Code, refs.Value.Message, null);
                 var clash = await CheckUniqueAsync(schoolId, input, activeId.Value, null, true, ct);
                 if (clash != null) return Result<DriverDto>(409, clash, null);
+                if (req.MonthlySalary != null && _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Finance, ct))
+                    return FeatureLock.Refusal<DriverDto>();
                 var salaryFrom = req.SalaryEffectiveFrom ?? input.Joining;
                 if (req.MonthlySalary is { } pay && (SalaryRules.CheckAmount(pay) ?? SalaryRules.CheckEffectiveFrom(salaryFrom, input.Joining)) is { } badSalary)
                     return Result<DriverDto>(400, badSalary, null);

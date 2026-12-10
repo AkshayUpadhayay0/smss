@@ -88,7 +88,7 @@ export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
   const month = monthLabel(d.monthStart);
   const session = d.session ? `Academic Year ${d.session.name}` : 'No current academic year';
   const incomeHint = 'Fees received against this academic year\'s installments (cash, net of concession). Other income and late fees are not in this figure; Net this month counts all money in. It is not the total cash received: another year\'s installments paid at the same time are not here.';
-  return [
+  const cards: DashboardCard[] = [
     d.hasFeeSetup
       ? { id: 'income-month', label: receivedLabel(d), value: inr(d.incomeThisMonth), note: month, hint: incomeHint, icon: 'indian-rupee', tone: 'success' as const }
       : noFeeStructure('income-month', receivedLabel(d), d),
@@ -106,6 +106,8 @@ export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
       : { id: 'expenses-session', label: 'Expenses this session', value: 'Not set up yet', note: 'Add a current academic year', hint: 'The session is the current academic year.', icon: 'coins', tone: 'warning' as const, muted: true },
     netCard(d, month),
   ];
+  // Finance locked: the school's own money is not shown at all; the fee cards stay (fees are open)
+  return d.financeLocked ? cards.filter((c) => !['expenses-month', 'expenses-session', 'net-month'].includes(c.id)) : cards;
 }
 
 /** Money out of one period, with its salary part on a line of its own. None recorded is said in words; unreadable is "Unavailable", never 0. */

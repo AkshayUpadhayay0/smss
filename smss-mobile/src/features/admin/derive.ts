@@ -62,7 +62,7 @@ export function moneyCards(d: SchoolAdminDashboard): AdminCard[] {
   const net: AdminCard = !m
     ? { id: 'net-month', label: 'Net this month', value: 'Unavailable', note: 'Could not be loaded', tone: 'warning', muted: true }
     : { id: 'net-month', label: 'Net this month', value: m.netThisMonth < 0 ? `-${inr(-m.netThisMonth)}` : inr(m.netThisMonth), note: `${month} · ${inr(m.moneyInThisMonth)} in, ${inr(d.expensesThisMonth ?? 0)} out`, tone: m.netThisMonth < 0 ? 'danger' : 'success' };
-  return [
+  const cards: AdminCard[] = [
     { id: 'income-month', label: 'Fees received this month', value: inr(d.incomeThisMonth), note: `${month}, till today`, tone: 'success' },
     d.session
       ? { id: 'income-session', label: 'Fees received for this session', value: inr(d.incomeThisSession ?? 0), note: `${session}, till today`, tone: 'success' }
@@ -71,6 +71,8 @@ export function moneyCards(d: SchoolAdminDashboard): AdminCard[] {
     d.session || !d.expensesSetUp ? expenses('expenses-session', 'Expenses this session', d.expensesThisSession, m?.salaryThisSession, session) : noYear('expenses-session', 'Expenses this session'),
     net,
   ];
+  // Finance locked: the school's own money is not shown at all; the fee cards stay
+  return d.financeLocked ? cards.filter((c) => !['expenses-month', 'expenses-session', 'net-month'].includes(c.id)) : cards;
 }
 
 export function attendanceCard(d: SchoolAdminDashboard): AdminCard {

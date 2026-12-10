@@ -57,7 +57,9 @@
         </dl>
       </app-card>
 
-      <app-salary-card [employeeId]="e.employeeId" />
+      @if (!financeLocked()) {
+        <app-salary-card [employeeId]="e.employeeId" />
+      }
 
       @if (e.isDriver) {
         <app-card title="Driving">

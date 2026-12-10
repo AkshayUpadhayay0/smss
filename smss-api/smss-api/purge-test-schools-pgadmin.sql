@@ -8,6 +8,7 @@
 --   with no link to a school (enquiries, company tables, subscription pricing).
 -- WHAT IT DELETES: every other school, and every row that belongs to it (NOT NULL school_id tables, tables hanging off them through
 --   NOT NULL foreign keys, and the school users and their roles / tokens). Tenant tables are DISCOVERED from the schema each time.
+--   That includes the feature lock's tb_school_features and tb_school_feature_audit (script 38); lut_features is kept.
 -- APPEND-ONLY TABLES: tb_inv_stock_movements, tb_report_audit, tb_report_publication_students and tb_report_publications refuse
 --   every DELETE through a trigger. Inside the one transaction, ONLY those four named triggers are switched off (an allow-list; never
 --   all triggers, never a foreign-key trigger) and switched on again before the check; a rollback restores them too. Any other

@@ -1,4 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { FEATURES } from '../../../../core/config/features';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -26,7 +28,9 @@ export function todayText(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Student leaving" subtitle="Record a student who left or was transferred out, correct a mistake, and see who has left" icon="log-out" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Student leaving' }]">
-      <a routerLink="/transfer-certificates"><app-button variant="secondary">Transfer certificates</app-button></a>
+      @if (!certificatesLocked()) {
+        <a routerLink="/transfer-certificates"><app-button variant="secondary">Transfer certificates</app-button></a>
+      }
     </app-page-header>
 
     <div class="page-stack">
@@ -134,6 +138,8 @@ export function todayText(): string {
 })
 export class LeavingComponent implements OnInit {
   private readonly api = inject(StudentLeavingService);
+  private readonly features = inject(FeatureService);
+  protected readonly certificatesLocked = computed(() => this.features.isLocked(FEATURES.TRANSFER_CERTIFICATES));
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);

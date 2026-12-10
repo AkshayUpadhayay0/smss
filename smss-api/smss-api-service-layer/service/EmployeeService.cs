@@ -19,8 +19,11 @@ namespace smss_api_service_layer.service
         private readonly INotificationService _notify;
         private readonly ILogger<EmployeeService> _logger;
 
-        public EmployeeService(IEmployeeRepository repo, IFileStorageService storage, INotificationService notify, ILogger<EmployeeService> logger)
+        private readonly IFeatureAccessService? _features;
+
+        public EmployeeService(IEmployeeRepository repo, IFileStorageService storage, INotificationService notify, ILogger<EmployeeService> logger, IFeatureAccessService? features = null)
         {
+            _features = features;
             _repo = repo;
             _storage = storage;
             _notify = notify;
@@ -138,6 +141,8 @@ namespace smss_api_service_layer.service
 
                 var error = await ValidateAsync(schoolId, req, employmentStatusId.Value, activeId.Value, null, ct);
                 if (error != null) return Result<EmployeeDto>(error.Value.Code, error.Value.Message, null);
+                if (req.MonthlySalary != null && _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Finance, ct))
+                    return FeatureLock.Refusal<EmployeeDto>();
                 var salaryFrom = req.SalaryEffectiveFrom ?? req.DateOfJoining!.Value;
                 if (req.MonthlySalary is { } pay && (SalaryRules.CheckAmount(pay) ?? SalaryRules.CheckEffectiveFrom(salaryFrom, req.DateOfJoining!.Value)) is { } badSalary)
                     return Result<EmployeeDto>(400, badSalary, null);
@@ -179,6 +184,9 @@ namespace smss_api_service_layer.service
 
                 var employee = await _repo.GetForUpdateAsync(schoolId, employeeId, ct);
                 if (employee == null) return Result<EmployeeDto>(404, "Employee not found.", null);
+                // Finance locked: a salary cannot be set or changed here. A request without one leaves the saved salary exactly as it is (ApplySalaryAsync).
+                if (req.MonthlySalary != null && _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Finance, ct))
+                    return FeatureLock.Refusal<EmployeeDto>();
 
                 var driver = await _repo.GetDriverRecordAsync(schoolId, employeeId, ct);
                 if (driver != null && (req.DesignationId != employee.DesignationId || req.EmployeeType != DriverPost.EmployeeType))

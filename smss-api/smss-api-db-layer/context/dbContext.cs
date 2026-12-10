@@ -172,6 +172,9 @@ namespace smss_api_db_layer.context
         public DbSet<TbCompanyExpense> CompanyExpenses { get; set; } = null!;
         public DbSet<TbCompanySalaryPayment> CompanySalaryPayments { get; set; } = null!;
         public DbSet<TbEnquiry> Enquiries { get; set; } = null!;
+        public DbSet<LutFeature> Features { get; set; } = null!;
+        public DbSet<TbSchoolFeature> SchoolFeatures { get; set; } = null!;
+        public DbSet<TbSchoolFeatureAudit> SchoolFeatureAudit { get; set; } = null!;
 
         // ========================================================= // MODEL CONFIGURATION // =========================================================
         protected override void OnModelCreating(ModelBuilder modelBuilder) 
