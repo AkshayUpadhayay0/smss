@@ -30,6 +30,7 @@ import { EmployeeService } from '../../services/employee.service';
 export class EmployeeDetailComponent implements OnInit {
   private readonly service = inject(EmployeeService);
   private readonly features = inject(FeatureService);
+  protected readonly transportLocked = computed(() => this.features.isLocked(FEATURES.TRANSPORT));
   protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -93,7 +94,7 @@ export class EmployeeDetailComponent implements OnInit {
       .subscribe({
         next: (e) => {
           this.employee.set(e);
-          if (e.isDriver) this.loadDriving(e.employeeId);
+          if (e.isDriver && !this.features.isLocked(FEATURES.TRANSPORT)) this.loadDriving(e.employeeId);
         },
         error: () => this.loadFailed.set(true), // already toasted by the interceptor
       });

@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -36,6 +37,7 @@ export class TeacherDashboardComponent implements OnInit {
   protected readonly initials = initialsOf;
   protected readonly sectionLabel = sectionLabel;
   protected readonly icons = STAT_ICONS;
+  protected readonly open = injectOpen();
   protected readonly published = publishedLabel;
   protected readonly preview = snippet;
   protected readonly when = describeWhen;
@@ -56,7 +58,8 @@ export class TeacherDashboardComponent implements OnInit {
 
   protected readonly stats = computed(() => {
     const d = this.data();
-    return d ? buildTeacherStats(d) : [];
+    // the student count stays: the roster stays readable
+    return d ? buildTeacherStats(d).filter((s) => (s.key === 'fees' ? this.open('FEES') : s.key === 'students' || this.open('ATTENDANCE'))) : [];
   });
 
   protected readonly classTeacherDown = computed(() => this.data()?.partsUnavailable.includes('classTeacherOf') ?? false);

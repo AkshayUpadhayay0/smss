@@ -54,9 +54,11 @@
         @if (needsReason()) {
           <app-textarea class="wide" data-reason [label]="'Reason for the run (at least 10 characters)' + (overrides().size > 0 ? ', stored with every overridden student' : '')" [rows]="2" [maxLength]="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [errorText]="reasonShort() ? 'Write at least 10 characters.' : undefined" />
         }
-        <label class="check"><input type="checkbox" data-carry-transport [checked]="carryTransport()" (change)="carryTransport.set($any($event.target).checked)" /><span>Carry transport assignment: {{ transportToCarry() }} student{{ transportToCarry() === 1 ? '' : 's' }} would keep their transport area in {{ r.targetYearName }} and get its Transport fee billed ({{ transportTotal() | currency: 'INR' }} per billing period in total). Existing records are never overwritten.</span></label>
-        @if (carryTransport() && transportToSkip().length > 0) {
-          <ul class="note" data-transport-preview-skips>@for (x of transportToSkip(); track x.studentId) { <li>{{ x.studentName }}: {{ x.transportSkipReason }}</li> }</ul>
+        @if (open('TRANSPORT')) {
+          <label class="check"><input type="checkbox" data-carry-transport [checked]="carryTransport()" (change)="carryTransport.set($any($event.target).checked)" /><span>Carry transport assignment: {{ transportToCarry() }} student{{ transportToCarry() === 1 ? '' : 's' }} would keep their transport area in {{ r.targetYearName }} and get its Transport fee billed ({{ transportTotal() | currency: 'INR' }} per billing period in total). Existing records are never overwritten.</span></label>
+          @if (carryTransport() && transportToSkip().length > 0) {
+            <ul class="note" data-transport-preview-skips>@for (x of transportToSkip(); track x.studentId) { <li>{{ x.studentName }}: {{ x.transportSkipReason }}</li> }</ul>
+          }
         }
         <div class="runbar">
           <span data-will-do>{{ willDo().length }} student{{ willDo().length === 1 ? '' : 's' }} would be done{{ overrides().size > 0 ? ' (' + overrides().size + ' overridden)' : '' }}.</span>

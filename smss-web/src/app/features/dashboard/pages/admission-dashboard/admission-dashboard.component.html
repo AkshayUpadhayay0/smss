@@ -1,8 +1,12 @@
-<app-page-header title="Dashboard" subtitle="Admission applications at a glance" icon="layout-dashboard" [breadcrumbs]="breadcrumbs">
-  <a routerLink="/admissions" class="header-link" data-link="admissions">Open Admissions</a>
+<app-page-header title="Dashboard" [subtitle]="open('STUDENTS') ? 'Admission applications at a glance' : 'Welcome'" icon="layout-dashboard" [breadcrumbs]="breadcrumbs">
+  @if (open('STUDENTS')) {
+    <a routerLink="/admissions" class="header-link" data-link="admissions">Open Admissions</a>
+  }
 </app-page-header>
 
-@if (loading() && !data()) {
+@if (!open('STUDENTS')) {
+  <app-plan-note />
+} @else if (loading() && !data()) {
   <app-card><p class="muted center" role="status">Loading your dashboard…</p></app-card>
 } @else if (loadFailed() || !data()) {
   <app-card>

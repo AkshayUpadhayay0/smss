@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -22,19 +23,21 @@ import { FamilyService } from '../../services/family.service';
       @if (d.children.length === 0) {
         <p class="empty" data-state="empty">No children are linked to your account yet. If this is not right, please contact the school.</p>
       } @else {
-        <section class="fees" data-section="fee-tile" [class.paid]="d.feeTile.allPaid" aria-label="Fees">
-          @if (d.feeTile.allPaid) {
-            <strong data-field="fee-paid">Fees: Paid</strong><span>Nothing is due right now for any of your children.</span>
-          } @else {
-            <strong data-field="fee-due">Fees due now: {{ d.feeTile.totalDueNow | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
-            @if ((d.feeTile.totalEarlierYears ?? 0) > 0) { <span data-field="fee-earlier">Outstanding from earlier years: {{ d.feeTile.totalEarlierYears | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
-            <ul>
-              @for (c of d.feeTile.children; track c.studentId) {
-                <li [attr.data-fee-child]="c.studentId"><a [routerLink]="['/family/children', c.studentId]" [queryParams]="{ tab: 'fees' }">{{ c.fullName }}</a>: {{ c.dueNow | currency: 'INR' : 'symbol' : '1.0-2' }}@if ((c.earlierYears ?? 0) > 0) { <span> + {{ c.earlierYears | currency: 'INR' : 'symbol' : '1.0-2' }} from earlier years</span> }</li>
-              }
-            </ul>
-          }
-        </section>
+        @if (open('FEES')) {
+          <section class="fees" data-section="fee-tile" [class.paid]="d.feeTile.allPaid" aria-label="Fees">
+            @if (d.feeTile.allPaid) {
+              <strong data-field="fee-paid">Fees: Paid</strong><span>Nothing is due right now for any of your children.</span>
+            } @else {
+              <strong data-field="fee-due">Fees due now: {{ d.feeTile.totalDueNow | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
+              @if ((d.feeTile.totalEarlierYears ?? 0) > 0) { <span data-field="fee-earlier">Outstanding from earlier years: {{ d.feeTile.totalEarlierYears | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
+              <ul>
+                @for (c of d.feeTile.children; track c.studentId) {
+                  <li [attr.data-fee-child]="c.studentId"><a [routerLink]="['/family/children', c.studentId]" [queryParams]="{ tab: 'fees' }">{{ c.fullName }}</a>: {{ c.dueNow | currency: 'INR' : 'symbol' : '1.0-2' }}@if ((c.earlierYears ?? 0) > 0) { <span> + {{ c.earlierYears | currency: 'INR' : 'symbol' : '1.0-2' }} from earlier years</span> }</li>
+                }
+              </ul>
+            }
+          </section>
+        }
 
         <div class="cards">
           @for (c of d.children; track c.studentId) {
@@ -47,10 +50,11 @@ import { FamilyService } from '../../services/family.service';
                 @if (c.yearNotice) { <span class="meta" data-field="year-notice">{{ c.yearNotice }}</span> }
                 <div class="chips">
                   @if (c.chipState; as chip) { <span class="chip warn" [attr.data-chip]="chip">{{ chipLabel(chip) }}</span> }
+                  @else if (!open('ATTENDANCE')) {}
                   @else if (c.attendanceToday) { <span class="chip" [class.bad]="c.attendanceToday === 'Absent'" data-chip="attendance">Today: {{ c.attendanceToday }}</span> }
                   @else { <span class="chip muted" data-chip="attendance">Today: not marked yet</span> }
-                  @if (c.feeDueNow > 0) { <span class="chip bad" data-chip="fee">Fee due {{ c.feeDueNow | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
-                  @if ((c.feeEarlierYears ?? 0) > 0) { <span class="chip bad" data-chip="fee-earlier">Earlier years {{ c.feeEarlierYears | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
+                  @if (open('FEES') && c.feeDueNow > 0) { <span class="chip bad" data-chip="fee">Fee due {{ c.feeDueNow | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
+                  @if (open('FEES') && (c.feeEarlierYears ?? 0) > 0) { <span class="chip bad" data-chip="fee-earlier">Earlier years {{ c.feeEarlierYears | currency: 'INR' : 'symbol' : '1.0-2' }}</span> }
                 </div>
               </div>
             </a>
@@ -58,15 +62,18 @@ import { FamilyService } from '../../services/family.service';
         </div>
       }
 
-      <div class="actions">
-        <a class="action" routerLink="/family/notices" data-action="notices">School Notifications @if ((unread() ?? 0) > 0) { <span class="count" data-field="unread">{{ unread() }}</span> }</a>
-        <a class="action" routerLink="/family/calendar" data-action="calendar">Academic Calendar</a>
-      </div>
+      @if (open('NOTICES') || open('CALENDAR')) {
+        <div class="actions">
+          @if (open('NOTICES')) { <a class="action" routerLink="/family/notices" data-action="notices">School Notifications @if ((unread() ?? 0) > 0) { <span class="count" data-field="unread">{{ unread() }}</span> }</a> }
+          @if (open('CALENDAR')) { <a class="action" routerLink="/family/calendar" data-action="calendar">Academic Calendar</a> }
+        </div>
+      }
     }
   `,
 })
 export class FamilyHomeComponent implements OnInit {
   private readonly api = inject(FamilyService);
+  protected readonly open = injectOpen();
 
   protected readonly data = signal<FamilyChildren | null>(null);
   protected readonly loading = signal(true);

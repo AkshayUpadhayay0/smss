@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { Observable, finalize } from 'rxjs';
@@ -164,15 +165,17 @@ export class ChildReportsTabComponent implements OnInit {
   selector: 'app-child-fees-tab', imports: [CurrencyPipe, DatePipe, FeeReceiptDialogComponent], changeDetection: ChangeDetectionStrategy.OnPush, styles: STYLES,
   template: `${STATE} @if (state.data(); as f) {
     <div data-tab="fees">
-      @if (!f.hasFees) { <p class="empty" data-state="empty">No fees have been set for this child yet.</p> }
+      @if (open_('FEES') && !f.hasFees) { <p class="empty" data-state="empty">No fees have been set for this child yet.</p> }
       @else {
+        @if (open_('FEES')) {
         <p data-field="totals"><strong>{{ f.overallStatus }}</strong> · Total {{ f.totalDue | currency: 'INR' : 'symbol' : '1.0-2' }} · Paid {{ f.totalPaid | currency: 'INR' : 'symbol' : '1.0-2' }} · Balance {{ f.balance | currency: 'INR' : 'symbol' : '1.0-2' }}</p>
         <h3>Instalments</h3>
         <div class="scroll"><table data-table="dues"><thead><tr><th>Fee</th><th>Due</th><th class="num">Amount</th><th class="num">Paid</th><th>Status</th></tr></thead><tbody>
           @for (d of f.dues; track d.dueDate + d.feeTypeName) { <tr><td>{{ d.feeTypeName }}</td><td>{{ d.dueDate | date: 'd MMM yyyy' }}</td><td class="num">{{ d.amountDue | currency: 'INR' : 'symbol' : '1.0-2' }}</td><td class="num">{{ d.amountPaid | currency: 'INR' : 'symbol' : '1.0-2' }}</td><td>{{ d.status }}</td></tr> }
         </tbody></table></div>
-        <h3>Payments and receipts</h3>
-        @if (f.payments.length === 0) { <p class="empty">No payment has been made yet.</p> }
+        }
+        <h3>{{ open_('FEES') ? 'Payments and receipts' : 'Receipts' }}</h3>
+        @if (f.payments.length === 0) { <p class="empty">{{ open_('FEES') ? 'No payment has been made yet.' : 'There are no receipts yet.' }}</p> }
         @else { <ul class="list" data-list="payments">@for (p of f.payments; track p.receiptNumber) { <li>{{ p.paymentDate | date: 'd MMM yyyy' }} · {{ p.amount | currency: 'INR' : 'symbol' : '1.0-2' }} · {{ p.paymentMode }}
           @if (p.lateFee; as lf) { <div class="meta" data-field="late-fee">Includes late fee {{ lf.amount | currency: 'INR' : 'symbol' : '1.0-2' }}@if (lf.ruleText) { ({{ lf.ruleText }}) }</div> }
           @if (p.paymentId) { <button type="button" class="link" (click)="open(p.paymentId)" data-action="receipt">Receipt {{ p.receiptNumber }}</button> } @else { <span class="meta">Receipt {{ p.receiptNumber }}</span> }</li> }</ul> }
@@ -183,6 +186,7 @@ export class ChildReportsTabComponent implements OnInit {
 export class ChildFeesTabComponent implements OnInit {
   private readonly api = inject(FamilyService);
   private readonly toast = inject(ToastService);
+  protected readonly open_ = injectOpen();
   readonly studentId = input.required<string>();
   protected readonly state = new Loadable<StudentMyFees>();
   protected readonly receipt = signal<FeeReceipt | null>(null);

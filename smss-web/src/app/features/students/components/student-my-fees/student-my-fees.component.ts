@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -21,6 +22,7 @@ import { StudentService } from '../../services/student.service';
 })
 export class StudentMyFeesComponent implements OnInit {
   private readonly students = inject(StudentService);
+  protected readonly open = injectOpen();
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly fees = signal<StudentMyFees | null>(null);

@@ -1,3 +1,5 @@
+import { injectOpen } from '../../../../core/services/feature.service';
+import { PlanNoteComponent } from '../../components/plan-note/plan-note.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -47,7 +49,7 @@ const RESULT_COLUMNS: TableColumn<ResultRow>[] = [
  */
 @Component({
   selector: 'app-student-dashboard',
-  imports: [CardComponent, IconComponent, RouterLink, WelcomeBannerComponent, SecureImageComponent, StudentMyIdCardComponent, TableComponent],
+  imports: [CardComponent, IconComponent, RouterLink, WelcomeBannerComponent, SecureImageComponent, StudentMyIdCardComponent, TableComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './student-dashboard.component.scss',
   templateUrl: './student-dashboard.component.html',
@@ -57,6 +59,11 @@ export class StudentDashboardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly resultColumns = RESULT_COLUMNS;
+  protected readonly open = injectOpen();
+  /** The profile takes what the small stat cards leave of the first row. */
+  protected readonly profileSpan = computed(() => 12 - 2 * (['CALENDAR', 'NOTICES', 'ATTENDANCE'] as const).filter((c) => this.open(c)).length);
+  /** Only the profile and the ID card are left. */
+  protected readonly bare = computed(() => !(['ATTENDANCE', 'TIMETABLE', 'ASSESSMENTS', 'LEAVE', 'NOTICES', 'CALENDAR'] as const).some((c) => this.open(c)));
   protected readonly classLabels = CLASS_STATUS_LABELS;
   protected readonly classTones = CLASS_STATUS_TONES;
   protected readonly circumference = DONUT_CIRCUMFERENCE;

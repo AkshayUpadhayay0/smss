@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { StudentYearBannerComponent } from '../../../students/components/student-year-banner/student-year-banner.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +33,7 @@ function initialsOf(name?: string | null): string {
 })
 export class MyStudentProfileComponent implements OnInit {
   private readonly students = inject(StudentService);
+  protected readonly open = injectOpen();
   private readonly dashboard = inject(StudentDashboardService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);

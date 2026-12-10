@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using smss_api.Controllers;
 using smss_api_service_layer.dto;
+using smss_api_service_layer.helper;
 using smss_api_service_layer.@interface;
 using Xunit;
 using P = smss_api_tests.PromotionPreview4b2Tests;
@@ -92,6 +93,24 @@ namespace smss_api_tests
             var again = await Run(db, request, w.School);
             Assert.Equal(0, again.TransportCarried);
             Assert.Equal(2, Carried(db, w));
+        }
+
+        [DbFact]
+        public async Task With_Transport_locked_the_students_are_promoted_and_no_transport_is_assigned()
+        {
+            using var db = new TaxDb();
+            var w = P.Populate(db, "ZQL");
+            Assign(db, w, "P1", w.S, Area(db, w, "North"));
+            var locked = Fake.Of<IFeatureAccessService>(new() { ["IsOpenAsync"] = (Func<object?[], object?>)(a => (string)a[1]! != FeatureCodes.Transport) });
+
+            var request = Exe(w);
+            request.CarryTransport = true;
+            var r = await P.Svc(db, locked).ExecuteAsync(w.School, TaxDb.UserA, request, default);
+
+            Assert.True(r.StatusCode == 200, r.Message);
+            Assert.Equal(1, NewEnrol(db, w, "P1"));
+            Assert.Equal((0, 0), (r.Data!.TransportCarried, Carried(db, w)));
+            Assert.Empty(r.Data!.TransportSkipped);
         }
 
         [DbFact]

@@ -1,5 +1,7 @@
 <app-page-header title="Dashboard" [subtitle]="subtitle()" icon="layout-dashboard" [breadcrumbs]="breadcrumbs">
-  <a routerLink="/fee-reports/class" class="header-link" data-link="class-report">Class-wise report</a>
+  @if (open('FEES')) {
+    <a routerLink="/fee-reports/class" class="header-link" data-link="class-report">Class-wise report</a>
+  }
 </app-page-header>
 
 @if (loading() && !data()) {
@@ -13,41 +15,52 @@
   <app-dashboard-year-bar [note]="d.viewingNote" />
 
   <!-- ============================================================ headline numbers -->
-  <section class="cards" [class.loading]="loading()" aria-label="Headline numbers">
-    @for (c of cards(); track c.id) {
-      <a class="stat" [class]="c.tone" [class.unavailable]="c.unavailable" [routerLink]="c.link" [attr.data-card]="c.id">
-        <span class="label">{{ c.label }}</span>
-        <strong>{{ c.value }}</strong>
-        <span class="foot"><small>{{ c.note }}</small></span>
-      </a>
-    }
-  </section>
+  @if (cards().length) {
+    <section class="cards" [class.loading]="loading()" aria-label="Headline numbers">
+      @for (c of cards(); track c.id) {
+        <a class="stat" [class]="c.tone" [class.unavailable]="c.unavailable" [routerLink]="c.link" [attr.data-card]="c.id">
+          <span class="label">{{ c.label }}</span>
+          <strong>{{ c.value }}</strong>
+          <span class="foot"><small>{{ c.note }}</small></span>
+        </a>
+      }
+    </section>
+  }
 
   <!-- ============================================================ 6-month collection chart -->
-  <app-card title="Fee collection — last 6 months, by payment date">
-    @if (feesDown()) {
-      <p class="muted">This could not be loaded.</p>
-    } @else if (!anyFees()) {
-      <p class="muted" data-empty="fees">No fees were collected in the last 6 months.</p>
-    } @else {
-      <app-chart [options]="feeChart()" label="Fees collected per month for the last 6 months" />
-      <p class="muted">Payments received per month, voided payments excluded.</p>
-    }
-  </app-card>
+  @if (open('FEES')) {
+    <app-card title="Fee collection — last 6 months, by payment date">
+      @if (feesDown()) {
+        <p class="muted">This could not be loaded.</p>
+      } @else if (!anyFees()) {
+        <p class="muted" data-empty="fees">No fees were collected in the last 6 months.</p>
+      } @else {
+        <app-chart [options]="feeChart()" label="Fees collected per month for the last 6 months" />
+        <p class="muted">Payments received per month, voided payments excluded.</p>
+      }
+    </app-card>
+  } @else if (!open('FINANCE')) {
+    <app-plan-note />
+  }
 
   <!-- ============================================================ last 10 payments -->
-  <app-card title="Last 10 payments, by payment date" [noPadding]="true">
+  <app-card [title]="open('FEES') ? 'Last 10 payments, by payment date' : 'Receipts of the last 10 payments'" [noPadding]="true">
     @if (paymentsDown()) {
       <p class="muted pad">This could not be loaded.</p>
     } @else if (rows().length === 0) {
       <p class="muted pad" data-empty="payments">No payments have been collected yet.</p>
     } @else {
-      <app-table [columns]="columns" [rows]="rows()" emptyMessage="No payments have been collected yet." />
+      <app-table [columns]="columns" [rows]="rows()" [hasActions]="!open('FEES')" emptyMessage="No payments have been collected yet.">
+        <!-- Fees locked: the fee screens are closed, so this is the way to a student's receipts -->
+        <ng-template #rowActions let-row>
+          <a class="header-link" [routerLink]="['/students', row.studentId]" data-link="receipts">Receipts</a>
+        </ng-template>
+      </app-table>
     }
   </app-card>
 }
 
 <!-- the school's own money (all of it, not just fees): its own request, so it never holds up or breaks the fee figures -->
-@if (!financeLocked()) {
+@if (open('FINANCE')) {
   <app-finance-tiles />
 }

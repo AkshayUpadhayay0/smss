@@ -25,10 +25,11 @@ namespace smss_api_service_layer.service
         private readonly IFeeRepairRepository _choices;
         private readonly IAdmissionRepository _admission;
         private readonly IStudentFeeBillingService _billing;
+        private readonly IFeatureAccessService? _features;
 
-        public PromotionService(IPromotionRepository repo, IStudentFeeBillingRepository years, IFeeRepairRepository choices, IAdmissionRepository admission, IStudentFeeBillingService billing, ILogger<PromotionService> logger)
+        public PromotionService(IPromotionRepository repo, IStudentFeeBillingRepository years, IFeeRepairRepository choices, IAdmissionRepository admission, IStudentFeeBillingService billing, ILogger<PromotionService> logger, IFeatureAccessService? features = null)
         {
-            _repo = repo; _years = years; _choices = choices; _admission = admission; _billing = billing; _logger = logger;
+            _repo = repo; _years = years; _choices = choices; _admission = admission; _billing = billing; _features = features; _logger = logger;
         }
 
         /// <summary>What the work-out found about the years and the class, for the run.</summary>
@@ -313,6 +314,8 @@ namespace smss_api_service_layer.service
             {
                 await using var tx = await _repo.BeginTransactionAsync(ct);
                 await _repo.LockSchoolAsync(schoolId, ct);   // a second run waits here and then sees what the first one did
+                // With Transport locked a run promotes as usual and assigns no transport, whatever the request says.
+                var carryTransport = request.CarryTransport && (_features == null || await _features.IsOpenAsync(schoolId, FeatureCodes.Transport, ct));
 
                 // everything is worked out again now, under the lock
                 var ctx = new Ctx();
@@ -367,7 +370,7 @@ namespace smss_api_service_layer.service
                             {
                                 item.TargetEnrollmentId = await _repo.InsertEnrollmentAsync(schoolId, row.StudentId, tgt.YearId, row.Target!.SectionId!.Value, row.RollNumber, enrollmentDate, row.SourceEnrollmentId, ct);
                                 item.ToClassId = row.Target.ClassId; item.ToSectionId = row.Target.SectionId; item.RollNumber = row.RollNumber;
-                                if (request.CarryTransport && row.TransportAreaId != null)
+                                if (carryTransport && row.TransportAreaId != null)
                                 {
                                     var why = row.TransportSkipReason;
                                     if (why == null && !await _repo.CopyTransportAsync(schoolId, row.StudentId, tgt.YearId, row.TransportAreaId.Value, ct)) why = $"Already has a transport record in {tgt.YearName}; it is left as it is.";

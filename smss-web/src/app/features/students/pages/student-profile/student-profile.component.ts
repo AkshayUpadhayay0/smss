@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FEATURES } from '../../../../core/config/features';
 import { FeatureService } from '../../../../core/services/feature.service';
@@ -45,6 +46,7 @@ const titleCase = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : s
 export class StudentProfileComponent implements OnInit {
   private readonly students = inject(StudentService);
   private readonly features = inject(FeatureService);
+  protected readonly open = injectOpen();
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -203,11 +205,15 @@ export class StudentProfileComponent implements OnInit {
   }
 
   /** Where "back" goes: the student list for a School Admin; the class report they came from for anyone else. */
-  protected readonly backLabel = computed(() => (this.restricted() ? 'Back to My Students' : this.isSchoolAdmin() ? 'Back to Students' : 'Back to Class Report'));
+  protected readonly backLabel = computed(() => (this.restricted() ? 'Back to My Students' : this.isSchoolAdmin() ? 'Back to Students' : this.open('FEES') ? 'Back to Class Report' : 'Back to Dashboard'));
 
   protected back(): void {
     if (this.restricted()) {
       void this.router.navigate(['/my-students']);
+      return;
+    }
+    if (!this.isSchoolAdmin() && !this.open('FEES')) {
+      void this.router.navigate(['/dashboard']); // the class report is closed with Fees
       return;
     }
     void this.router.navigate([this.isSchoolAdmin() ? '/students' : '/fee-reports/class'], { queryParams: this.filterParams() });

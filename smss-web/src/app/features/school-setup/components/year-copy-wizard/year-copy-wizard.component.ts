@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { FEATURES } from '../../../../core/config/features';
+import { FEATURES, FeatureCode } from '../../../../core/config/features';
 import { FeatureService } from '../../../../core/services/feature.service';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -23,6 +23,7 @@ export const PART_CHOICES: PartChoice[] = [
 ];
 
 /** Never ticked unless asked for: money, and dates that usually change from year to year. */
+const PART_FEATURE: Partial<Record<CopyPart, FeatureCode>> = { FEE_STRUCTURES: FEATURES.FEE_SETUP, REPORT_SCHEMES: FEATURES.EXAMINATIONS, TIMETABLE: FEATURES.TIMETABLE, HOLIDAYS_EVENTS: FEATURES.CALENDAR };
 const OPT_IN: CopyPart[] = ['FEE_STRUCTURES', 'HOLIDAYS_EVENTS'];
 
 /** The year the copy most likely comes from: the latest one that starts before the target. */
@@ -66,8 +67,8 @@ export class YearCopyWizardComponent {
   protected readonly busy = signal(false);
   protected readonly sourceId = signal<string>('');
   private readonly pickedOverride = signal<CopyPart[] | null>(null);
-  /** What can be chosen: report schemes belong to Examinations, so they are left out while that is locked. */
-  protected readonly choices = computed(() => PART_CHOICES.filter((c) => c.part !== 'REPORT_SCHEMES' || !this.features.isLocked(FEATURES.EXAMINATIONS)));
+  /** What can be chosen: a part that belongs to a locked module is left out (the server skips it too). */
+  protected readonly choices = computed(() => PART_CHOICES.filter((c) => !PART_FEATURE[c.part] || !this.features.isLocked(PART_FEATURE[c.part]!)));
   protected readonly picked = computed<CopyPart[]>(() => {
     const offered = this.choices().map((c) => c.part);
     return (this.pickedOverride() ?? this.initialParts() ?? offered.filter((p) => !OPT_IN.includes(p))).filter((p) => offered.includes(p));

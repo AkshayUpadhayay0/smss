@@ -100,7 +100,7 @@
       @if (taxTypes().length > 0) {
         <app-select label="Tax type" placeholder="None" [options]="taxOptions()" [formControl]="taxControl" />
         <p class="hint">{{ hasSelection() ? 'Optional. Tax is added on top of the net fee, after any concession.' : 'Select an installment first.' }}</p>
-      } @else if (taxLoaded() && isSchoolAdmin()) {
+      } @else if (taxLoaded() && isSchoolAdmin() && open('FEE_SETUP')) {
         <p class="hint">No tax types yet. <a routerLink="/fee-setup/tax-types">Add one in Fee Setup</a> to charge tax on payments.</p>
       } @else {
         <p class="hint">No tax types are set up.</p>

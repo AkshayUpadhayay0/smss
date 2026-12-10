@@ -20,11 +20,11 @@ namespace smss_api_tests
         private const string Inactive = "(select sid from lut_status where sname='Inactive' and stype='general status')";
         private const string NewAdm = "(select admission_type_id from lut_admission_type where type_code='NEW_ADMISSION')";
 
-        internal static PromotionService Svc(TaxDb db)
+        internal static PromotionService Svc(TaxDb db, IFeatureAccessService? features = null)
         {
             var c = db.Ctx();
             var billing = new StudentFeeBillingService(new StudentFeeBillingRepository(c), new StudentFeeRepository(c), NullLogger<StudentFeeBillingService>.Instance);
-            return new PromotionService(new PromotionRepository(c), new StudentFeeBillingRepository(c), new FeeRepairRepository(c), new AdmissionRepository(c), billing, NullLogger<PromotionService>.Instance);
+            return new PromotionService(new PromotionRepository(c), new StudentFeeBillingRepository(c), new FeeRepairRepository(c), new AdmissionRepository(c), billing, NullLogger<PromotionService>.Instance, features);
         }
 
         internal sealed class W

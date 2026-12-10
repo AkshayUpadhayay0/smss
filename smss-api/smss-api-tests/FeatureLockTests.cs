@@ -81,6 +81,7 @@ namespace smss_api_tests
             "EmployeeController.GetLookups", "EmployeeController.List", "EmployeeController.GetMe", "EmployeeController.GetPhoto",
             "StudentTransportController.Get", "StudentTransportController.Remove", "StudentTransportController.PreviewRemove",
             "DriverDutyController.GetMe", "DriverDutyController.End",
+            "TaxTypeController.GetAll", "LateFeeController.GetRule",
         };
 
         private static IEnumerable<(Type Type, MethodInfo Method)> AllActions() =>

@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FEATURES } from '../../../../core/config/features';
 import { FeatureService } from '../../../../core/services/feature.service';
@@ -94,6 +95,8 @@ export class DriverListComponent implements OnInit {
   protected readonly canManage = computed(() => this.auth.currentUserRoles().some((r) => (TRANSPORT_MANAGER_ROLES as readonly string[]).includes(r)));
 
   /** The employee side of a driver (salary, leave, documents). Offered with the other actions, which only a School Admin has. */
+  protected readonly open = injectOpen();
+
   protected openEmployee(driverId: string): void {
     void this.router.navigate(['/employees', driverId]);
   }

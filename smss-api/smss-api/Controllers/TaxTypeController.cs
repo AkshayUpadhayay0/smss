@@ -24,6 +24,7 @@ namespace smss_api.Controllers
 
         // GET api/TaxType?includeInactive=false
         [HttpGet]
+        [OpenWhenLocked("collecting a fee needs the tax types, or tax would silently stop being charged")]
         public async Task<IActionResult> GetAll([FromQuery] bool includeInactive, CancellationToken ct)
         {
             if (!User.CanViewFees()) return this.Forbidden("Only a School Admin, Accountant or Principal can view tax types.");

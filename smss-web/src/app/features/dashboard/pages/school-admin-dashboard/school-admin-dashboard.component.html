@@ -37,7 +37,7 @@
     }
   </div>
 
-  @if (empty()) {
+  @if (empty() && open('STUDENTS') && open('EMPLOYEES') && open('FEES')) {
     <p class="empty" role="status" data-state="empty">
       <app-icon name="info" [size]="18" />
       <span>No students or staff have been added yet, so the figures below are zero. They fill in as you add students, employees and fees.</span>
@@ -46,7 +46,7 @@
 
   <!-- ============================================================ Students & Fees -->
   <section class="section" aria-labelledby="sec-fees" [class.refreshing]="loading()">
-    <h2 id="sec-fees">Students &amp; Fees <small>{{ monthName() }}</small></h2>
+    <h2 id="sec-fees">{{ open('FEES') ? 'Students & Fees' : 'Students' }} <small>{{ monthName() }}</small></h2>
     <div class="cards">
       @for (c of feeCards(); track c.id) {
         @if (c.link) {
@@ -62,104 +62,119 @@
         }
       }
     </div>
-    <section class="panel" aria-label="Paid and not paid students">
-      <header><h3>Paid vs not paid this month</h3></header>
-      @if (!d.hasFeeSetup) {
-        <p class="muted" data-empty="fees">No fee structure has been set up for {{ d.session?.name || 'this academic year' }} yet.</p>
-      } @else if (anyDues()) {
-        <app-chart [options]="donut()" label="Students who paid and have not paid this month" />
-      } @else {
-        <p class="muted" data-empty="dues">No student has a fee due this month.</p>
-      }
-    </section>
-  </section>
-
-  <!-- ============================================================ Money -->
-  <section class="section" aria-labelledby="sec-money">
-    <h2 id="sec-money">Money</h2>
-    <div class="cards four">
-      @for (c of moneyCards(); track c.id) {
-        <div class="card" [class]="c.tone" [class.muted-card]="c.muted" [attr.title]="c.hint" [attr.data-card]="c.id">
-          <span class="ico"><app-icon [name]="c.icon" [size]="26" /></span>
-          <span class="txt"><span class="label">{{ c.label }}</span><strong [class.small]="c.muted">{{ c.value }}</strong><small>{{ c.note }}</small>@if (c.sub) {<small data-sub>{{ c.sub }}</small>}</span>
-        </div>
-      }
-    </div>
-    @if (!d.financeLocked) {
-      <section class="panel" aria-label="Income and expenses">
-        <header><h3>Fees received vs expenses</h3></header>
-        <app-chart [options]="incomeExpense()" label="Fees received compared with expenses, this month and this session" />
-        @if (!d.expensesSetUp) {
-          <p class="muted" data-note="expenses">Expenses could not be loaded, so only fees are shown.</p>
+    @if (open('FEES')) {
+      <section class="panel" aria-label="Paid and not paid students">
+        <header><h3>Paid vs not paid this month</h3></header>
+        @if (!d.hasFeeSetup) {
+          <p class="muted" data-empty="fees">No fee structure has been set up for {{ d.session?.name || 'this academic year' }} yet.</p>
+        } @else if (anyDues()) {
+          <app-chart [options]="donut()" label="Students who paid and have not paid this month" />
+        } @else {
+          <p class="muted" data-empty="dues">No student has a fee due this month.</p>
         }
       </section>
     }
   </section>
 
-  <!-- ============================================================ People -->
-  <section class="section" aria-labelledby="sec-people">
-    <h2 id="sec-people">People</h2>
-    <div class="cards">
-      @let a = attendance()!;
-      <div class="card" [class.success]="a.marked" [class.warning]="!a.marked" [class.muted-card]="!a.marked" title="Students marked Present today out of the students marked today, across the school." data-card="attendance">
-        <span class="ico"><app-icon name="calendar-check" [size]="26" /></span>
-        <span class="txt"><span class="label">Attendance today</span><strong [class.small]="!a.marked">{{ a.value }}</strong><small>{{ a.note }}</small></span>
+  <!-- ============================================================ Money -->
+  @if (moneyCards().length) {
+    <section class="section" aria-labelledby="sec-money">
+      <h2 id="sec-money">Money</h2>
+      <div class="cards four">
+        @for (c of moneyCards(); track c.id) {
+          <div class="card" [class]="c.tone" [class.muted-card]="c.muted" [attr.title]="c.hint" [attr.data-card]="c.id">
+            <span class="ico"><app-icon [name]="c.icon" [size]="26" /></span>
+            <span class="txt"><span class="label">{{ c.label }}</span><strong [class.small]="c.muted">{{ c.value }}</strong><small>{{ c.note }}</small>@if (c.sub) {<small data-sub>{{ c.sub }}</small>}</span>
+          </div>
+        }
       </div>
-
-      <div class="card primary" title="Active students admitted as New Admission with an admission date inside the viewed academic year. Students entered as existing are not counted." data-card="new-admissions">
-        <span class="ico"><app-icon name="user-plus" [size]="26" /></span>
-        <span class="txt">
-          <span class="label">New admissions this session</span>
-          @if (d.newAdmissionsThisSession !== null) {
-            <strong>{{ d.newAdmissionsThisSession }}</strong><small>Academic Year {{ d.session?.name }}</small>
-          } @else {
-            <strong class="small">Not set up yet</strong><small>Add a current academic year</small>
+      @if (!d.financeLocked && open('FEES')) {
+        <section class="panel" aria-label="Income and expenses">
+          <header><h3>Fees received vs expenses</h3></header>
+          <app-chart [options]="incomeExpense()" label="Fees received compared with expenses, this month and this session" />
+          @if (!d.expensesSetUp) {
+            <p class="muted" data-note="expenses">Expenses could not be loaded, so only fees are shown.</p>
           }
-        </span>
-      </div>
-
-      <a class="card warning" routerLink="/student-documents" title="Active students who have not submitted a required document. Documents never block anything." data-card="pending-documents">
-        <span class="ico"><app-icon name="file-text" [size]="26" /></span>
-        <span class="txt">
-          <span class="label">Pending documents</span>
-          @if (d.studentsWithPendingDocuments !== null) {
-            <strong>{{ d.studentsWithPendingDocuments }}</strong><small>{{ d.studentsWithPendingDocuments === 1 ? 'student' : 'students' }} missing a document</small>
-          } @else {
-            <strong class="small">Unavailable</strong><small>Could not be loaded</small>
-          }
-        </span>
-      </a>
-
-      <a class="card warning" routerLink="/parent-details" title="Parents of active students whose WhatsApp number or email is still missing. Nothing is blocked by it." data-card="parent-details">
-        <span class="ico"><app-icon name="users" [size]="26" /></span>
-        <span class="txt">
-          <span class="label">Parent details to complete</span>
-          @if (d.parentDetailsToComplete !== null) {
-            <strong>{{ d.parentDetailsToComplete }}</strong><small>{{ d.parentDetailsToComplete === 1 ? 'parent' : 'parents' }} missing WhatsApp or email</small>
-          } @else {
-            <strong class="small">Unavailable</strong><small>Could not be loaded</small>
-          }
-        </span>
-      </a>
-
-      <div class="card info employees" title="Active employees. Teaching staff are teachers; the rest are grouped by designation (accountant, admission, driver); any other designation is other staff." data-card="employees">
-        <span class="ico"><app-icon name="users" [size]="26" /></span>
-        <span class="txt">
-          <span class="label">Employees</span><strong>{{ d.employees.total }}</strong><small>Active staff</small>
-          <ul class="breakdown">
-            @for (l of employeeLines(); track l.label) {
-              <li><span>{{ l.label }}</span><b>{{ l.count }}</b></li>
-            }
-          </ul>
-        </span>
-      </div>
-
-      @if (showVehicles()) {
-        <div class="card warning" title="Active vehicles of the school." data-card="vehicles">
-          <span class="ico"><app-icon name="truck" [size]="26" /></span>
-          <span class="txt"><span class="label">Vehicles</span><strong>{{ d.activeVehicles }}</strong><small>Active vehicles</small></span>
-        </div>
+        </section>
       }
-    </div>
-  </section>
+    </section>
+  }
+
+  <!-- ============================================================ People -->
+  @if (showPeople()) {
+    <section class="section" aria-labelledby="sec-people">
+      <h2 id="sec-people">People</h2>
+      <div class="cards">
+        @if (open('ATTENDANCE')) {
+          @let a = attendance()!;
+          <div class="card" [class.success]="a.marked" [class.warning]="!a.marked" [class.muted-card]="!a.marked" title="Students marked Present today out of the students marked today, across the school." data-card="attendance">
+            <span class="ico"><app-icon name="calendar-check" [size]="26" /></span>
+            <span class="txt"><span class="label">Attendance today</span><strong [class.small]="!a.marked">{{ a.value }}</strong><small>{{ a.note }}</small></span>
+          </div>
+        }
+
+        @if (open('STUDENTS')) {
+          <div class="card primary" title="Active students admitted as New Admission with an admission date inside the viewed academic year. Students entered as existing are not counted." data-card="new-admissions">
+            <span class="ico"><app-icon name="user-plus" [size]="26" /></span>
+            <span class="txt">
+              <span class="label">New admissions this session</span>
+              @if (d.newAdmissionsThisSession !== null) {
+                <strong>{{ d.newAdmissionsThisSession }}</strong><small>Academic Year {{ d.session?.name }}</small>
+              } @else {
+                <strong class="small">Not set up yet</strong><small>Add a current academic year</small>
+              }
+            </span>
+          </div>
+
+          <a class="card warning" routerLink="/student-documents" title="Active students who have not submitted a required document. Documents never block anything." data-card="pending-documents">
+            <span class="ico"><app-icon name="file-text" [size]="26" /></span>
+            <span class="txt">
+              <span class="label">Pending documents</span>
+              @if (d.studentsWithPendingDocuments !== null) {
+                <strong>{{ d.studentsWithPendingDocuments }}</strong><small>{{ d.studentsWithPendingDocuments === 1 ? 'student' : 'students' }} missing a document</small>
+              } @else {
+                <strong class="small">Unavailable</strong><small>Could not be loaded</small>
+              }
+            </span>
+          </a>
+
+          <a class="card warning" routerLink="/parent-details" title="Parents of active students whose WhatsApp number or email is still missing. Nothing is blocked by it." data-card="parent-details">
+            <span class="ico"><app-icon name="users" [size]="26" /></span>
+            <span class="txt">
+              <span class="label">Parent details to complete</span>
+              @if (d.parentDetailsToComplete !== null) {
+                <strong>{{ d.parentDetailsToComplete }}</strong><small>{{ d.parentDetailsToComplete === 1 ? 'parent' : 'parents' }} missing WhatsApp or email</small>
+              } @else {
+                <strong class="small">Unavailable</strong><small>Could not be loaded</small>
+              }
+            </span>
+          </a>
+        }
+
+        @if (open('EMPLOYEES')) {
+          <div class="card info employees" title="Active employees. Teaching staff are teachers; the rest are grouped by designation (accountant, admission, driver); any other designation is other staff." data-card="employees">
+            <span class="ico"><app-icon name="users" [size]="26" /></span>
+            <span class="txt">
+              <span class="label">Employees</span><strong>{{ d.employees.total }}</strong><small>Active staff</small>
+              <ul class="breakdown">
+                @for (l of employeeLines(); track l.label) {
+                  <li><span>{{ l.label }}</span><b>{{ l.count }}</b></li>
+                }
+              </ul>
+            </span>
+          </div>
+        }
+
+        @if (showVehicles()) {
+          <div class="card warning" title="Active vehicles of the school." data-card="vehicles">
+            <span class="ico"><app-icon name="truck" [size]="26" /></span>
+            <span class="txt"><span class="label">Vehicles</span><strong>{{ d.activeVehicles }}</strong><small>Active vehicles</small></span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+  @if (bare()) {
+    <app-plan-note />
+  }
 }

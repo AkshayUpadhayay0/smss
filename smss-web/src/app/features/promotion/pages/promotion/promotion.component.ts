@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AcademicYear } from '../../../school-setup/models/academic-year.model';
@@ -51,6 +52,7 @@ export class PromotionComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly open = injectOpen();
 
   protected readonly decisions: PromotionDecision[] = ['PROMOTE', 'REPEAT', 'PASS_OUT', 'LEAVE'];
   protected readonly decisionLabels = DECISION_LABELS;
@@ -234,7 +236,7 @@ export class PromotionComponent implements OnInit {
       .execute({
         sourceYearId: this.sourceId()!, targetYearId: this.targetId()!, classId: this.classId()!, sectionId: this.sectionId(), promotionDate: this.date() || null, decisions: Object.values(this.edits()),
         confirm: true, overrideReason: this.reasonOk() ? this.reason().trim() : null, overrideStudentIds: blockedTicked,
-        acknowledgeNoFeeStructure: r.needsFeeAcknowledgement && this.ack(), confirmBackdating: this.startedAndPlacing() && this.backdateOk(), carryTransport: this.carryTransport(),
+        acknowledgeNoFeeStructure: r.needsFeeAcknowledgement && this.ack(), confirmBackdating: this.startedAndPlacing() && this.backdateOk(), carryTransport: this.open('TRANSPORT') && this.carryTransport(),
       })
       .pipe(finalize(() => this.running.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({

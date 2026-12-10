@@ -1,3 +1,5 @@
+import { injectOpen } from '../../../../core/services/feature.service';
+import { PlanNoteComponent } from '../../components/plan-note/plan-note.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -14,7 +16,7 @@ import { buildAdmissionStats } from '../../utils/admission-dashboard-format';
  */
 @Component({
   selector: 'app-admission-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, PageHeaderComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, PageHeaderComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../role-dashboard.scss',
   templateUrl: './admission-dashboard.component.html',
@@ -24,6 +26,7 @@ export class AdmissionDashboardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly breadcrumbs = [{ label: 'Dashboard' }];
+  protected readonly open = injectOpen();
   protected readonly date = formatDate;
 
   protected readonly data = signal<AdmissionDashboard | null>(null);
@@ -45,7 +48,7 @@ export class AdmissionDashboardComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.load();
+    if (this.open('STUDENTS')) this.load();
   }
 
   protected load(): void {

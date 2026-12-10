@@ -33,6 +33,7 @@ namespace smss_api.Controllers
         // GET api/LateFee/rule
         [HttpGet("rule")]
         [RequireFeature(FeatureCodes.FeeSetup)]
+        [OpenWhenLocked("the payment screen asks whether a late fee is being charged")]
         public async Task<IActionResult> GetRule(CancellationToken ct)
         {
             if (!User.CanViewFees()) return this.Forbidden("Only a School Admin, an Accountant or a Principal can see the late fee settings.");

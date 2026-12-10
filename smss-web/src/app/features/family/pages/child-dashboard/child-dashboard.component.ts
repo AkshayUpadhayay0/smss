@@ -94,7 +94,7 @@ export class ChildDashboardComponent implements OnInit {
   protected readonly tabs = computed(() => CHILD_TABS.filter((t) => {
     const feature = TAB_FEATURES[t.key];
     return !feature || !this.features.isLocked(feature);
-  }));
+  }).map((t) => (t.key === 'fees' && this.features.isLocked(FEATURES.FEES) ? { ...t, label: 'Receipts' } : t)));
   protected readonly siblings = signal<FamilyChildCard[]>([]);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);

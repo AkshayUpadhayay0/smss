@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { YearContextService } from '../../../../core/services/year-context.service';
 import { syncYearControl } from '../../../../core/utils/follow-viewing-year';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
@@ -67,6 +68,7 @@ const byText = (a: unknown, b: unknown) => String(a ?? '').localeCompare(String(
 })
 export class StudentListComponent implements OnInit {
   private readonly students = inject(StudentService);
+  protected readonly open = injectOpen();
   private readonly years = inject(AcademicYearService);
   private readonly classes = inject(ClassService);
   private readonly sections = inject(SectionService);
@@ -83,7 +85,7 @@ export class StudentListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
 
-  protected readonly columns = COLUMNS;
+  protected readonly columns = computed(() => (this.open('FEES') ? COLUMNS : COLUMNS.filter((c) => c.key !== 'feeStatus')));
   protected readonly breadcrumbs = [{ label: 'Students' }];
 
   // ── Filters ─────────────────────────────────────────────────────────
@@ -134,7 +136,7 @@ export class StudentListComponent implements OnInit {
       fullName: s.fullName,
       genderName: s.genderName ?? '',
       statusName: s.statusName,
-      feeStatus: s.feeStatus ?? 'Not Set',
+      feeStatus: this.open('FEES') ? (s.feeStatus ?? 'Not Set') : '',
     })),
   );
 
@@ -194,7 +196,7 @@ export class StudentListComponent implements OnInit {
         if (year && !this.viewing.usable() && !this.viewing.waiting()) this.yearControl.setValue(String(year.academicYearId));
 
         const wantedFee = q.get('feeStatus');
-        if (wantedFee && FEE_STATUS_OPTIONS.some((o) => o.value === wantedFee)) this.feeStatusControl.setValue(wantedFee, { emitEvent: false });
+        if (wantedFee && this.open('FEES') && FEE_STATUS_OPTIONS.some((o) => o.value === wantedFee)) this.feeStatusControl.setValue(wantedFee, { emitEvent: false });
 
         const wantedClass = q.get('classId');
         if (wantedClass && this.classOptions().some((o) => o.value === wantedClass)) {

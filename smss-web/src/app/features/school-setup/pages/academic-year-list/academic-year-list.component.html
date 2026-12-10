@@ -30,9 +30,11 @@
         </app-button>
       }
       @if (row.isActive && !row.isClosed) {
-        <app-button variant="secondary" size="sm" data-assign-fees (click)="openRepair(row)">
+        @if (open('FEE_SETUP')) {
+          <app-button variant="secondary" size="sm" data-assign-fees (click)="openRepair(row)">
           <app-icon name="indian-rupee" [size]="14" />Assign fees
         </app-button>
+        }
       }
       @if (row.isActive && !row.isCurrent && !row.isClosed) {
         <app-button variant="secondary" size="sm" [disabled]="busyId() === row.academicYearId" (click)="setCurrent(row)">

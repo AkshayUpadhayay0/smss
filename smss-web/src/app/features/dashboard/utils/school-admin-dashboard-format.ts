@@ -51,7 +51,7 @@ function receivedLabel(d: SchoolAdminDashboard): string {
   return d.session ? `Received this month (${d.session.name} fees)` : 'Received this month';
 }
 
-export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
+export function studentsAndFeesCards(d: SchoolAdminDashboard, feesOpen = true): DashboardCard[] {
   const month = monthLabel(d.monthStart);
   const year = d.session?.name ?? 'the academic year';
   const students: DashboardCard = {
@@ -59,6 +59,7 @@ export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
     hint: `Active students with an Active enrolment in ${year}.`, icon: 'users', tone: 'primary',
   };
   const received = receivedLabel(d);
+  if (!feesOpen) return [students];
   if (!d.hasFeeSetup) {
     return [students, noFeeStructure('paid', 'Paid this month', d), noFeeStructure('not-paid', 'Not paid this month', d), noFeeStructure('collected', received, d), noFeeStructure('outstanding', 'Outstanding this month', d)];
   }
@@ -84,7 +85,7 @@ export function studentsAndFeesCards(d: SchoolAdminDashboard): DashboardCard[] {
   ];
 }
 
-export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
+export function moneyCards(d: SchoolAdminDashboard, feesOpen = true): DashboardCard[] {
   const month = monthLabel(d.monthStart);
   const session = d.session ? `Academic Year ${d.session.name}` : 'No current academic year';
   const incomeHint = 'Fees received against this academic year\'s installments (cash, net of concession). Other income and late fees are not in this figure; Net this month counts all money in. It is not the total cash received: another year\'s installments paid at the same time are not here.';
@@ -107,7 +108,9 @@ export function moneyCards(d: SchoolAdminDashboard): DashboardCard[] {
     netCard(d, month),
   ];
   // Finance locked: the school's own money is not shown at all; the fee cards stay (fees are open)
-  return d.financeLocked ? cards.filter((c) => !['expenses-month', 'expenses-session', 'net-month'].includes(c.id)) : cards;
+  // Fees locked: the fee cards go; expenses and net belong to Finance
+  const finance = ['expenses-month', 'expenses-session', 'net-month'];
+  return cards.filter((c) => (finance.includes(c.id) ? !d.financeLocked : feesOpen));
 }
 
 /** Money out of one period, with its salary part on a line of its own. None recorded is said in words; unreadable is "Unavailable", never 0. */

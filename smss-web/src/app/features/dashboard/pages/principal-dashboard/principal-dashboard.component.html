@@ -32,18 +32,20 @@
 
   <!-- ============================================================ attendance trend + latest results -->
   <div class="grid halves">
-    <app-card title="Attendance — last 14 days">
-      @if (attendanceDown()) {
-        <p class="muted">This could not be loaded.</p>
-      } @else if (!anyAttendance()) {
-        <p class="muted" data-empty="attendance">No attendance has been marked in the last 14 days.</p>
-      } @else {
-        <app-chart [options]="attendanceChart()" label="Percentage of students present each day for the last 14 days" />
-        <p class="muted">Present as a share of students marked. A day nothing was marked is left blank.</p>
-      }
-    </app-card>
+    @if (open('ATTENDANCE')) {
+      <app-card title="Attendance — last 14 days">
+        @if (attendanceDown()) {
+          <p class="muted">This could not be loaded.</p>
+        } @else if (!anyAttendance()) {
+          <p class="muted" data-empty="attendance">No attendance has been marked in the last 14 days.</p>
+        } @else {
+          <app-chart [options]="attendanceChart()" label="Percentage of students present each day for the last 14 days" />
+          <p class="muted">Present as a share of students marked. A day nothing was marked is left blank.</p>
+        }
+      </app-card>
+    }
 
-    @if (!examsLocked()) {
+    @if (open('EXAMINATIONS')) {
       <app-card>
         <div class="panel-head"><h3>Latest published results</h3><a routerLink="/examinations/results">View all</a></div>
         @if (resultsDown()) {
@@ -68,67 +70,77 @@
   </div>
 
   <!-- ============================================================ waiting for a decision -->
-  <app-card title="Waiting for you">
-    <ul class="alerts">
-      @for (a of alerts(); track a.id) {
-        <li [class.clear]="a.clear" [class.unavailable]="a.unavailable" [attr.data-alert]="a.id">
-          @if (a.link) {
-            <a [routerLink]="a.link">
-              <app-icon [name]="a.unavailable ? 'info' : a.clear ? 'circle-check' : 'triangle-alert'" [size]="18" />
-              <span><strong>{{ a.title }}</strong><small>{{ a.detail }}</small></span>
-            </a>
-          } @else {
-            <div class="row">
-              <app-icon [name]="a.unavailable ? 'info' : a.clear ? 'circle-check' : 'triangle-alert'" [size]="18" />
-              <span><strong>{{ a.title }}</strong><small>{{ a.detail }}</small></span>
-            </div>
-          }
-        </li>
-      }
-    </ul>
-  </app-card>
+  @if (alerts().length) {
+    <app-card title="Waiting for you">
+      <ul class="alerts">
+        @for (a of alerts(); track a.id) {
+          <li [class.clear]="a.clear" [class.unavailable]="a.unavailable" [attr.data-alert]="a.id">
+            @if (a.link) {
+              <a [routerLink]="a.link">
+                <app-icon [name]="a.unavailable ? 'info' : a.clear ? 'circle-check' : 'triangle-alert'" [size]="18" />
+                <span><strong>{{ a.title }}</strong><small>{{ a.detail }}</small></span>
+              </a>
+            } @else {
+              <div class="row">
+                <app-icon [name]="a.unavailable ? 'info' : a.clear ? 'circle-check' : 'triangle-alert'" [size]="18" />
+                <span><strong>{{ a.title }}</strong><small>{{ a.detail }}</small></span>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </app-card>
+  }
 
   <!-- ============================================================ upcoming events / recent notices -->
   <div class="grid halves">
-    <app-card>
-      <div class="panel-head"><h3>Upcoming events</h3><a routerLink="/calendar">View all</a></div>
-      @if (eventsDown()) {
-        <p class="muted">This could not be loaded.</p>
-      } @else if (d.upcomingEvents.length === 0) {
-        <p class="muted" data-empty="events">No upcoming events.</p>
-      } @else {
-        <ul class="list" aria-label="Upcoming events">
-          @for (e of d.upcomingEvents; track e.eventId) {
-            <li>
-              <span class="dot" [style.background]="e.colorHex"></span>
-              <span class="body">
-                <strong>{{ e.eventTitle }}</strong>
-                <small>{{ when(e) }}@if (e.isOngoing) { · Ongoing }</small>
-              </span>
-            </li>
-          }
-        </ul>
-      }
-    </app-card>
+    @if (open('CALENDAR')) {
+      <app-card>
+        <div class="panel-head"><h3>Upcoming events</h3><a routerLink="/calendar">View all</a></div>
+        @if (eventsDown()) {
+          <p class="muted">This could not be loaded.</p>
+        } @else if (d.upcomingEvents.length === 0) {
+          <p class="muted" data-empty="events">No upcoming events.</p>
+        } @else {
+          <ul class="list" aria-label="Upcoming events">
+            @for (e of d.upcomingEvents; track e.eventId) {
+              <li>
+                <span class="dot" [style.background]="e.colorHex"></span>
+                <span class="body">
+                  <strong>{{ e.eventTitle }}</strong>
+                  <small>{{ when(e) }}@if (e.isOngoing) { · Ongoing }</small>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </app-card>
+    }
 
-    <app-card>
-      <div class="panel-head"><h3>Latest notices</h3><a routerLink="/notices">View all</a></div>
-      @if (noticesDown()) {
-        <p class="muted">This could not be loaded.</p>
-      } @else if (d.recentNotices.length === 0) {
-        <p class="muted" data-empty="notices">No notices have been published yet.</p>
-      } @else {
-        <ul class="list" aria-label="Latest notices">
-          @for (n of d.recentNotices; track n.noticeId) {
-            <li>
-              <span class="body">
-                <strong>{{ n.title }}</strong>
-                <small>{{ audience(n.audience) }} · {{ published(n.publishedAt) }}</small>
-              </span>
-            </li>
-          }
-        </ul>
-      }
-    </app-card>
+    @if (open('NOTICES')) {
+      <app-card>
+        <div class="panel-head"><h3>Latest notices</h3><a routerLink="/notices">View all</a></div>
+        @if (noticesDown()) {
+          <p class="muted">This could not be loaded.</p>
+        } @else if (d.recentNotices.length === 0) {
+          <p class="muted" data-empty="notices">No notices have been published yet.</p>
+        } @else {
+          <ul class="list" aria-label="Latest notices">
+            @for (n of d.recentNotices; track n.noticeId) {
+              <li>
+                <span class="body">
+                  <strong>{{ n.title }}</strong>
+                  <small>{{ audience(n.audience) }} · {{ published(n.publishedAt) }}</small>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </app-card>
+    }
   </div>
+
+  @if (bare()) {
+    <app-plan-note />
+  }
 }

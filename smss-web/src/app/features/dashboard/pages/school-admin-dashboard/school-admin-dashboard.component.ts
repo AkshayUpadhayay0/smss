@@ -1,3 +1,5 @@
+import { injectOpen } from '../../../../core/services/feature.service';
+import { PlanNoteComponent } from '../../components/plan-note/plan-note.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -19,7 +21,7 @@ import { readChartColors } from '../../utils/super-admin-charts';
  */
 @Component({
   selector: 'app-school-admin-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, ChartHostComponent, WelcomeBannerComponent, PendingPromotionTileComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, ChartHostComponent, WelcomeBannerComponent, PendingPromotionTileComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './school-admin-dashboard.component.scss',
   templateUrl: './school-admin-dashboard.component.html',
@@ -29,6 +31,7 @@ export class SchoolAdminDashboardComponent {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly colors = readChartColors();
+  protected readonly open = injectOpen();
 
   protected readonly data = signal<SchoolAdminDashboard | null>(null);
   /** The viewed year is not the school's current year (or the current one is closed history): say so in words. */
@@ -41,8 +44,8 @@ export class SchoolAdminDashboardComponent {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
 
-  protected readonly feeCards = computed(() => (this.data() ? studentsAndFeesCards(this.data()!) : []));
-  protected readonly moneyCards = computed(() => (this.data() ? moneyCards(this.data()!) : []));
+  protected readonly feeCards = computed(() => (this.data() ? studentsAndFeesCards(this.data()!, this.open('FEES')) : []));
+  protected readonly moneyCards = computed(() => (this.data() ? moneyCards(this.data()!, this.open('FEES')) : []));
   protected readonly attendance = computed(() => (this.data() ? attendanceView(this.data()!) : null));
   protected readonly employeeLines = computed(() => (this.data() ? employeeLines(this.data()!) : []));
   protected readonly empty = computed(() => (this.data() ? isEmptyDashboard(this.data()!) : false));
@@ -53,7 +56,10 @@ export class SchoolAdminDashboardComponent {
   protected readonly donut = computed(() => paidDonutOptions(this.data()!, this.colors));
   protected readonly incomeExpense = computed(() => incomeExpenseOptions(this.data()!, this.colors));
   protected readonly monthName = computed(() => (this.data() ? monthLabel(this.data()!.monthStart) : ''));
-  protected readonly showVehicles = computed(() => (this.data()?.activeVehicles ?? 0) > 0);
+  protected readonly showVehicles = computed(() => this.open('TRANSPORT') && (this.data()?.activeVehicles ?? 0) > 0);
+  protected readonly showPeople = computed(() => this.open('ATTENDANCE') || this.open('STUDENTS') || this.open('EMPLOYEES') || this.showVehicles());
+  /** Only the head count is left. */
+  protected readonly bare = computed(() => !this.open('FEES') && !this.moneyCards().length && !this.showPeople());
 
   protected readonly welcomeTitle = computed(() => `Welcome Back, ${this.auth.user()?.roles?.[0] ?? 'School Admin'}!`);
   protected readonly welcomeSub = computed(() => `Here's what's happening at ${this.auth.user()?.schoolName || 'your school'}`);

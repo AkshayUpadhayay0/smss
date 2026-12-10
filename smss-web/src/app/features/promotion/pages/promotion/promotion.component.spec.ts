@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { environment } from '../../../../../environments/environment';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { canAccess } from '../../../../core/config/route-roles';
 import { PromotionPreview, PromotionResult, PromotionRow } from '../../models/promotion.model';
 import { PromotionComponent, defaultYears } from './promotion.component';
@@ -117,6 +118,16 @@ describe('PromotionComponent', () => {
     fixture.detectChanges();
     expect(root().querySelector('[data-transport-preview-skips]')?.textContent).toContain('Ben: The area South is inactive.');
     expect(cmp()['carryTransport']()).toBe(true);
+  });
+
+  it('with Transport locked there is no carry-transport option and no list of skips', () => {
+    open();
+    const features = TestBed.inject(FeatureService);
+    vi.spyOn(features, 'isLocked').mockImplementation((code) => code === 'TRANSPORT');
+    preview(PREVIEW([ROW({ transportArea: 'North', transportFee: 800 })]));
+    expect(root().querySelector('[data-run-panel]')).not.toBeNull();
+    expect(root().querySelector('[data-carry-transport]')).toBeNull();
+    expect(root().querySelector('[data-transport-preview-skips]')).toBeNull();
   });
 
   it('warns about a target class with no fee structure, and shows issues and notes', () => {

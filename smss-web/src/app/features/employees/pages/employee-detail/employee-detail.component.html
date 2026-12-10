@@ -61,7 +61,7 @@
         <app-salary-card [employeeId]="e.employeeId" />
       }
 
-      @if (e.isDriver) {
+      @if (e.isDriver && !transportLocked()) {
         <app-card title="Driving">
           @if (driving(); as d) {
             <dl class="details">
@@ -93,7 +93,7 @@
               <p class="note small">Activate this record before resetting the password.</p>
             }
           }
-        } @else if (e.isDriver) {
+        } @else if (e.isDriver && !transportLocked()) {
           <p class="note small">This employee is a driver. Create their sign-in from Transport › Drivers (it opens the driver app).</p>
         } @else {
           <div class="login-empty">

@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
@@ -84,6 +85,7 @@ export class AcademicYearListComponent implements OnInit {
   /** The year the "Copy configuration from a previous year" wizard is open for (offered right after a year is created, and from a row). */
   protected readonly copyTarget = signal<AcademicYear | null>(null);
   protected readonly repairTarget = signal<AcademicYear | null>(null);
+  protected readonly open = injectOpen();
 
   protected readonly search = signal('');
   protected readonly sortKey = signal<string | null>('startDate');

@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -43,7 +44,7 @@ const ALLOWED = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
                 <li [attr.data-status]="r.status">
                   <span class="name">{{ r.documentTypeName }}</span>
                   <span class="chip" [class]="'chip ' + r.status.toLowerCase()" data-chip>{{ label(r.status) }}</span>
-                  @if (d.canManage && r.status === 'PENDING') {
+                  @if (d.canManage && open('STUDENTS') && r.status === 'PENDING') {
                     <app-button variant="secondary" size="sm" (click)="startWaive(r.documentTypeId)">Waive</app-button>
                   }
                 </li>
@@ -60,7 +61,7 @@ const ALLOWED = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
             <p class="hint" data-note="none-required">No document is required for this student.</p>
           }
 
-          @if (d.canManage) {
+          @if (d.canManage && open('STUDENTS')) {
             <div class="upload" data-form="upload">
               <app-select label="Document type" [required]="true" placeholder="Select type…" [options]="typeOptions()" [formControl]="typeControl" [errorText]="typeError()" />
               <app-input label="Remarks" placeholder="Optional" [formControl]="remarksControl" />
@@ -100,7 +101,9 @@ const ALLOWED = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
                       @if (doc.status === 'SUBMITTED') {
                         <app-button variant="secondary" size="sm" [disabled]="busyId() === doc.studentDocumentId" (click)="download(doc)">Download</app-button>
                       }
-                      <app-button variant="danger-ghost" size="sm" [disabled]="busyId() === doc.studentDocumentId" [attr.aria-label]="doc.status === 'WAIVED' ? 'Remove waiver' : 'Void document'" (click)="voidIt(doc)"><app-icon name="trash-2" [size]="14" /></app-button>
+                      @if (open('STUDENTS')) {
+                        <app-button variant="danger-ghost" size="sm" [disabled]="busyId() === doc.studentDocumentId" [attr.aria-label]="doc.status === 'WAIVED' ? 'Remove waiver' : 'Void document'" (click)="voidIt(doc)"><app-icon name="trash-2" [size]="14" /></app-button>
+                      }
                     </div>
                   }
                 </li>
@@ -116,6 +119,7 @@ const ALLOWED = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
 })
 export class StudentDocumentsComponent implements OnInit {
   private readonly service = inject(StudentDocumentService);
+  protected readonly open = injectOpen();
   private readonly types = inject(DocumentTypeService);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);

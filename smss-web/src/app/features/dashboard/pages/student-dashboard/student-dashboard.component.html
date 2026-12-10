@@ -11,7 +11,7 @@
   }
   <div class="grid">
     <!-- profile + the three small stat cards -->
-    <section class="card profile s6" aria-label="Profile">
+    <section class="card profile" [class]="'card profile s' + profileSpan()" aria-label="Profile">
       <div class="avatar">
         @if (d.profile.profilePhotoUrl; as src) {
           <app-secure-img [src]="src" [alt]="d.profile.fullName"><span aria-hidden="true">{{ initials(d.profile.fullName) }}</span></app-secure-img>
@@ -29,134 +29,155 @@
       </div>
     </section>
 
-    <a class="card stat s2 dx-tone-violet" routerLink="/calendar" aria-label="Events: {{ d.eventsCount }}">
-      <span class="stat-icon violet"><app-icon name="calendar" [size]="22" /></span>
-      <span class="stat-body"><span class="stat-value">{{ d.eventsCount }}</span><span class="stat-label">Events this year</span></span>
-    </a>
-    <a class="card stat s2 dx-tone-amber" routerLink="/notices/my" aria-label="Unread notices: {{ d.unreadNoticesCount }}">
-      <span class="stat-icon amber"><app-icon name="bell" [size]="22" /></span>
-      <span class="stat-body"><span class="stat-value">{{ d.unreadNoticesCount }}</span><span class="stat-label">Unread notices</span></span>
-    </a>
-    <div class="card stat s2 dx-tone-green" role="group" [attr.aria-label]="'Attendance: ' + percentText()">
-      <span class="stat-icon green"><app-icon name="circle-check" [size]="22" /></span>
-      <span class="stat-body"><span class="stat-value">{{ percentText() }}</span><span class="stat-label">Attendance</span></span>
-    </div>
+    @if (open('CALENDAR')) {
+      <a class="card stat s2 dx-tone-violet" routerLink="/calendar" aria-label="Events: {{ d.eventsCount }}">
+        <span class="stat-icon violet"><app-icon name="calendar" [size]="22" /></span>
+        <span class="stat-body"><span class="stat-value">{{ d.eventsCount }}</span><span class="stat-label">Events this year</span></span>
+      </a>
+    }
+    @if (open('NOTICES')) {
+      <a class="card stat s2 dx-tone-amber" routerLink="/notices/my" aria-label="Unread notices: {{ d.unreadNoticesCount }}">
+        <span class="stat-icon amber"><app-icon name="bell" [size]="22" /></span>
+        <span class="stat-body"><span class="stat-value">{{ d.unreadNoticesCount }}</span><span class="stat-label">Unread notices</span></span>
+      </a>
+    }
+    @if (open('ATTENDANCE')) {
+      <div class="card stat s2 dx-tone-green" role="group" [attr.aria-label]="'Attendance: ' + percentText()">
+        <span class="stat-icon green"><app-icon name="circle-check" [size]="22" /></span>
+        <span class="stat-body"><span class="stat-value">{{ percentText() }}</span><span class="stat-label">Attendance</span></span>
+      </div>
+    }
 
     <!-- attendance donut: Present / Absent only -->
-    <section class="dx-panel s6"><header class="dx-bar green"><app-icon name="circle-check" [size]="20" /><h3>Attendance</h3></header><div class="dx-body">
-      @if (attendance(); as a) {
-        <div class="attendance">
-          <svg viewBox="0 0 120 120" class="donut" role="img" [attr.aria-label]="'Present ' + a.presentCount + ' days, absent ' + a.absentCount + ' days'">
-            <circle class="ring" cx="60" cy="60" [attr.r]="radius" />
-            @if (a.totalMarkedDays > 0) {
-              <circle class="slice present" cx="60" cy="60" [attr.r]="radius" [attr.stroke-dasharray]="arcs().present.dash" [attr.stroke-dashoffset]="arcs().present.offset" />
-              <circle class="slice absent" cx="60" cy="60" [attr.r]="radius" [attr.stroke-dasharray]="arcs().absent.dash" [attr.stroke-dashoffset]="arcs().absent.offset" />
-            }
-            <text x="60" y="60" class="centre">{{ percentText() }}</text>
-          </svg>
-          <ul class="legend">
-            <li><span class="swatch present"></span>Present</li>
-            <li><span class="swatch absent"></span>Absent</li>
-          </ul>
-        </div>
-        <dl class="numbers">
-          <div><dt>Present</dt><dd>{{ a.presentCount }}</dd></div>
-          <div><dt>Absent</dt><dd>{{ a.absentCount }}</dd></div>
-          <div><dt>Total days</dt><dd>{{ a.totalMarkedDays }}</dd></div>
-          <div><dt>Percentage</dt><dd>{{ percentText() }}</dd></div>
-        </dl>
-        @if (a.totalMarkedDays === 0) {
-          <p class="note">No attendance has been marked yet this year.</p>
+    @if (open('ATTENDANCE')) {
+      <section [class]="'dx-panel ' + (open('TIMETABLE') ? 's6' : 's12')"><header class="dx-bar green"><app-icon name="circle-check" [size]="20" /><h3>Attendance</h3></header><div class="dx-body">
+        @if (attendance(); as a) {
+          <div class="attendance">
+            <svg viewBox="0 0 120 120" class="donut" role="img" [attr.aria-label]="'Present ' + a.presentCount + ' days, absent ' + a.absentCount + ' days'">
+              <circle class="ring" cx="60" cy="60" [attr.r]="radius" />
+              @if (a.totalMarkedDays > 0) {
+                <circle class="slice present" cx="60" cy="60" [attr.r]="radius" [attr.stroke-dasharray]="arcs().present.dash" [attr.stroke-dashoffset]="arcs().present.offset" />
+                <circle class="slice absent" cx="60" cy="60" [attr.r]="radius" [attr.stroke-dasharray]="arcs().absent.dash" [attr.stroke-dashoffset]="arcs().absent.offset" />
+              }
+              <text x="60" y="60" class="centre">{{ percentText() }}</text>
+            </svg>
+            <ul class="legend">
+              <li><span class="swatch present"></span>Present</li>
+              <li><span class="swatch absent"></span>Absent</li>
+            </ul>
+          </div>
+          <dl class="numbers">
+            <div><dt>Present</dt><dd>{{ a.presentCount }}</dd></div>
+            <div><dt>Absent</dt><dd>{{ a.absentCount }}</dd></div>
+            <div><dt>Total days</dt><dd>{{ a.totalMarkedDays }}</dd></div>
+            <div><dt>Percentage</dt><dd>{{ percentText() }}</dd></div>
+          </dl>
+          @if (a.totalMarkedDays === 0) {
+            <p class="note">No attendance has been marked yet this year.</p>
+          }
+        } @else {
+          <p class="note">Attendance could not be loaded.</p>
         }
-      } @else {
-        <p class="note">Attendance could not be loaded.</p>
-      }
-    </div></section>
+      </div></section>
+    }
 
     <!-- today's classes -->
-    <section class="dx-panel s6"><header class="dx-bar blue"><app-icon name="clock" [size]="20" /><h3>Today's Classes</h3></header><div class="dx-body">
-      @if (d.todayClasses.length === 0) {
-        <p class="note">No classes scheduled for today.</p>
-      } @else {
-        <ul class="rows" aria-label="Today's classes">
-          @for (c of d.todayClasses; track c.periodNumber) {
-            <li>
-              <div class="main">
-                <strong>{{ c.subjectName }}</strong>
-                <span class="sub">{{ time(c.startTime, c.endTime) }} · {{ c.teacherName }}@if (c.roomNo) { · Room {{ c.roomNo }} }</span>
-              </div>
-              <span class="pill" [class]="'pill ' + classTones[c.status]">{{ classLabels[c.status] }}</span>
-            </li>
-          }
-        </ul>
-      }
-    </div></section>
+    @if (open('TIMETABLE')) {
+      <section [class]="'dx-panel ' + (open('ATTENDANCE') ? 's6' : 's12')"><header class="dx-bar blue"><app-icon name="clock" [size]="20" /><h3>Today's Classes</h3></header><div class="dx-body">
+        @if (d.todayClasses.length === 0) {
+          <p class="note">No classes scheduled for today.</p>
+        } @else {
+          <ul class="rows" aria-label="Today's classes">
+            @for (c of d.todayClasses; track c.periodNumber) {
+              <li>
+                <div class="main">
+                  <strong>{{ c.subjectName }}</strong>
+                  <span class="sub">{{ time(c.startTime, c.endTime) }} · {{ c.teacherName }}@if (c.roomNo) { · Room {{ c.roomNo }} }</span>
+                </div>
+                <span class="pill" [class]="'pill ' + classTones[c.status]">{{ classLabels[c.status] }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div></section>
+    }
 
     <!-- test results: no grade / CGPA / status columns -->
-    <section class="dx-panel s8"><header class="dx-bar pink"><app-icon name="clipboard-check" [size]="20" /><h3>My Test Results</h3></header><div class="dx-body flush">
-      <app-table [columns]="resultColumns" [rows]="resultRows()" emptyMessage="No test results yet." />
-    </div></section>
+    @if (open('ASSESSMENTS')) {
+      <section [class]="'dx-panel ' + (open('LEAVE') ? 's8' : 's12')"><header class="dx-bar pink"><app-icon name="clipboard-check" [size]="20" /><h3>My Test Results</h3></header><div class="dx-body flush">
+        <app-table [columns]="resultColumns" [rows]="resultRows()" emptyMessage="No test results yet." />
+      </div></section>
+    }
 
     <!-- leave status: read-only -->
-    <section class="dx-panel s4"><header class="dx-bar orange"><app-icon name="calendar" [size]="20" /><h3>Leave Status</h3></header><div class="dx-body">
-      @if (d.recentLeave.length === 0) {
-        <p class="note">No leave requests.</p>
-      } @else {
-        <ul class="rows" aria-label="Leave requests">
-          @for (l of d.recentLeave; track l.leaveRequestId) {
-            <li>
-              <div class="main">
-                <strong>{{ l.leaveTypeName }}</strong>
-                <span class="sub">{{ range(l.fromDate, l.toDate) }}</span>
-              </div>
-              <span class="pill" [class]="'pill ' + tone(l.status)">{{ l.status }}</span>
-            </li>
-          }
-        </ul>
-      }
-    </div></section>
+    @if (open('LEAVE')) {
+      <section [class]="'dx-panel ' + (open('ASSESSMENTS') ? 's4' : 's12')"><header class="dx-bar orange"><app-icon name="calendar" [size]="20" /><h3>Leave Status</h3></header><div class="dx-body">
+        @if (d.recentLeave.length === 0) {
+          <p class="note">No leave requests.</p>
+        } @else {
+          <ul class="rows" aria-label="Leave requests">
+            @for (l of d.recentLeave; track l.leaveRequestId) {
+              <li>
+                <div class="main">
+                  <strong>{{ l.leaveTypeName }}</strong>
+                  <span class="sub">{{ range(l.fromDate, l.toDate) }}</span>
+                </div>
+                <span class="pill" [class]="'pill ' + tone(l.status)">{{ l.status }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div></section>
+    }
 
     <!-- notice board -->
-    <section class="dx-panel s6"><header class="dx-bar orange"><app-icon name="megaphone" [size]="20" /><h3>Notice Board</h3></header><div class="dx-body">
-      @if (d.recentNotices.length === 0) {
-        <p class="note">No notices for you.</p>
-      } @else {
-        <ul class="rows notices" aria-label="Latest notices">
-          @for (n of d.recentNotices; track n.noticeId) {
-            <li>
-              <div class="main">
-                <strong>{{ n.title }} @if (!n.isRead) { <span class="new">New</span> }</strong>
-                <span class="sub">{{ preview(n.body, 110) }}</span>
-              </div>
-              <span class="when">{{ published(n.publishedAt) }}</span>
-            </li>
-          }
-        </ul>
-      }
-      <a class="more" routerLink="/notices/my">View all notices</a>
-    </div></section>
+    @if (open('NOTICES')) {
+      <section [class]="'dx-panel ' + (open('CALENDAR') ? 's6' : 's12')"><header class="dx-bar orange"><app-icon name="megaphone" [size]="20" /><h3>Notice Board</h3></header><div class="dx-body">
+        @if (d.recentNotices.length === 0) {
+          <p class="note">No notices for you.</p>
+        } @else {
+          <ul class="rows notices" aria-label="Latest notices">
+            @for (n of d.recentNotices; track n.noticeId) {
+              <li>
+                <div class="main">
+                  <strong>{{ n.title }} @if (!n.isRead) { <span class="new">New</span> }</strong>
+                  <span class="sub">{{ preview(n.body, 110) }}</span>
+                </div>
+                <span class="when">{{ published(n.publishedAt) }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <a class="more" routerLink="/notices/my">View all notices</a>
+      </div></section>
+    }
 
     <!-- upcoming events: the calendar month view lives inside the Calendar page and is not reusable, so this is a list that links there -->
-    <section class="dx-panel s6"><header class="dx-bar violet"><app-icon name="calendar" [size]="20" /><h3>Upcoming Events</h3></header><div class="dx-body">
-      @if (d.upcomingEvents.length === 0) {
-        <p class="note">No upcoming events.</p>
-      } @else {
-        <ul class="rows" aria-label="Upcoming events">
-          @for (e of d.upcomingEvents; track e.eventId) {
-            <li>
-              <span class="dot" [style.background]="e.colorHex" aria-hidden="true"></span>
-              <div class="main">
-                <strong>{{ e.eventTitle }} @if (e.isOngoing) { <span class="new">Ongoing</span> }</strong>
-                <span class="sub">{{ when(e) }} · {{ e.categoryName }}</span>
-              </div>
-            </li>
-          }
-        </ul>
-      }
-      <a class="more" routerLink="/calendar">Open calendar</a>
-    </div></section>
+    @if (open('CALENDAR')) {
+      <section [class]="'dx-panel ' + (open('NOTICES') ? 's6' : 's12')"><header class="dx-bar violet"><app-icon name="calendar" [size]="20" /><h3>Upcoming Events</h3></header><div class="dx-body">
+        @if (d.upcomingEvents.length === 0) {
+          <p class="note">No upcoming events.</p>
+        } @else {
+          <ul class="rows" aria-label="Upcoming events">
+            @for (e of d.upcomingEvents; track e.eventId) {
+              <li>
+                <span class="dot" [style.background]="e.colorHex" aria-hidden="true"></span>
+                <div class="main">
+                  <strong>{{ e.eventTitle }} @if (e.isOngoing) { <span class="new">Ongoing</span> }</strong>
+                  <span class="sub">{{ when(e) }} · {{ e.categoryName }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        <a class="more" routerLink="/calendar">Open calendar</a>
+      </div></section>
+    }
 
     <!-- the student's own ID card (front / back switch + download): its own request, so a card that cannot be issued never breaks the dashboard -->
     <app-student-my-id-card class="s6" />
+    @if (bare()) {
+      <app-plan-note class="s6" audience="student" />
+    }
   </div>
 }

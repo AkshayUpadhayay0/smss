@@ -26,7 +26,7 @@
         <button type="button" role="tab" id="tab-profile" [attr.aria-selected]="tab() === 'profile'" [class.active]="tab() === 'profile'" (click)="selectTab('profile')">Profile</button>
       }
       @if (showFees()) {
-        <button type="button" role="tab" id="tab-fees" [attr.aria-selected]="tab() === 'fees'" [class.active]="tab() === 'fees'" (click)="selectTab('fees')">Fees</button>
+        <button type="button" role="tab" id="tab-fees" [attr.aria-selected]="tab() === 'fees'" [class.active]="tab() === 'fees'" (click)="selectTab('fees')">{{ open('FEES') ? 'Fees' : 'Receipts' }}</button>
       }
     </div>
 
@@ -56,7 +56,7 @@
               <app-icon [name]="cardBusy() ? 'loader-circle' : 'id-card'" [size]="16" />{{ cardBusy() ? 'Preparing…' : 'Download ID Card' }}
             </app-button>
           }
-          @if (!restricted()) {
+          @if (!restricted() && open('STUDENTS')) {
             <app-button variant="secondary" (click)="photoDialogOpen.set(true)">
               <app-icon name="upload" [size]="16" />{{ photoUrl() ? 'Update Photo' : 'Add Photo' }}
             </app-button>
@@ -140,9 +140,11 @@
         } @else {
           <div class="login-empty">
             <p class="hint">This student does not have a login yet.</p>
-            <app-button variant="secondary" (click)="loginDialogOpen.set(true)" data-action="create-login">
-              <app-icon name="user" [size]="16" />Create Login
-            </app-button>
+            @if (open('STUDENTS')) {
+              <app-button variant="secondary" (click)="loginDialogOpen.set(true)" data-action="create-login">
+                <app-icon name="user" [size]="16" />Create Login
+              </app-button>
+            }
           </div>
         }
       </app-card>

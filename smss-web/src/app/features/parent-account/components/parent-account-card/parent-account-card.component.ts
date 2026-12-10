@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -36,14 +37,16 @@ import { ParentAccountService } from '../../services/parent-account.service';
             <span><strong>{{ s.guardianName }}</strong> · login ID <code data-field="login-id">{{ s.loginId }}</code></span>
             <span class="meta" data-field="password-state">{{ s.passwordSet ? 'Password chosen' : 'Has not chosen a password yet' }}</span>
           </div>
-          <div class="row">
-            @if (!s.passwordSet) {
-              <app-button variant="secondary" size="sm" [disabled]="busy() || !canSend(s)" (click)="resend()" data-action="resend"><app-icon name="mail" [size]="14" />Resend link</app-button>
-            } @else if (canReset()) {
-              <app-button variant="secondary" size="sm" [disabled]="busy() || !canSend(s)" (click)="reset()" data-action="reset"><app-icon name="mail" [size]="14" />Send reset link</app-button>
-            }
-            <span class="meta" data-field="limit">{{ s.linksInLast24Hours }} of {{ s.maxLinksPer24Hours }} links sent in the last 24 hours</span>
-          </div>
+          @if (open('STUDENTS')) {
+            <div class="row">
+              @if (!s.passwordSet) {
+                <app-button variant="secondary" size="sm" [disabled]="busy() || !canSend(s)" (click)="resend()" data-action="resend"><app-icon name="mail" [size]="14" />Resend link</app-button>
+              } @else if (canReset()) {
+                <app-button variant="secondary" size="sm" [disabled]="busy() || !canSend(s)" (click)="reset()" data-action="reset"><app-icon name="mail" [size]="14" />Send reset link</app-button>
+              }
+              <span class="meta" data-field="limit">{{ s.linksInLast24Hours }} of {{ s.maxLinksPer24Hours }} links sent in the last 24 hours</span>
+            </div>
+          }
         }
         @if (s.deliveries.length > 0) {
           <ul aria-label="Recent messages" data-list="deliveries">
@@ -56,6 +59,7 @@ import { ParentAccountService } from '../../services/parent-account.service';
 })
 export class ParentAccountCardComponent implements OnInit {
   private readonly api = inject(ParentAccountService);
+  protected readonly open = injectOpen();
   private readonly toast = inject(ToastService);
 
   readonly guardianId = input.required<number>();

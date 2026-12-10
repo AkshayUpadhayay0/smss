@@ -1,6 +1,6 @@
 import { PendingPromotionTileComponent } from '../../../promotion/components/pending-promotion-tile/pending-promotion-tile.component';
-import { FEATURES } from '../../../../core/config/features';
-import { FeatureService } from '../../../../core/services/feature.service';
+import { injectOpen } from '../../../../core/services/feature.service';
+import { PlanNoteComponent } from '../../components/plan-note/plan-note.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -25,14 +25,14 @@ import { readChartColors } from '../../utils/super-admin-charts';
  */
 @Component({
   selector: 'app-principal-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, ChartHostComponent, DashboardYearBarComponent, PendingPromotionTileComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, ChartHostComponent, DashboardYearBarComponent, PendingPromotionTileComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../role-dashboard.scss',
   templateUrl: './principal-dashboard.component.html',
 })
 export class PrincipalDashboardComponent {
   private readonly service = inject(PrincipalDashboardService);
-  private readonly features = inject(FeatureService);
+  protected readonly open = injectOpen();
   private readonly destroyRef = inject(DestroyRef);
   private readonly colors = readChartColors();
 
@@ -48,18 +48,19 @@ export class PrincipalDashboardComponent {
 
   protected readonly cards = computed(() => {
     const d = this.data();
-    return d ? buildPrincipalStats(d) : [];
+    return d ? buildPrincipalStats(d, this.open) : [];
   });
   protected readonly alerts = computed(() => {
     const d = this.data();
-    return d ? buildPrincipalAlerts(d) : [];
+    return d ? buildPrincipalAlerts(d, this.open) : [];
   });
 
   protected readonly attendanceChart = computed(() => attendanceTrendOptions(this.data()?.attendanceTrend ?? [], this.colors));
   protected readonly anyAttendance = computed(() => (this.data()?.attendanceTrend ?? []).some((p) => p.presentPercent != null));
 
   protected readonly attendanceDown = computed(() => this.data()?.partsUnavailable.includes('attendance') ?? false);
-  protected readonly examsLocked = computed(() => this.features.isLocked(FEATURES.EXAMINATIONS));
+  /** Nothing but head counts is left to show. */
+  protected readonly bare = computed(() => !this.alerts().length && !(['ATTENDANCE', 'EXAMINATIONS', 'CALENDAR', 'NOTICES'] as const).some((c) => this.open(c)));
   protected readonly resultsDown = computed(() => this.data()?.partsUnavailable.includes('results') ?? false);
   protected readonly eventsDown = computed(() => this.data()?.partsUnavailable.includes('events') ?? false);
   protected readonly noticesDown = computed(() => this.data()?.partsUnavailable.includes('notices') ?? false);

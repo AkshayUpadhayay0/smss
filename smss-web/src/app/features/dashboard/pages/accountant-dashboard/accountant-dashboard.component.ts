@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { FEATURES } from '../../../../core/config/features';
-import { FeatureService } from '../../../../core/services/feature.service';
+import { injectOpen } from '../../../../core/services/feature.service';
+import { PlanNoteComponent } from '../../components/plan-note/plan-note.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -18,6 +18,7 @@ import { feeCollectionOptions } from '../../utils/role-dashboard-charts';
 import { readChartColors } from '../../utils/super-admin-charts';
 
 interface PaymentRow {
+  studentId: string;
   receiptNumber: string;
   student: string;
   amount: string;
@@ -31,19 +32,18 @@ interface PaymentRow {
  */
 @Component({
   selector: 'app-accountant-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, TableComponent, ChartHostComponent, DashboardYearBarComponent, FinanceTilesComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, TableComponent, ChartHostComponent, DashboardYearBarComponent, FinanceTilesComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../role-dashboard.scss',
   templateUrl: './accountant-dashboard.component.html',
 })
 export class AccountantDashboardComponent {
   private readonly service = inject(AccountantDashboardService);
-  private readonly features = inject(FeatureService);
+  protected readonly open = injectOpen();
   private readonly destroyRef = inject(DestroyRef);
   private readonly colors = readChartColors();
 
   protected readonly breadcrumbs = [{ label: 'Dashboard' }];
-  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
   protected readonly columns: TableColumn<PaymentRow>[] = [
     { key: 'receiptNumber', label: 'Receipt' },
     { key: 'student', label: 'Student' },
@@ -58,7 +58,8 @@ export class AccountantDashboardComponent {
 
   protected readonly cards = computed(() => {
     const d = this.data();
-    return d ? buildAccountantStats(d) : [];
+    // every headline card is a fee figure
+    return d && this.open('FEES') ? buildAccountantStats(d) : [];
   });
   protected readonly feeChart = computed(() => feeCollectionOptions(this.data()?.collectionTrend ?? [], this.colors));
   protected readonly anyFees = computed(() => (this.data()?.collectionTrend ?? []).some((m) => m.amount > 0));
@@ -66,6 +67,7 @@ export class AccountantDashboardComponent {
   protected readonly paymentsDown = computed(() => this.data()?.partsUnavailable.includes('payments') ?? false);
   protected readonly rows = computed<PaymentRow[]>(() =>
     (this.data()?.recentPayments ?? []).map((p) => ({
+      studentId: p.studentId,
       receiptNumber: p.receiptNumber,
       student: `${p.studentName} (${p.studentId})`,
       amount: formatInr(p.amount),
@@ -75,6 +77,7 @@ export class AccountantDashboardComponent {
   );
 
   protected readonly subtitle = computed(() => {
+    if (!this.open('FEES')) return 'Existing receipts';
     const year = this.data()?.academicYearName;
     return year ? `Fee collection at a glance · dues for academic year ${year}` : 'Fee collection at a glance';
   });

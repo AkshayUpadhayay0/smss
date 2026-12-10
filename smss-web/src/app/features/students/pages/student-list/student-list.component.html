@@ -1,6 +1,8 @@
 <app-page-header title="Students" subtitle="Students enrolled in each class and section" icon="graduation-cap" [breadcrumbs]="breadcrumbs">
-  <app-button variant="secondary" (click)="parentDetails()" data-link="parent-details"><app-icon name="users" [size]="16" />Parent details</app-button>
-  <app-button variant="secondary" (click)="pendingDocuments()" data-link="pending-documents"><app-icon name="file-text" [size]="16" />Pending documents</app-button>
+  @if (open('STUDENTS')) {
+    <app-button variant="secondary" (click)="parentDetails()" data-link="parent-details"><app-icon name="users" [size]="16" />Parent details</app-button>
+    <app-button variant="secondary" (click)="pendingDocuments()" data-link="pending-documents"><app-icon name="file-text" [size]="16" />Pending documents</app-button>
+  }
 </app-page-header>
 
 <app-card>
@@ -13,7 +15,9 @@
       [options]="sectionOptions()"
       [formControl]="sectionControl"
     />
-    <app-select label="Fee status" [options]="feeStatusOptions" [formControl]="feeStatusControl" />
+    @if (open('FEES')) {
+      <app-select label="Fee status" [options]="feeStatusOptions" [formControl]="feeStatusControl" />
+    }
   </div>
   @if (!setupLoading() && (yearOptions().length === 0 || classOptions().length === 0)) {
     <p class="hint">Add an active academic year and class under School Setup to start browsing students.</p>
@@ -77,7 +81,7 @@
     }
 
     <app-table
-      [columns]="columns"
+      [columns]="columns()"
       [rows]="pageRows()"
       [loading]="loading()"
       [hasActions]="true"

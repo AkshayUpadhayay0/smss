@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
@@ -34,6 +35,7 @@ const NO_LOGO_CHANGE: LogoChange = { file: null, remove: false };
   templateUrl: './school-profile.component.html',
 })
 export class SchoolProfileComponent implements OnInit {
+  private readonly open = injectOpen();
   private readonly schools = inject(SchoolService);
   private readonly master = inject(MasterDataService);
   private readonly auth = inject(AuthService);
@@ -77,7 +79,7 @@ export class SchoolProfileComponent implements OnInit {
     const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('en-IN'));
     return [
       { key: 'students', label: `Students${year}`, icon: 'graduation-cap' as const, value: fmt(s?.totalStudents) },
-      { key: 'employees', label: 'Total Employees', icon: 'users' as const, value: fmt(s?.totalEmployees) },
+      ...(this.open('EMPLOYEES') ? [{ key: 'employees', label: 'Total Employees', icon: 'users' as const, value: fmt(s?.totalEmployees) }] : []),
       { key: 'classes', label: `Classes${year}`, icon: 'book-open' as const, value: fmt(s?.totalClasses) },
       { key: 'sections', label: `Sections${year}`, icon: 'layers' as const, value: fmt(s?.totalSections) },
     ];

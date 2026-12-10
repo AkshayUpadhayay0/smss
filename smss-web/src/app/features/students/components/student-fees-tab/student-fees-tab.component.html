@@ -1,4 +1,23 @@
-@if (loading() && !fees()) {
+@if (feesLocked()) {
+  <div class="sections">
+    <app-card title="Receipts" [noPadding]="true">
+      @if (paymentsFailed()) {
+        <p class="empty pad">The receipts could not be loaded. <app-button variant="secondary" size="sm" (click)="load()">Try again</app-button></p>
+      } @else {
+        <app-table [columns]="paymentColumns()" [rows]="paymentRows()" [hasActions]="true" emptyMessage="No payments recorded yet.">
+          <ng-template #rowActions let-row>
+            <app-button variant="secondary" size="sm" [disabled]="receiptLoading() !== null" [attr.aria-label]="'View receipt ' + row.receiptNumber" (click)="viewReceipt(row)">
+              <app-icon name="file-text" [size]="14" />{{ receiptLoading() === row.paymentId ? 'Opening…' : 'Receipt' }}
+            </app-button>
+          </ng-template>
+        </app-table>
+      }
+    </app-card>
+  </div>
+  @if (receipt(); as r) {
+    <app-fee-receipt-dialog [receipt]="r.data" [justPaid]="r.justPaid" (closed)="receipt.set(null)" />
+  }
+} @else if (loading() && !fees()) {
   <app-card><p class="note">Loading fees…</p></app-card>
 } @else if (loadFailed() || !fees()) {
   <app-card>
@@ -44,7 +63,7 @@
               <app-icon name="triangle-alert" [size]="16" />
               No fee structure was assigned automatically for {{ f.className }}, AY {{ f.academicYearName }}.
               @if (f.availableStructures.length === 0) {
-                Create one under Fee Setup → Fee Structures, then assign it here.
+                @if (feeSetupOpen()) { Create one under Fee Setup → Fee Structures, then assign it here. }
               } @else {
                 Choose one to assign it now.
               }
@@ -268,7 +287,7 @@
             placeholder="Select a fee structure…"
           />
           @if (structureOptions().length === 0) {
-            <p class="meta">There is no active fee structure for {{ f.className }}, AY {{ f.academicYearName }}. Create one under Fee Setup → Fee Structures.</p>
+            <p class="meta">There is no active fee structure for {{ f.className }}, AY {{ f.academicYearName }}.@if (feeSetupOpen()) { Create one under Fee Setup → Fee Structures. }</p>
           }
           @if (hasOtherClassStructures()) {
             <label class="check">

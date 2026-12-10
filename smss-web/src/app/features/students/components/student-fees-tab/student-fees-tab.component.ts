@@ -82,7 +82,10 @@ export class StudentFeesTabComponent implements OnInit {
   protected readonly lineColumns = LINE_COLUMNS;
   protected readonly dueColumns = DUE_COLUMNS;
   private readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
-  protected readonly paymentColumns = computed(() => (this.financeLocked() ? PAYMENT_COLUMNS.filter((c) => c.key !== 'refunded') : PAYMENT_COLUMNS));
+  /** Fees locked: only the payment history and its receipts; nothing else is asked for. */
+  protected readonly feesLocked = computed(() => this.features.isLocked(FEATURES.FEES));
+  protected readonly feeSetupOpen = computed(() => !this.features.isLocked(FEATURES.FEE_SETUP));
+  protected readonly paymentColumns = computed(() => (this.financeLocked() || this.feesLocked() ? PAYMENT_COLUMNS.filter((c) => c.key !== 'refunded') : PAYMENT_COLUMNS));
 
   // ---- payments
   protected readonly payments = signal<PaymentSummary[]>([]);
@@ -100,7 +103,7 @@ export class StudentFeesTabComponent implements OnInit {
 
   // ---- refunds (stage 6): money paid back, shown beside the payment it belongs to. A School Admin records and voids them; an Accountant only reads.
   protected readonly canRefund = computed(() => !this.financeLocked() && this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
-  private readonly canSeeRefunds = computed(() => !this.financeLocked() && this.auth.currentUserRoles().some((r) => ['school admin', 'accountant'].includes(r.trim().toLowerCase())));
+  private readonly canSeeRefunds = computed(() => !this.financeLocked() && !this.feesLocked() && this.auth.currentUserRoles().some((r) => ['school admin', 'accountant'].includes(r.trim().toLowerCase())));
   protected readonly inr = formatInr;
   protected readonly refunds = signal<FeeRefund[]>([]);
   protected readonly refunding = signal<RefundablePayment | null>(null);
@@ -250,6 +253,11 @@ export class StudentFeesTabComponent implements OnInit {
   }
 
   protected load(): void {
+    if (this.feesLocked()) {
+      this.loading.set(false);
+      this.loadPayments();
+      return;
+    }
     this.loading.set(true);
     this.loadFailed.set(false);
     this.students

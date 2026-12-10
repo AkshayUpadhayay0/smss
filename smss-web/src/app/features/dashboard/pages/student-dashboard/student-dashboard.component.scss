@@ -14,12 +14,15 @@
 .s4 { grid-column: span 4; }
 .s6 { grid-column: span 6; }
 .s8 { grid-column: span 8; }
+.s10 { grid-column: span 10; }
+.s12 { grid-column: span 12; }
 
 // Tablet: two cards per row, stats stay in a row of three
 @media (max-width: 1100px) {
   .s4,
   .s6,
-  .s8 { grid-column: span 12; }
+  .s8,
+  .s10 { grid-column: span 12; }
   .s2 { grid-column: span 4; }
 }
 

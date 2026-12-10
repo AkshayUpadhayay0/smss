@@ -69,3 +69,9 @@ export class FeatureService {
     return load;
   }
 }
+
+/** For screens: `protected readonly open = injectOpen();` then `@if (open('FEES'))`. Reactive: it reads the loaded list's signal. */
+export function injectOpen(): (code: FeatureCode) => boolean {
+  const features = inject(FeatureService);
+  return (code) => !features.isLocked(code);
+}

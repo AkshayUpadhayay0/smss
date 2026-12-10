@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -40,7 +41,7 @@ export function clampToYear(day: string, start?: string, end?: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './student-transport-card.component.scss',
   template: `
-    @if (visible()) {
+    @if (visible() && (open('TRANSPORT') || data()?.assignment)) {
       <app-card title="Transport">
         @if (loading()) {
           <p class="muted" data-state="loading">Loading…</p>
@@ -101,6 +102,7 @@ export function clampToYear(day: string, start?: string, end?: string): string {
               </div>
             } @else {
               <div class="edit">
+                @if (open('TRANSPORT')) {
                 <app-select
                   [label]="d.assignment ? 'Change area' : 'Assign an area'"
                   placeholder="Choose an active area"
@@ -131,10 +133,13 @@ export function clampToYear(day: string, start?: string, end?: string): string {
                     [errorText]="overrideReasonError()"
                   />
                 }
+                }
                 <div class="actions">
-                  <app-button [disabled]="busy()" (click)="review()">
-                    <app-icon name="search" [size]="16" />{{ busy() ? 'Checking…' : 'Review change' }}
-                  </app-button>
+                  @if (open('TRANSPORT')) {
+                    <app-button [disabled]="busy()" (click)="review()">
+                      <app-icon name="search" [size]="16" />{{ busy() ? 'Checking…' : 'Review change' }}
+                    </app-button>
+                  }
                   @if (d.assignment) {
                     <app-button variant="danger-ghost" [disabled]="busy()" (click)="reviewStop()"><app-icon name="trash-2" [size]="16" />Stop transport</app-button>
                   }
@@ -151,6 +156,7 @@ export function clampToYear(day: string, start?: string, end?: string): string {
 })
 export class StudentTransportCardComponent implements OnInit {
   private readonly transport = inject(TransportService);
+  protected readonly open = injectOpen();
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -192,7 +198,7 @@ export class StudentTransportCardComponent implements OnInit {
       .subscribe({
         next: (d) => {
           this.show(d ?? null);
-          if (this.canManage()) this.loadAreas();
+          if (this.canManage() && this.open('TRANSPORT')) this.loadAreas();
         },
         error: () => this.loadFailed.set(true), // already toasted by the interceptor
       });

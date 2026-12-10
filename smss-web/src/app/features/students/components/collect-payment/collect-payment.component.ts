@@ -1,3 +1,4 @@
+import { injectOpen } from '../../../../core/services/feature.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -38,6 +39,7 @@ export class CollectPaymentDialogComponent implements OnInit {
   private readonly students = inject(StudentService);
   private readonly taxTypeApi = inject(TaxTypeService);
   private readonly lateFeeApi = inject(LateFeeService);
+  protected readonly open = injectOpen();
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
