@@ -53,6 +53,8 @@ export class AreaFormModalComponent implements OnInit {
   /** The area being edited, or null to create. */
   readonly area = input<TransportArea | null>(null);
   readonly saved = output<TransportArea>();
+  /** An edit that changes the fee: the other fields are saved with the OLD fee, and the fee itself goes through the previewed fee-change dialog. */
+  readonly feeChangeRequested = output<{ area: TransportArea; newFee: number }>();
   readonly closed = output<void>();
 
   protected readonly isEdit = computed(() => this.area() !== null);
@@ -102,12 +104,17 @@ export class AreaFormModalComponent implements OnInit {
       remarks: v.remarks.trim() || null,
     };
     const editing = this.area();
+    const feeChanged = editing !== null && editing.transportFee !== body.transportFee;
 
     this.saving.set(true);
-    (editing ? this.service.updateArea(editing.areaId, body) : this.service.createArea(body))
+    (editing ? this.service.updateArea(editing.areaId, feeChanged ? { ...body, transportFee: editing.transportFee } : body) : this.service.createArea(body))
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (saved) => {
+          if (editing && feeChanged) {
+            this.feeChangeRequested.emit({ area: saved, newFee: body.transportFee });
+            return;
+          }
           this.toast.success(`Area ${editing ? 'updated' : 'created'} successfully.`);
           this.saved.emit(saved);
         },

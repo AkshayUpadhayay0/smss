@@ -83,6 +83,42 @@ namespace smss_api.Controllers
             if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view the transport billing setting.");
             return Reply(await _service.GetBillingSettingAsync(User.GetSchoolId(), ct));
         }
+
+        // POST api/TransportBilling/areas/{areaId}/fee-change/preview   body { newFee, expectedCurrentFee, applyToExisting }
+        [HttpPost("areas/{areaId:long}/fee-change/preview")]
+        public async Task<IActionResult> PreviewAreaFee(long areaId, [FromBody] AreaFeeChangeRequest? request, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a transport fee.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.PreviewAreaFeeChangeAsync(User.GetSchoolId(), areaId, request, userId, ct));
+        }
+
+        // POST api/TransportBilling/areas/{areaId}/fee-change/apply   same body plus confirm:true
+        [HttpPost("areas/{areaId:long}/fee-change/apply")]
+        public async Task<IActionResult> ApplyAreaFee(long areaId, [FromBody] AreaFeeChangeRequest? request, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a transport fee.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.ApplyAreaFeeChangeAsync(User.GetSchoolId(), areaId, request, userId, ct));
+        }
+
+        // POST api/TransportBilling/existing/preview
+        [HttpPost("existing/preview")]
+        public async Task<IActionResult> PreviewExisting(CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can bill existing transport assignments.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.PreviewBillExistingAsync(User.GetSchoolId(), userId, ct));
+        }
+
+        // POST api/TransportBilling/existing/apply   body { confirm: true }
+        [HttpPost("existing/apply")]
+        public async Task<IActionResult> ApplyExisting([FromBody] BillExistingRequest? request, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can bill existing transport assignments.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.ApplyBillExistingAsync(User.GetSchoolId(), request, userId, ct));
+        }
     }
 
     [ApiController]

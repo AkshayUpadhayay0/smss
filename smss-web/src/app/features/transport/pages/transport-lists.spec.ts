@@ -60,6 +60,34 @@ describe('Transport lists', () => {
       const f = open(['School Admin']);
       expect(text(f)).toContain('Monthly, due on the 10th');
       expect((f.nativeElement as HTMLElement).querySelector('[data-area="fee-note"]')?.textContent).toContain('applies to new assignments only');
+      expect(buttons(f)).toContain('Bill existing assignments');
+    });
+
+    it('Principal does not see Bill existing assignments', () => {
+      expect(buttons(open(['Principal']))).not.toContain('Bill existing assignments');
+    });
+
+    it('an edit that changed the fee opens the previewed fee-change dialog', () => {
+      const f = open(['School Admin']);
+      const cmp = f.componentInstance as unknown as { onFeeChangeRequested(e: unknown): void; modal: { set(v: unknown): void } };
+      cmp.modal.set({ area: AREA });
+      cmp.onFeeChangeRequested({ area: AREA, newFee: 900 });
+      http.expectOne((r) => r.url === `${API}/api/TransportAreas`).flush(env(page([AREA])));
+      f.detectChanges();
+      const req = http.expectOne(`${API}/api/TransportBilling/areas/1/fee-change/preview`);
+      expect(req.request.body).toEqual({ newFee: 900, expectedCurrentFee: 800, applyToExisting: false });
+      req.flush(env({ areaId: 1, areaName: 'Civil Lines', currentFee: 800, newFee: 900, applyToExisting: false, students: [], studentsAffected: 0, duesAffected: 0 }));
+      f.detectChanges();
+      expect(text(f)).toContain('new assignments only');
+    });
+
+    it('Bill existing assignments opens its preview', () => {
+      const f = open(['School Admin']);
+      (f.componentInstance as unknown as { billExistingOpen: { set(v: boolean): void } }).billExistingOpen.set(true);
+      f.detectChanges();
+      http.expectOne(`${API}/api/TransportBilling/existing/preview`).flush(env({ students: [], studentsToBill: 0, skipped: 0, duesToCreate: 0, amountToCreate: 0, frequency: 'Monthly', dueDay: 10 }));
+      f.detectChanges();
+      expect(text(f)).toContain('Nothing to bill');
     });
 
     it('School Admin sees the rows, Add Area, Edit and Deactivate', () => {

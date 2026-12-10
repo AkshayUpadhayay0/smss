@@ -16,6 +16,8 @@ import {
   TableColumn,
   TableComponent,
 } from '../../../../shared/components';
+import { AreaFeeChangeDialogComponent } from '../../components/area-fee-change-dialog/area-fee-change-dialog.component';
+import { BillExistingDialogComponent } from '../../components/bill-existing-dialog/bill-existing-dialog.component';
 import { AreaFormModalComponent } from '../../components/area-form-modal/area-form-modal.component';
 import { STATUS_FILTERS, TRANSPORT_MANAGER_ROLES, TransportArea, TransportBillingSetting, formatMoney, ordinalDay } from '../../models/transport.model';
 import { TransportService } from '../../services/transport.service';
@@ -45,7 +47,7 @@ const COLUMNS: TableColumn<AreaRow>[] = [
 /** The school's transport areas (the places buses cover), filtered and paged on the server. */
 @Component({
   selector: 'app-area-list',
-  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, TableComponent, AreaFormModalComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, TableComponent, AreaFormModalComponent, AreaFeeChangeDialogComponent, BillExistingDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../transport-list.scss',
   templateUrl: './area-list.component.html',
@@ -76,6 +78,9 @@ export class AreaListComponent implements OnInit {
   protected readonly busyId = signal<number | null>(null);
   /** null = closed; { area: null } = create; { area } = edit */
   protected readonly modal = signal<{ area: TransportArea | null } | null>(null);
+  /** Set when an edit changed the fee: the previewed fee-change dialog is open for it. */
+  protected readonly feeChange = signal<{ area: TransportArea; newFee: number } | null>(null);
+  protected readonly billExistingOpen = signal(false);
   protected readonly setting = signal<TransportBillingSetting | null>(null);
   protected readonly billingText = computed(() => {
     const s = this.setting();
@@ -165,6 +170,17 @@ export class AreaListComponent implements OnInit {
   protected onSaved(): void {
     this.modal.set(null);
     this.load(); // server-side paging and filtering: reload rather than patch the page
+  }
+
+  protected onFeeChangeRequested(e: { area: TransportArea; newFee: number }): void {
+    this.modal.set(null);
+    this.feeChange.set(e);
+    this.load(); // the other fields were already saved
+  }
+
+  protected onFeeApplied(): void {
+    this.feeChange.set(null);
+    this.load();
   }
 
   protected async toggleStatus(row: AreaRow): Promise<void> {

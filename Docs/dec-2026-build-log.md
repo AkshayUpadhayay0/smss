@@ -50,3 +50,6 @@ A driver is an employee (Non-Teaching, protected designation exactly "Driver") p
 
 ## 9 Dec 2026: transport fee billing, T1 + T2
 Script 37 (`Docs/smss-transport-billing-RUN-ME.sql`), protected Transport fee type, assignment columns, `SyncAsync` bills an Active transport assignment as a TRANSPORT item. Design and decisions: `Docs/transport-fee-billing-design.md`. Student without transport: items and dues byte-identical to before (proved in `TransportBillingTests`).
+
+## 9 Dec 2026: transport fee billing, T3 + T4
+Student Transport card with previews, Areas page fee / frequency / due day and the fee-change dialog, "Bill existing assignments", promotion preview count and total, `TransportBillingController`. Design decisions unchanged: Docs/transport-fee-billing-design.md. Not built yet by decision: the months-billed setting page and the reasoned cancel of past-due transport dues. Script 37's history CHECK now also allows REPRICED and BILLED (script 37 was still scratch-only).

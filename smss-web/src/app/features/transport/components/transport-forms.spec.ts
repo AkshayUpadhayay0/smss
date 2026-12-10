@@ -13,7 +13,7 @@ const API = environment.apiUrl;
 const env = <T>(data: T, statusCode = 200) => ({ status: true, statusCode, message: 'ok', data });
 
 // protected members
-type Cmp = { form: any; submit(): void; create?(): void };
+type Cmp = { form: any; submit(): void; create?(): void; feeChangeRequested: { subscribe(f: (e: unknown) => void): unknown }; saved: { subscribe(f: (e: unknown) => void): unknown } };
 
 describe('Transport dialogs', () => {
   let http: HttpTestingController;
@@ -69,15 +69,32 @@ describe('Transport dialogs', () => {
       req.flush(env({ areaId: 1 }, 201));
     });
 
+    const OLD = { areaId: 7, areaName: 'Old', distanceKm: 6.5, transportFee: 500, remarks: null, statusName: 'Active', activeDriverCount: 0 };
+
     it('edits with PUT to the area id', () => {
-      open({ areaId: 7, areaName: 'Old', distanceKm: 6.5, transportFee: 500, remarks: null, statusName: 'Active', activeDriverCount: 0 });
+      open(OLD);
       expect(cmp().form.getRawValue()).toEqual({ areaName: 'Old', distanceKm: '6.5', transportFee: '500', remarks: '' });
-      cmp().form.patchValue({ transportFee: '650' });
+      cmp().form.patchValue({ areaName: 'New name' });
       cmp().submit();
       const req = http.expectOne(`${API}/api/TransportAreas/7`);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ areaName: 'Old', distanceKm: 6.5, transportFee: 650, remarks: null });
+      expect(req.request.body).toEqual({ areaName: 'New name', distanceKm: 6.5, transportFee: 500, remarks: null });
       req.flush(env({ areaId: 7 }));
+    });
+
+    it('a changed fee is NOT sent by the PUT: the other fields are saved with the old fee and the fee-change dialog is requested', () => {
+      open(OLD);
+      const asked: unknown[] = [];
+      cmp().feeChangeRequested.subscribe((e: unknown) => asked.push(e));
+      const saved: unknown[] = [];
+      cmp().saved.subscribe((e: unknown) => saved.push(e));
+      cmp().form.patchValue({ transportFee: '650' });
+      cmp().submit();
+      const req = http.expectOne(`${API}/api/TransportAreas/7`);
+      expect(req.request.body).toEqual({ areaName: 'Old', distanceKm: 6.5, transportFee: 500, remarks: null });
+      req.flush(env({ ...OLD, areaId: 7 }));
+      expect(asked).toEqual([{ area: OLD, newFee: 650 }]);
+      expect(saved).toEqual([]);
     });
   });
 
