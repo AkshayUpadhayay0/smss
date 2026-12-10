@@ -209,6 +209,34 @@ describe('StudentFeesTabComponent', () => {
     expect(cmp()['dueSummary']()).toMatchObject({ total: '₹5,000.00', paid: '₹2,500.00', outstanding: '₹2,500.00' });
   });
 
+  it('shows the Transport fee like any other fee line (source, area, locked amount, due dates, paid status) and sends the edit to the Transport card', () => {
+    const tuition = ITEMS.items[0];
+    const transport = {
+      ...tuition, studentFeeItemId: 8, feeTypeId: 9, feeTypeName: 'Transport Fee', feeTypeCode: 'TRANSPORT', source: 'TRANSPORT' as const, areaName: 'Civil Lines',
+      frequencyName: 'Monthly', structureFrequencyName: 'Monthly', baseAmount: 600, netAmount: 600, annualNetAmount: 7200, isOptional: true, dueCount: 8, totalDue: 4800, totalPaid: 600,
+    };
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['School Admin'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StudentFeesTabComponent);
+    fixture.componentRef.setInput('studentId', 'DPS001ST001');
+    fixture.detectChanges();
+    http.expectOne(URL).flush(env(assigned));
+    flushBilling(
+      { ...ITEMS, items: [tuition, transport] },
+      { ...DUES, dues: [...DUES.dues, { feeDueId: 9, studentFeeItemId: 8, feeTypeName: 'Transport Fee', frequencyName: 'Monthly', dueDate: '2026-12-10', amountDue: 600, amountPaid: 600, outstanding: 0, status: 'Paid' }] },
+    );
+    const rows = cmp()['itemRows']() as { feeTypeName: string; isTransport: boolean; areaName: string; paid: string }[];
+    expect(rows.find((r) => r.feeTypeName === 'Transport Fee')).toMatchObject({ isTransport: true, areaName: 'Civil Lines', paid: '₹600.00' });
+    expect(rows.find((r) => r.feeTypeName === 'Tuition')?.isTransport).toBe(false);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-source="transport"]')?.textContent).toContain('Civil Lines');
+    expect(root.querySelectorAll('[data-note="transport-card"]').length).toBe(1);            // only the Transport row points to the card
+    expect(root.querySelectorAll('[aria-label="Change installment plan or applicability"]').length).toBe(1);   // Tuition keeps its Edit button
+    expect(cmp()['dueRows']().some((r: { feeTypeName: string; status: string }) => r.feeTypeName === 'Transport Fee' && r.status === 'Paid')).toBe(true);
+  });
+
   it('changing an item\'s installment plan PUTs just that change, then refreshes the schedule', () => {
     open(assigned);
     expect(cmp()['itemRows']()[0].planName).toBe('None');

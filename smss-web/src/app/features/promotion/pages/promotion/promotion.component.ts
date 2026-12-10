@@ -92,6 +92,7 @@ export class PromotionComponent implements OnInit {
   });
   private readonly withTransport = computed(() => this.willDo().filter((x) => x.target != null && !!x.transportArea));
   protected readonly transportToCarry = computed(() => this.withTransport().filter((x) => !x.transportSkipReason).length);
+  protected readonly transportTotal = computed(() => this.withTransport().filter((x) => !x.transportSkipReason).reduce((sum, x) => sum + (x.transportFee ?? 0), 0));
   protected readonly transportToSkip = computed(() => this.withTransport().filter((x) => !!x.transportSkipReason));
   protected readonly startedAndPlacing = computed(() => !!this.result()?.targetYearStarted && this.willDo().some((x) => x.target != null));
   protected readonly needsReason = computed(() => this.overrides().size > 0 || this.startedAndPlacing());

@@ -93,6 +93,8 @@ namespace smss_api_service_layer.dto
         public string? TransportArea { get; set; }
         /// <summary>Why that assignment would NOT be copied; null when it would.</summary>
         public string? TransportSkipReason { get; set; }
+        /// <summary>The area's current fee per billing period: what the carried assignment would be charged (the fee is locked on it when the run copies it).</summary>
+        public decimal? TransportFee { get; set; }
         [System.Text.Json.Serialization.JsonIgnore] public long? TransportAreaId { get; set; }
         /// <summary>Why the choice cannot be carried out, in plain words.</summary>
         public List<string> Issues { get; set; } = new();
@@ -149,6 +151,9 @@ namespace smss_api_service_layer.dto
         public string? NextClassName { get; set; }
         public bool IsLastClass { get; set; }
         public int MaxPerRun { get; set; }
+        /// <summary>"Carry transport assignment" would bill this many students (and each pays the sum per billing period below).</summary>
+        public int TransportCarryCount { get; set; }
+        public decimal TransportCarryTotalPerPeriod { get; set; }
         public PromotionCountsDto Counts { get; set; } = new();
         /// <summary>Target classes (of the rows that would be placed) that have no active fee structure in the target year. A run needs one acknowledgement tick for these; it never blocks a school that does not use fees.</summary>
         public List<string> ClassesWithoutFeeStructure { get; set; } = new();

@@ -17,7 +17,7 @@ import {
   TableComponent,
 } from '../../../../shared/components';
 import { AreaFormModalComponent } from '../../components/area-form-modal/area-form-modal.component';
-import { STATUS_FILTERS, TRANSPORT_MANAGER_ROLES, TransportArea, formatMoney } from '../../models/transport.model';
+import { STATUS_FILTERS, TRANSPORT_MANAGER_ROLES, TransportArea, TransportBillingSetting, formatMoney, ordinalDay } from '../../models/transport.model';
 import { TransportService } from '../../services/transport.service';
 
 interface AreaRow extends Record<string, unknown> {
@@ -25,6 +25,7 @@ interface AreaRow extends Record<string, unknown> {
   areaName: string;
   distance: string;
   fee: string;
+  billing: string;
   drivers: number;
   remarks: string;
   statusName: string;
@@ -35,6 +36,7 @@ const COLUMNS: TableColumn<AreaRow>[] = [
   { key: 'areaName', label: 'Area' },
   { key: 'distance', label: 'Distance' },
   { key: 'fee', label: 'Transport fee' },
+  { key: 'billing', label: 'Billing' },
   { key: 'drivers', label: 'Active drivers', width: '130px' },
   { key: 'remarks', label: 'Remarks' },
   { key: 'statusName', label: 'Status', type: 'status', width: '110px' },
@@ -74,6 +76,11 @@ export class AreaListComponent implements OnInit {
   protected readonly busyId = signal<number | null>(null);
   /** null = closed; { area: null } = create; { area } = edit */
   protected readonly modal = signal<{ area: TransportArea | null } | null>(null);
+  protected readonly setting = signal<TransportBillingSetting | null>(null);
+  protected readonly billingText = computed(() => {
+    const s = this.setting();
+    return s ? `${s.frequency}, due on the ${ordinalDay(s.dueDay)}` : '';
+  });
   private readonly filterVersion = signal(0);
 
   protected readonly rows = computed<AreaRow[]>(() =>
@@ -82,6 +89,7 @@ export class AreaListComponent implements OnInit {
       areaName: a.areaName,
       distance: a.distanceKm == null ? '' : `${a.distanceKm} km`,
       fee: formatMoney(a.transportFee),
+      billing: this.billingText(),
       drivers: a.activeDriverCount,
       remarks: a.remarks ?? '',
       statusName: a.statusName,
@@ -101,6 +109,7 @@ export class AreaListComponent implements OnInit {
     this.statusControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.filtersChanged());
     this.searchControl.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.filtersChanged());
     this.load();
+    this.service.getBillingSetting().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (s) => this.setting.set(s), error: () => undefined });
   }
 
   protected filtersChanged(): void {

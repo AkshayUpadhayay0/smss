@@ -61,6 +61,8 @@ namespace smss_api_tests
             using var db = new TaxDb();
             var w = P.Populate(db, "ZQT");
             var north = Area(db, w, "North"); var closed = Area(db, w, "Closed", active: false); var other = Area(db, w, "Other");
+            db.Exec($"update tb_transport_areas set transport_fee = 450 where area_id = {north}");
+            db.Exec($"insert into tb_fee_types (school_id, fee_type_name, fee_type_code, system_key, is_optional) values ('{w.School}', 'Transport Fee', 'TRANSPORT', 'TRANSPORT', true)");   // every school has it (script 37 / registration)
             Assign(db, w, "P1", w.S, north);      // copied
             Assign(db, w, "P2", w.S, closed);     // repeats; the area is inactive
             Assign(db, w, "P5", w.S, north);      // already has a record in the new year
@@ -70,6 +72,8 @@ namespace smss_api_tests
             Assert.Equal(("North", (string?)null), (preview.Rows.Single(r => r.StudentId == "ZQTP1").TransportArea, preview.Rows.Single(r => r.StudentId == "ZQTP1").TransportSkipReason));
             Assert.Contains("inactive", preview.Rows.Single(r => r.StudentId == "ZQTP2").TransportSkipReason);
             Assert.Equal(1, Carried(db, w));      // a preview writes nothing
+            Assert.Equal((1, 450m), (preview.TransportCarryCount, preview.TransportCarryTotalPerPeriod));   // the count and the total per billing period the run would bill
+            Assert.Equal(450m, preview.Rows.Single(r => r.StudentId == "ZQTP1").TransportFee);
 
             var request = Exe(w);
             request.CarryTransport = true;
@@ -79,6 +83,11 @@ namespace smss_api_tests
             Assert.Equal(north, db.Scalar<long>($"select area_id from tb_student_transport where student_id='ZQTP1' and academic_year_id={w.T}"));
             Assert.Equal(other, db.Scalar<long>($"select area_id from tb_student_transport where student_id='ZQTP5' and academic_year_id={w.T}"));   // not overwritten
             Assert.Equal(2, Carried(db, w));
+            // the carried student is BILLED: a Transport item at the area's fee locked on the new row, with installments
+            Assert.Equal(("TRANSPORT", 450m), (db.Scalar<string>($"select source from tb_student_fee_items where student_id='ZQTP1' and academic_year_id={w.T} and fee_type_id=(select fee_type_id from tb_fee_types where school_id='{w.School}' and system_key='TRANSPORT')"),
+                db.Scalar<decimal>($"select fee_amount from tb_student_transport where student_id='ZQTP1' and academic_year_id={w.T}")));
+            Assert.True(db.Scalar<int>($"select count(*) from tb_student_fee_dues d join tb_student_fee_items i using (student_fee_item_id) where i.student_id='ZQTP1' and i.academic_year_id={w.T} and i.source='TRANSPORT'") > 0);
+            Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_student_fee_items where student_id='ZQTP2' and academic_year_id={w.T} and source='TRANSPORT'"));   // the skipped ones are not billed
 
             var again = await Run(db, request, w.School);
             Assert.Equal(0, again.TransportCarried);

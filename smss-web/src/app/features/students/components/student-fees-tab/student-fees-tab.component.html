@@ -119,6 +119,9 @@
                     <div class="item" role="row" [class.off]="row.applicable !== 'Yes'">
                       <span role="cell" class="c-head" data-label="Fee head">
                         <strong>{{ row.feeTypeName }}</strong>
+                        @if (row.isTransport) {
+                          <small data-source="transport">Transport@if (row.areaName) { · {{ row.areaName }} }</small>
+                        }
                         <small>{{ row.netAmount }}@if (row.applicable !== 'Yes') { · does not apply }</small>
                       </span>
                       <span role="cell" data-label="Billing &amp; plan">
@@ -134,9 +137,13 @@
                       </span>
                       @if (canConfigure()) {
                         <span role="cell" class="act">
-                          <app-button variant="secondary" size="sm" aria-label="Change installment plan or applicability" title="Edit" [disabled]="busy()" (click)="openEdit(row)">
-                            <app-icon name="pencil" [size]="14" />Edit
-                          </app-button>
+                          @if (row.isTransport) {
+                            <small data-note="transport-card">Change it on the Transport card (Profile tab)</small>
+                          } @else {
+                            <app-button variant="secondary" size="sm" aria-label="Change installment plan or applicability" title="Edit" [disabled]="busy()" (click)="openEdit(row)">
+                              <app-icon name="pencil" [size]="14" />Edit
+                            </app-button>
+                          }
                         </span>
                       }
                     </div>

@@ -42,6 +42,9 @@ namespace smss_api_service_layer.dto
         public bool IsCurrentYear { get; set; }
         /// <summary>A closed year refuses every transport change.</summary>
         public bool IsClosedYear { get; set; }
+        /// <summary>The year's first and last day: the screen defaults a start date to today clamped into this range.</summary>
+        public DateOnly AcademicYearStart { get; set; }
+        public DateOnly AcademicYearEnd { get; set; }
         public StudentTransportAssignmentDto? Assignment { get; set; }
     }
 
@@ -93,5 +96,132 @@ namespace smss_api_service_layer.dto
         public List<MyBusScheduledDto> Scheduled { get; set; } = new();
         public DateTime ServerTime { get; set; }
         public string? Message { get; set; }
+    }
+}
+
+namespace smss_api_service_layer.dto
+{
+    /// <summary>One installment in a preview. <see cref="Note"/> says why it is created, removed or kept ("Paid", "Already due", "Re-priced", ...).</summary>
+    public class TransportDuePreviewDto
+    {
+        public DateOnly DueDate { get; set; }
+        public decimal AmountDue { get; set; }
+        public decimal AmountPaid { get; set; }
+        public string Note { get; set; } = "";
+    }
+
+    /// <summary>What an assign / change area / override / stop would do (School Admin only; nothing is saved by asking).</summary>
+    public class TransportChangePreviewDto
+    {
+        /// <summary>ASSIGN | REACTIVATE | CHANGE_AREA | OVERRIDE | STOP | NONE.</summary>
+        public string Action { get; set; } = "NONE";
+        public string StudentName { get; set; } = "";
+        public string? AreaName { get; set; }
+        public string? PreviousAreaName { get; set; }
+        public decimal? FeeAmount { get; set; }
+        public decimal? PreviousFeeAmount { get; set; }
+        public decimal? OverrideAmount { get; set; }
+        public decimal? EffectiveFee { get; set; }
+        public DateOnly? StartDate { get; set; }
+        public string Frequency { get; set; } = "";
+        public int DueDay { get; set; }
+        public List<TransportDuePreviewDto> Create { get; set; } = new();
+        public List<TransportDuePreviewDto> Remove { get; set; } = new();
+        public List<TransportDuePreviewDto> Keep { get; set; } = new();
+        public decimal CreateTotal { get; set; }
+        public decimal RemoveTotal { get; set; }
+        public decimal KeepTotal { get; set; }
+        public string? Message { get; set; }
+    }
+
+    // ---- an area fee change
+    public class AreaFeeChangeRequest
+    {
+        public decimal NewFee { get; set; }
+        /// <summary>The area fee the screen was showing: when it differs from the stored one the preview is stale (409).</summary>
+        public decimal ExpectedCurrentFee { get; set; }
+        /// <summary>False (the default) = the new fee applies to NEW assignments only. True = also re-price the unpaid, not-yet-due installments of students already assigned.</summary>
+        public bool ApplyToExisting { get; set; }
+        public bool Confirm { get; set; }
+    }
+
+    public class AreaFeeChangeStudentDto
+    {
+        public string StudentId { get; set; } = "";
+        public string StudentName { get; set; } = "";
+        public string AcademicYearName { get; set; } = "";
+        public decimal OldFee { get; set; }
+        public decimal NewFee { get; set; }
+        /// <summary>WILL_CHANGE | OVERRIDE_KEPT (a School Admin amount override wins, nothing changes) | NOT_BILLED_YET (the fee is locked at the new amount, no installment exists) | NO_CHANGE.</summary>
+        public string Status { get; set; } = "";
+        public int DuesCreated { get; set; }
+        public int DuesRemoved { get; set; }
+        public int DuesKept { get; set; }
+        public decimal AmountRemoved { get; set; }
+        public decimal AmountCreated { get; set; }
+    }
+
+    public class AreaFeeChangePreviewDto
+    {
+        public long AreaId { get; set; }
+        public string AreaName { get; set; } = "";
+        public decimal CurrentFee { get; set; }
+        public decimal NewFee { get; set; }
+        public bool ApplyToExisting { get; set; }
+        public List<AreaFeeChangeStudentDto> Students { get; set; } = new();
+        public int StudentsAffected { get; set; }
+        public int DuesAffected { get; set; }
+    }
+
+    public class AreaFeeChangeResultDto
+    {
+        public long ChangeId { get; set; }
+        public string Mode { get; set; } = "";
+        public decimal OldFee { get; set; }
+        public decimal NewFee { get; set; }
+        public int StudentsAffected { get; set; }
+        public int DuesAffected { get; set; }
+    }
+
+    // ---- billing the assignments that existed before transport billing
+    public class BillExistingStudentDto
+    {
+        public string StudentId { get; set; } = "";
+        public string StudentName { get; set; } = "";
+        public string AcademicYearName { get; set; } = "";
+        public string AreaName { get; set; } = "";
+        public decimal EffectiveFee { get; set; }
+        public int DuesToCreate { get; set; }
+        public decimal AmountToCreate { get; set; }
+        /// <summary>Null when the student will be billed; otherwise why not (the student is listed, nothing is created).</summary>
+        public string? SkipReason { get; set; }
+    }
+
+    public class BillExistingPreviewDto
+    {
+        public List<BillExistingStudentDto> Students { get; set; } = new();
+        public int StudentsToBill { get; set; }
+        public int Skipped { get; set; }
+        public int DuesToCreate { get; set; }
+        public decimal AmountToCreate { get; set; }
+        public string Frequency { get; set; } = "";
+        public int DueDay { get; set; }
+    }
+
+    public class BillExistingRequest { public bool Confirm { get; set; } }
+
+    public class BillExistingResultDto
+    {
+        public int StudentsBilled { get; set; }
+        public int DuesCreated { get; set; }
+        public decimal AmountCreated { get; set; }
+        public int Skipped { get; set; }
+    }
+
+    public class TransportBillingSettingDto
+    {
+        public string Frequency { get; set; } = "";
+        public int DueDay { get; set; }
+        public bool IsDefault { get; set; }
     }
 }

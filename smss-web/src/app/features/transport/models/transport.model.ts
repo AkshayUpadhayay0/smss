@@ -304,5 +304,133 @@ export interface StudentTransport {
   academicYearId: number;
   academicYearName: string;
   isCurrentYear: boolean;
+  /** A closed academic year refuses every transport change. */
+  isClosedYear?: boolean;
+  /** The year's first and last day (ISO dates): a start date defaults to today clamped into this range. */
+  academicYearStart?: string;
+  academicYearEnd?: string;
   assignment: StudentTransportAssignment | null;
+}
+
+/** What the Transport card sends: assign / change area / set or clear the School Admin's amount override. */
+export interface StudentTransportRequest {
+  areaId: number;
+  /** ISO date; only used when the assignment starts (first assignment or after a stop). */
+  startDate?: string | null;
+  overrideAmount?: number | null;
+  overrideReason?: string | null;
+  clearOverride?: boolean;
+}
+
+export interface TransportDuePreview {
+  dueDate: string;
+  amountDue: number;
+  amountPaid: number;
+  /** "Paid, kept", "Already due, kept", "Unchanged", "New", "Replaces the old amount", "Replaced by the new amount", "No longer billed". */
+  note: string;
+}
+
+/** What an assign / change / override / stop would do. Asking changes nothing. */
+export interface TransportChangePreview {
+  action: 'ASSIGN' | 'REACTIVATE' | 'CHANGE_AREA' | 'OVERRIDE' | 'STOP' | 'NONE';
+  studentName: string;
+  areaName: string | null;
+  previousAreaName: string | null;
+  feeAmount: number | null;
+  previousFeeAmount: number | null;
+  overrideAmount: number | null;
+  effectiveFee: number | null;
+  startDate: string | null;
+  frequency: string;
+  dueDay: number;
+  create: TransportDuePreview[];
+  remove: TransportDuePreview[];
+  keep: TransportDuePreview[];
+  createTotal: number;
+  removeTotal: number;
+  keepTotal: number;
+  message: string | null;
+}
+
+export interface TransportBillingSetting {
+  frequency: string;
+  dueDay: number;
+  isDefault: boolean;
+}
+
+export interface AreaFeeChangeRequest {
+  newFee: number;
+  expectedCurrentFee: number;
+  applyToExisting: boolean;
+  confirm?: boolean;
+}
+
+export interface AreaFeeChangeStudent {
+  studentId: string;
+  studentName: string;
+  academicYearName: string;
+  oldFee: number;
+  newFee: number;
+  status: 'WILL_CHANGE' | 'OVERRIDE_KEPT' | 'NOT_BILLED_YET' | 'NO_CHANGE';
+  duesCreated: number;
+  duesRemoved: number;
+  duesKept: number;
+  amountRemoved: number;
+  amountCreated: number;
+}
+
+export interface AreaFeeChangePreview {
+  areaId: number;
+  areaName: string;
+  currentFee: number;
+  newFee: number;
+  applyToExisting: boolean;
+  students: AreaFeeChangeStudent[];
+  studentsAffected: number;
+  duesAffected: number;
+}
+
+export interface AreaFeeChangeResult {
+  changeId: number;
+  mode: 'NEW_ONLY' | 'APPLY_TO_UNPAID_FUTURE';
+  oldFee: number;
+  newFee: number;
+  studentsAffected: number;
+  duesAffected: number;
+}
+
+export interface BillExistingStudent {
+  studentId: string;
+  studentName: string;
+  academicYearName: string;
+  areaName: string;
+  effectiveFee: number;
+  duesToCreate: number;
+  amountToCreate: number;
+  /** null = will be billed; otherwise why this student is left out. */
+  skipReason: string | null;
+}
+
+export interface BillExistingPreview {
+  students: BillExistingStudent[];
+  studentsToBill: number;
+  skipped: number;
+  duesToCreate: number;
+  amountToCreate: number;
+  frequency: string;
+  dueDay: number;
+}
+
+export interface BillExistingResult {
+  studentsBilled: number;
+  duesCreated: number;
+  amountCreated: number;
+  skipped: number;
+}
+
+/** "10th" for 10, "1st", "22nd", "23rd". */
+export function ordinalDay(n: number): string {
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
 }

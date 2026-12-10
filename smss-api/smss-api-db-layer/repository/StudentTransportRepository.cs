@@ -82,6 +82,55 @@ namespace smss_api_db_layer.repository
             _db.StudentFeeItems.AsNoTracking().AnyAsync(i => i.SchoolId == schoolId && i.StudentId == studentId && i.AcademicYearId == academicYearId && i.FeeTypeId == feeTypeId
                 && i.Source == FeeItemSources.Structure && i.Dues.Any(), ct);
 
+        public Task LockBillingAsync(string schoolId, CancellationToken ct)
+        {
+            var key = "transport-billing:" + schoolId;
+            return _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+        }
+
+        public Task UpdateAreaFeeAsync(string schoolId, long areaId, decimal fee, CancellationToken ct) =>
+            _db.TransportAreas.Where(a => a.SchoolId == schoolId && a.AreaId == areaId).ExecuteUpdateAsync(u => u.SetProperty(a => a.TransportFee, fee).SetProperty(a => a.UpdatedAt, DateTime.UtcNow), ct);
+
+        public async Task AddAreaFeeChangeAsync(TbTransportAreaFeeChange row, CancellationToken ct) => await _db.TransportAreaFeeChanges.AddAsync(row, ct);
+
+        public async Task<List<TransportAssignmentFull>> ListActiveAssignmentsAsync(string schoolId, long? areaId, int activeStatusId, long? feeTypeId, CancellationToken ct)
+        {
+            var rows = await (from t in _db.StudentTransports
+                              where t.SchoolId == schoolId && t.StatusId == activeStatusId && (areaId == null || t.AreaId == areaId)
+                              join y in _db.AcademicYears.AsNoTracking() on t.AcademicYearId equals y.AcademicYearId
+                              where y.SchoolId == schoolId && y.ClosedAt == null
+                              join a in _db.TransportAreas.AsNoTracking() on new { t.SchoolId, t.AreaId } equals new { a.SchoolId, a.AreaId }
+                              join s in _db.Students.AsNoTracking() on new { t.SchoolId, t.StudentId } equals new { s.SchoolId, s.StudentId }
+                              orderby s.FirstName, s.LastName, t.StudentId
+                              select new
+                              {
+                                  t.StudentTransportId, s.FirstName, s.MiddleName, s.LastName, a.AreaName, y.YearName,
+                                  Own = feeTypeId != null && _db.StudentFeeItems.Any(i => i.SchoolId == schoolId && i.StudentId == t.StudentId && i.AcademicYearId == t.AcademicYearId && i.FeeTypeId == feeTypeId && i.Source == FeeItemSources.Transport),
+                                  Legacy = feeTypeId != null && _db.StudentFeeItems.Any(i => i.SchoolId == schoolId && i.StudentId == t.StudentId && i.AcademicYearId == t.AcademicYearId && i.FeeTypeId == feeTypeId && i.Source == FeeItemSources.Structure && i.Dues.Any())
+                              }).ToListAsync(ct);
+            // the rows are loaded again as TRACKED entities (a projection with joins is not tracked), so a caller can change them and save
+            var tracked = await _db.StudentTransports.Where(x => x.SchoolId == schoolId && rows.Select(r => r.StudentTransportId).Contains(x.StudentTransportId)).ToDictionaryAsync(x => x.StudentTransportId, ct);
+            return rows.Select(r => new TransportAssignmentFull(tracked[r.StudentTransportId], string.Join(' ', new[] { r.FirstName, r.MiddleName, r.LastName }.Where(p => !string.IsNullOrWhiteSpace(p))), r.AreaName, r.YearName, r.Own, r.Legacy)).ToList();
+        }
+
+        public async Task<List<TransportDueRow>> GetTransportDuesAsync(string schoolId, IReadOnlyCollection<string> studentIds, CancellationToken ct) =>
+            await (from d in _db.StudentFeeDues.AsNoTracking()
+                   where d.SchoolId == schoolId && studentIds.Contains(d.StudentId)
+                   join i in _db.StudentFeeItems.AsNoTracking() on d.StudentFeeItemId equals i.StudentFeeItemId
+                   join f in _db.FeeTypes.AsNoTracking() on i.FeeTypeId equals f.FeeTypeId
+                   where f.SchoolId == schoolId && f.SystemKey == FeeTypeSystemKeys.Transport && i.Source == FeeItemSources.Transport
+                   orderby d.StudentId, d.DueDate, d.FeeDueId
+                   select new TransportDueRow(d.StudentId, i.AcademicYearId, d.FeeDueId, d.DueDate, d.AmountDue, d.AmountPaid)).ToListAsync(ct);
+
+        public async Task<TransportBillingSettingRef> GetBillingSettingAsync(string schoolId, CancellationToken ct)
+        {
+            var setting = await _db.TransportBillingSettings.AsNoTracking().FirstOrDefaultAsync(x => x.SchoolId == schoolId, ct);
+            var freq = setting != null
+                ? await _db.FeeFrequencies.AsNoTracking().FirstAsync(f => f.FrequencyId == setting.FrequencyId, ct)
+                : await _db.FeeFrequencies.AsNoTracking().FirstAsync(f => f.FrequencyCode == "MONTHLY", ct);
+            return new TransportBillingSettingRef(freq.FrequencyName, freq.FrequencyCode, setting?.DueDay ?? TransportBillingDefaults.DueDay, setting == null);
+        }
+
         public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => _db.Database.BeginTransactionAsync(ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
     }

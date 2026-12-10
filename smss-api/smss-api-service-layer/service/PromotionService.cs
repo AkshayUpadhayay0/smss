@@ -252,7 +252,7 @@ namespace smss_api_service_layer.service
                 foreach (var r in placedRows)
                 {
                     if (!transport.TryGetValue(r.StudentId, out var x)) continue;
-                    r.TransportArea = x.AreaName; r.TransportAreaId = x.AreaId;
+                    r.TransportArea = x.AreaName; r.TransportAreaId = x.AreaId; r.TransportFee = x.AreaFee;
                     r.TransportSkipReason = x.HasTargetRow ? $"Already has a transport record in {tgt.YearName}; it is left as it is."
                         : !x.AreaActive ? $"The area {x.AreaName} is inactive."
                         : x.HasVehicle && !x.HasActiveVehicle ? $"Every vehicle serving {x.AreaName} is inactive."
@@ -271,6 +271,8 @@ namespace smss_api_service_layer.service
                         Sections = o.Sections.Select(s => new PromotionSectionOptionDto { SectionId = s.SectionId, SectionName = s.Name, MaxStrength = s.Max, Enrolled = s.Enrolled }).ToList(),
                     }).ToList(),
                     Rows = rows,
+                    TransportCarryCount = placedRows.Count(r => r.TransportArea != null && r.TransportSkipReason == null),
+                    TransportCarryTotalPerPeriod = placedRows.Where(r => r.TransportArea != null && r.TransportSkipReason == null).Sum(r => r.TransportFee ?? 0m),
                     Counts = new PromotionCountsDto
                     {
                         Total = rows.Count,

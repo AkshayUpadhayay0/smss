@@ -104,13 +104,14 @@ describe('PromotionComponent', () => {
   it('carry transport is off by default, shows how many would be copied and lists who would be skipped', () => {
     open();
     preview(PREVIEW([
-      ROW({ transportArea: 'North' }),
+      ROW({ transportArea: 'North', transportFee: 800 }),
       ROW({ studentId: 'S2', studentName: 'Ben', transportArea: 'South', transportSkipReason: 'The area South is inactive.' }),
       ROW({ studentId: 'S3', studentName: 'Chi' }),
     ]));
     const box = root().querySelector('[data-carry-transport]') as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(box.parentElement?.textContent).toContain('1 student would keep');
+    expect(box.parentElement?.textContent).toContain('₹800.00 per billing period in total');
     expect(root().querySelector('[data-transport-preview-skips]')).toBeNull();
     box.click();
     fixture.detectChanges();

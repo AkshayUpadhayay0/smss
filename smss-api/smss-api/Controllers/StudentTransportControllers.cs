@@ -26,7 +26,7 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Get(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view a student's transport.");
-            return Reply(await _service.GetAsync(User.GetSchoolId(), studentId, academicYearId, ct, includeFees: User.CanConfigureTransport()));   // the fee side is the School Admin's
+            return Reply(await _service.GetAsync(User.GetSchoolId(), studentId, academicYearId, ct, includeFees: true, includeOverride: User.CanConfigureTransport()));   // both viewers see the amount; the override and its reason are the School Admin's
         }
 
         // PUT api/StudentTransport/{studentId}   body { areaId, academicYearId? }   201 first assignment, 200 change or reactivation
@@ -45,6 +45,43 @@ namespace smss_api.Controllers
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             return Reply(await _service.RemoveAsync(User.GetSchoolId(), studentId, academicYearId, userId, ct));
+        }
+
+        // POST api/StudentTransport/{studentId}/preview-assign   same body as the PUT: what would be created, removed or kept. Nothing is saved.
+        [HttpPost("{studentId:length(1,20)}/preview-assign")]
+        public async Task<IActionResult> PreviewAssign(string studentId, [FromBody] StudentTransportRequest? request, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.PreviewAssignAsync(User.GetSchoolId(), studentId, request, userId, ct));
+        }
+
+        // POST api/StudentTransport/{studentId}/preview-remove?academicYearId=
+        [HttpPost("{studentId:length(1,20)}/preview-remove")]
+        public async Task<IActionResult> PreviewRemove(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.PreviewRemoveAsync(User.GetSchoolId(), studentId, academicYearId, userId, ct));
+        }
+    }
+
+    // api/TransportBilling: the previewed School Admin actions of transport billing (an area fee change, billing the assignments that already exist) and the read of the school's billing setting.
+    [ApiController]
+    [Route("api/TransportBilling")]
+    [Authorize]
+    public class TransportBillingController : ControllerBase
+    {
+        private readonly ITransportBillingActionsService _service;
+        public TransportBillingController(ITransportBillingActionsService service) => _service = service;
+        private IActionResult Reply<T>(ApiResponse<T> r) => StatusCode(r.StatusCode, r);
+
+        // GET api/TransportBilling/setting   {frequency, dueDay, isDefault}  (School Admin, Principal)
+        [HttpGet("setting")]
+        public async Task<IActionResult> Setting(CancellationToken ct)
+        {
+            if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view the transport billing setting.");
+            return Reply(await _service.GetBillingSettingAsync(User.GetSchoolId(), ct));
         }
     }
 

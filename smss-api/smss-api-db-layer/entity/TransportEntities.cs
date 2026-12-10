@@ -192,7 +192,7 @@ namespace smss_api_db_layer.entity
     [Table("tb_student_transport_history", Schema = "public")]
     public class TbStudentTransportHistory
     {
-        public const string Assign = "ASSIGN", Reactivate = "REACTIVATE", ChangeArea = "CHANGE_AREA", Stop = "STOP", OverrideSet = "OVERRIDE_SET", OverrideClear = "OVERRIDE_CLEAR";
+        public const string Assign = "ASSIGN", Reactivate = "REACTIVATE", ChangeArea = "CHANGE_AREA", Stop = "STOP", OverrideSet = "OVERRIDE_SET", OverrideClear = "OVERRIDE_CLEAR", Repriced = "REPRICED", Billed = "BILLED";
         [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("history_id")] public long HistoryId { get; set; }
         [Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
         [Column("student_transport_id")] public long StudentTransportId { get; set; }

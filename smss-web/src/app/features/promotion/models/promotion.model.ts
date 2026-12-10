@@ -71,6 +71,8 @@ export interface PromotionRow {
   /** The transport area a carry would copy; null/absent = nothing to copy. */
   transportArea?: string | null;
   transportSkipReason?: string | null;
+  /** The area's fee per billing period: what carrying this student's transport would bill. */
+  transportFee?: number | null;
   issues: string[];
   notes: string[];
 }
@@ -117,6 +119,9 @@ export interface PromotionPreview {
   nextClassId: number | null;
   nextClassName: string | null;
   isLastClass: boolean;
+  /** Whole-preview figures for "Carry transport assignment" (the screen recounts for the ticked rows). */
+  transportCarryCount?: number;
+  transportCarryTotalPerPeriod?: number;
   maxPerRun: number;
   counts: PromotionCounts;
   classesWithoutFeeStructure: string[];

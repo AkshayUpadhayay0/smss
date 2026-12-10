@@ -92,7 +92,7 @@ namespace smss_api_db_layer.@interface
 
     /// <summary>One row of a promotion run's audit (tb_promotion_items).</summary>
     /// <summary>A student's transport assignment of the source year, with what decides whether it can be copied.</summary>
-    public record PromoTransportRow(string StudentId, long AreaId, string AreaName, bool AreaActive, bool HasVehicle, bool HasActiveVehicle, bool HasTargetRow);
+    public record PromoTransportRow(string StudentId, long AreaId, string AreaName, bool AreaActive, bool HasVehicle, bool HasActiveVehicle, bool HasTargetRow, decimal AreaFee = 0);
 
     public class PromoItemWrite
     {

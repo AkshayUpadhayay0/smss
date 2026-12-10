@@ -5,6 +5,9 @@
 </app-page-header>
 
 <app-card>
+  <p class="fee-note" data-area="fee-note">
+    Each area's fee is charged {{ billingText() || 'as set for your Transport fee type' }}. Changing an area's fee applies to new assignments only.
+  </p>
   <div class="filters">
     <app-select label="Status" [options]="statusOptions" [formControl]="statusControl" />
   </div>

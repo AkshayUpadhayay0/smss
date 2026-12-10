@@ -78,6 +78,7 @@ namespace smss_api_tests
             foreach (var s in new[] { w.S1, w.S2 }) await Billing(db).SyncAsync(w.School, s, w.Year, null, default);
         }
 
+        internal static StudentFeeBillingService Billing(TaxDb db, smss_api_db_layer.context.dbContext c) => new(new StudentFeeBillingRepository(c), new StudentFeeRepository(c), NullLogger<StudentFeeBillingService>.Instance);
         internal static StudentFeeBillingService Billing(TaxDb db)
         {
             var c = db.Ctx();
@@ -125,7 +126,7 @@ namespace smss_api_tests
             return owed.Count > 0 ? owed : new() { (first, amount) };
         }
 
-        private static string Fingerprint(TaxDb db, string school, string? exceptType = null, string? onlyStudent = null) => db.Scalar<string>($@"select md5(coalesce(string_agg(x, '|' order by x), '')) from (
+        internal static string Fingerprint(TaxDb db, string school, string? exceptType = null, string? onlyStudent = null) => db.Scalar<string>($@"select md5(coalesce(string_agg(x, '|' order by x), '')) from (
             select concat_ws(',', i.student_id, i.academic_year_id, i.fee_type_id, i.frequency_id, i.installment_plan, i.base_amount, i.concession_amount, i.net_amount, i.is_applicable, i.isactive, d.due_date, d.amount_due, d.amount_paid, d.source) x
               from tb_student_fee_items i left join tb_student_fee_dues d using (student_fee_item_id)
              where i.school_id='{school}' {(exceptType == null ? "" : $"and i.fee_type_id <> {exceptType}")} {(onlyStudent == null ? "" : $"and i.student_id = '{onlyStudent}'")}) q");
@@ -402,7 +403,8 @@ namespace smss_api_tests
             var changed = await Assign(db, w, w.S1, w.AreaB);
             Assert.Equal(("Area B", 900m), (changed.Assignment!.AreaName, changed.Assignment.FeeAmount));
             var after = Dues(db, w.S1, type);
-            Assert.Equal(dues.Count + 2, after.Count);   // the two shifted ones stay where they fell due; this month's and next month's slots are billed again from today
+            // the two shifted ones stay where they fell due and their slots are billed again; on the due day itself the slot dated today is not (an existing item gains only FUTURE dues)
+            Assert.Equal(dues.Count + (dues[0].Date == Today ? 1 : 2), after.Count);
             Assert.Equal(600m, Q(db, $"select amount_due from tb_student_fee_dues where fee_due_id={ids[0]}").Single()[0]);                // paid: untouched
             Assert.Equal(600m, Q(db, $"select amount_due from tb_student_fee_dues where fee_due_id={ids[1]}").Single()[0]);                // already due, unpaid: stays at the old area's amount
             Assert.All(after.Skip(2), d => Assert.Equal(900m, d.Due));
@@ -513,14 +515,15 @@ namespace smss_api_tests
             Assert.Equal(1, db.Scalar<int>($"select count(*) from tb_student_transport_history where student_id='{w.S1}' and event_type='ASSIGN' and override_amount=250 and reason='Sibling of staff, half fare'"));
             // clear: the locked area fee applies again to the unpaid future dues
             await Assign(db, w, w.S1, w.AreaA, clear: true);
-            Assert.Equal(new[] { 600m }, Dues(db, w.S1, type).Select(d => d.Due).Distinct().ToArray());
+            Assert.Equal(new[] { 600m }, Dues(db, w.S1, type).Where(d => d.Date > Today).Select(d => d.Due).Distinct().ToArray());
+            Assert.All(Dues(db, w.S1, type).Where(d => d.Date <= Today), d => Assert.Equal(250m, d.Due));   // a due dated today (on the due day) keeps what it was billed at
             Assert.Equal(1, db.Scalar<int>($"select count(*) from tb_student_transport_history where student_id='{w.S1}' and event_type='OVERRIDE_CLEAR'"));
             // set again, then move to another area: the override belonged to the old area
             await Assign(db, w, w.S1, w.AreaA, overrideAmount: 0, reason: "Free transport, scholarship");
-            Assert.Empty(Dues(db, w.S1, type));   // a zero amount bills nothing
+            Assert.DoesNotContain(Dues(db, w.S1, type), d => d.Date > Today);   // a zero amount bills nothing from now on
             await Assign(db, w, w.S1, w.AreaB);
             Assert.Null(db.Scalar<string>($"select override_reason from tb_student_transport where student_id='{w.S1}'"));
-            Assert.Equal(new[] { 900m }, Dues(db, w.S1, type).Select(d => d.Due).Distinct().ToArray());
+            Assert.Equal(new[] { 900m }, Dues(db, w.S1, type).Where(d => d.Date > Today).Select(d => d.Due).Distinct().ToArray());
         }
 
         [DbFact]
@@ -544,7 +547,8 @@ namespace smss_api_tests
             Concession("TRN50", "PERCENTAGE", 50, type);
             await Billing(db).SyncAsync(w.School, w.S1, w.Year, null, default);
             Assert.Equal((300m, 300m), (db.Scalar<decimal>($"select net_amount from tb_student_fee_items where student_id='{w.S1}' and fee_type_id={type}"), db.Scalar<decimal>($"select concession_amount from tb_student_fee_items where student_id='{w.S1}' and fee_type_id={type}")));
-            Assert.Equal(new[] { 300m }, Dues(db, w.S1, type).Select(d => d.Due).Distinct().ToArray());
+            Assert.Equal(new[] { 300m }, Dues(db, w.S1, type).Where(d => d.Date > Today).Select(d => d.Due).Distinct().ToArray());
+            Assert.All(Dues(db, w.S1, type).Where(d => d.Date <= Today), d => Assert.Equal(600m, d.Due));   // already due (on the due day): never re-priced
             Assert.Equal(100m, db.Scalar<decimal>($"select concession_amount from tb_student_fee_items where student_id='{w.S1}' and fee_type_id={w.Tuition}"));   // the targeted one never touches tuition
         }
 
@@ -617,11 +621,11 @@ namespace smss_api_tests
             Assert.Equal(200, ((ObjectResult)await ac.Assign("S1", new StudentTransportRequest { AreaId = 1 }, default)).StatusCode);
             Assert.Equal(200, ((ObjectResult)await ac.Remove("S1", null, default)).StatusCode);
             // who sees the fee side: the School Admin yes, the Principal no
-            var seen = new List<bool>();
-            var recorder = Fake.Of<IStudentTransportService>(new() { ["GetAsync"] = (Func<object?[], object?>)(args => { seen.Add((bool)args[4]!); return Fake.Ok(new StudentTransportDto()); }) });
+            var seen = new List<(bool, bool)>();
+            var recorder = Fake.Of<IStudentTransportService>(new() { ["GetAsync"] = (Func<object?[], object?>)(args => { seen.Add(((bool)args[4]!, (bool)args[5]!)); return Fake.Ok(new StudentTransportDto()); }) });
             await Controller(recorder, "School Admin").Get("S1", null, default);
             await Controller(recorder, "Principal").Get("S1", null, default);
-            Assert.Equal(new[] { true, false }, seen);
+            Assert.Equal(new[] { (true, true), (true, false) }, seen);   // both see the amount; only the School Admin sees the override and its reason
         }
 
         private static async Task<IActionResult> Forbidden(Func<Task<IActionResult>> act) => await act();
@@ -632,9 +636,11 @@ namespace smss_api_tests
             using var db = new TaxDb();
             var w = Seed(db, "ZTN");
             await Assign(db, w, w.S1, w.AreaA, overrideAmount: 100, reason: "Concession by the trustee");
-            var asPrincipal = (await Transport(db).GetAsync(w.School, w.S1, null, default, includeFees: false)).Data!.Assignment!;
-            Assert.Equal(("Area A", null, null, null, null, null), (asPrincipal.AreaName, asPrincipal.FeeAmount, asPrincipal.OverrideAmount, asPrincipal.OverrideReason, asPrincipal.EffectiveFee, asPrincipal.StartDate));
-            var asAdmin = (await Transport(db).GetAsync(w.School, w.S1, null, default, includeFees: true)).Data!.Assignment!;
+            var asPrincipal = (await Transport(db).GetAsync(w.School, w.S1, null, default, includeFees: true, includeOverride: false)).Data!.Assignment!;
+            // the Principal sees what is charged (one amount, like any fee line) and nothing about an override
+            Assert.Equal(("Area A", 100m, (decimal?)null, (string?)null, 100m), (asPrincipal.AreaName, asPrincipal.FeeAmount, asPrincipal.OverrideAmount, asPrincipal.OverrideReason, asPrincipal.EffectiveFee));
+            Assert.NotNull(asPrincipal.StartDate);
+            var asAdmin = (await Transport(db).GetAsync(w.School, w.S1, null, default, includeFees: true, includeOverride: true)).Data!.Assignment!;
             Assert.Equal((600m, 100m, 100m), (asAdmin.FeeAmount, asAdmin.OverrideAmount, asAdmin.EffectiveFee));
             // the student's own "where is my bus" answer is unchanged by all of this (a field-exposure test pins it): no fee anywhere in it
             Assert.DoesNotContain(typeof(MyBusDto).GetProperties().Select(p => p.Name), n => n.Contains("Fee", StringComparison.OrdinalIgnoreCase) || n.Contains("Amount", StringComparison.OrdinalIgnoreCase));

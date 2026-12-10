@@ -116,6 +116,7 @@ builder.Services.AddScoped<IDriverDutyRepository, DriverDutyRepository>();
 builder.Services.AddScoped<IDriverDutyService, DriverDutyService>();
 builder.Services.AddScoped<IStudentTransportRepository, StudentTransportRepository>();
 builder.Services.AddScoped<IStudentTransportService, StudentTransportService>();
+builder.Services.AddScoped<ITransportBillingActionsService, TransportBillingActionsService>();
 builder.Services.AddScoped<IStudentLoginRepository, StudentLoginRepository>();
 builder.Services.AddScoped<IStudentLoginService, StudentLoginService>();
 builder.Services.AddScoped<ISubjectRepository, SubjectRepository>();

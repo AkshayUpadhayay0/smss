@@ -10,9 +10,17 @@ import {
   DriverRequest,
   LiveBoard,
   Paged,
+  AreaFeeChangePreview,
+  AreaFeeChangeRequest,
+  AreaFeeChangeResult,
+  BillExistingPreview,
+  BillExistingResult,
   StudentTransport,
+  StudentTransportRequest,
   TransportArea,
   TransportAreaRequest,
+  TransportBillingSetting,
+  TransportChangePreview,
   Vehicle,
   VehicleLookups,
   VehicleRequest,
@@ -110,10 +118,33 @@ export class TransportService {
   getStudentTransport(studentId: string): Observable<StudentTransport> {
     return this.api.get<StudentTransport>(`/api/StudentTransport/${encodeURIComponent(studentId)}`);
   }
-  assignStudentTransport(studentId: string, areaId: number): Observable<StudentTransport> {
-    return this.api.put<StudentTransport>(`/api/StudentTransport/${encodeURIComponent(studentId)}`, { areaId });
+  assignStudentTransport(studentId: string, request: StudentTransportRequest): Observable<StudentTransport> {
+    return this.api.put<StudentTransport>(`/api/StudentTransport/${encodeURIComponent(studentId)}`, request);
+  }
+  /** What assigning / changing / setting an override would do (School Admin). Nothing is saved. */
+  previewAssignStudentTransport(studentId: string, request: StudentTransportRequest): Observable<TransportChangePreview> {
+    return this.api.post<TransportChangePreview>(`/api/StudentTransport/${encodeURIComponent(studentId)}/preview-assign`, request);
+  }
+  previewRemoveStudentTransport(studentId: string): Observable<TransportChangePreview> {
+    return this.api.post<TransportChangePreview>(`/api/StudentTransport/${encodeURIComponent(studentId)}/preview-remove`);
   }
   removeStudentTransport(studentId: string): Observable<StudentTransport> {
     return this.api.post<StudentTransport>(`/api/StudentTransport/${encodeURIComponent(studentId)}/remove`);
+  }
+  // ---- transport billing: the school's setting and the two previewed School Admin actions
+  getBillingSetting(): Observable<TransportBillingSetting> {
+    return this.api.get<TransportBillingSetting>('/api/TransportBilling/setting');
+  }
+  previewAreaFeeChange(areaId: number, request: AreaFeeChangeRequest): Observable<AreaFeeChangePreview> {
+    return this.api.post<AreaFeeChangePreview>(`/api/TransportBilling/areas/${areaId}/fee-change/preview`, request);
+  }
+  applyAreaFeeChange(areaId: number, request: AreaFeeChangeRequest): Observable<AreaFeeChangeResult> {
+    return this.api.post<AreaFeeChangeResult>(`/api/TransportBilling/areas/${areaId}/fee-change/apply`, { ...request, confirm: true });
+  }
+  previewBillExisting(): Observable<BillExistingPreview> {
+    return this.api.post<BillExistingPreview>('/api/TransportBilling/existing/preview');
+  }
+  applyBillExisting(): Observable<BillExistingResult> {
+    return this.api.post<BillExistingResult>('/api/TransportBilling/existing/apply', { confirm: true });
   }
 }

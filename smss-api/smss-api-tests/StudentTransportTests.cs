@@ -66,6 +66,12 @@ namespace smss_api_tests
         public Task<TbFeeTypes> EnsureTransportFeeTypeAsync(string schoolId, CancellationToken ct) =>
             Task.FromResult(new TbFeeTypes { FeeTypeId = 1, SchoolId = schoolId, FeeTypeName = "Transport Fee", FeeTypeCode = "TRANSPORT", IsOptional = true, IsActive = true, SystemKey = FeeTypeSystemKeys.Transport });
         public Task<bool> HasStructureTransportItemWithDuesAsync(string schoolId, string studentId, long academicYearId, long feeTypeId, CancellationToken ct) => Task.FromResult(false);
+        public Task LockBillingAsync(string schoolId, CancellationToken ct) => Task.CompletedTask;
+        public Task UpdateAreaFeeAsync(string schoolId, long areaId, decimal fee, CancellationToken ct) => Task.CompletedTask;
+        public Task AddAreaFeeChangeAsync(TbTransportAreaFeeChange row, CancellationToken ct) => Task.CompletedTask;
+        public Task<List<TransportAssignmentFull>> ListActiveAssignmentsAsync(string schoolId, long? areaId, int activeStatusId, long? feeTypeId, CancellationToken ct) => Task.FromResult(new List<TransportAssignmentFull>());
+        public Task<List<TransportDueRow>> GetTransportDuesAsync(string schoolId, IReadOnlyCollection<string> studentIds, CancellationToken ct) => Task.FromResult(new List<TransportDueRow>());
+        public Task<TransportBillingSettingRef> GetBillingSettingAsync(string schoolId, CancellationToken ct) => Task.FromResult(new TransportBillingSettingRef("Monthly", "MONTHLY", 10, true));
         public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => Task.FromResult<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction>(new FakeTx());
         public Task<int> SaveChangesAsync(CancellationToken ct) => Task.FromResult(1);
     }

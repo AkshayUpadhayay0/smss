@@ -51,9 +51,16 @@ describe('Transport lists', () => {
       expect(req.request.params.get('page')).toBe('1');
       expect(req.request.params.get('pageSize')).toBe('10');
       req.flush(env(page(items)));
+      http.expectOne(`${API}/api/TransportBilling/setting`).flush(env({ frequency: 'Monthly', dueDay: 10, isDefault: false }));
       f.detectChanges();
       return f;
     }
+
+    it('shows each area’s billing frequency and due day, and the note that a fee change applies to new assignments unless applied explicitly', () => {
+      const f = open(['School Admin']);
+      expect(text(f)).toContain('Monthly, due on the 10th');
+      expect((f.nativeElement as HTMLElement).querySelector('[data-area="fee-note"]')?.textContent).toContain('applies to new assignments only');
+    });
 
     it('School Admin sees the rows, Add Area, Edit and Deactivate', () => {
       const f = open(['School Admin']);
@@ -80,6 +87,7 @@ describe('Transport lists', () => {
       const f = TestBed.createComponent(AreaListComponent);
       f.detectChanges();
       http.expectOne((r) => r.url === `${API}/api/TransportAreas`).flush({ status: false, statusCode: 500, message: 'x', data: null }, { status: 500, statusText: 'err' });
+      http.expectOne(`${API}/api/TransportBilling/setting`).flush(env({ frequency: 'Monthly', dueDay: 10, isDefault: true }));
       f.detectChanges();
       expect(text(f)).toContain('Could not load areas.');
       expect(buttons(f)).toContain('Try again');

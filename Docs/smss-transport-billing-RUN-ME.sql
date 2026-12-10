@@ -197,7 +197,7 @@ CREATE TABLE IF NOT EXISTS public.tb_student_transport_history (
     CONSTRAINT fk_tb_student_transport_history_assignment FOREIGN KEY (student_transport_id) REFERENCES public.tb_student_transport (student_transport_id),
     CONSTRAINT fk_tb_student_transport_history_area       FOREIGN KEY (school_id, area_id) REFERENCES public.tb_transport_areas (school_id, area_id),
     CONSTRAINT fk_tb_student_transport_history_user       FOREIGN KEY (created_by) REFERENCES public.tb_users (user_id),
-    CONSTRAINT chk_tb_student_transport_history_event CHECK (event_type IN ('ASSIGN', 'REACTIVATE', 'CHANGE_AREA', 'STOP', 'OVERRIDE_SET', 'OVERRIDE_CLEAR'))
+    CONSTRAINT chk_tb_student_transport_history_event CHECK (event_type IN ('ASSIGN', 'REACTIVATE', 'CHANGE_AREA', 'STOP', 'OVERRIDE_SET', 'OVERRIDE_CLEAR', 'REPRICED', 'BILLED'))
 );
 CREATE INDEX IF NOT EXISTS idx_tb_student_transport_history_student ON public.tb_student_transport_history (school_id, student_id, academic_year_id);
 

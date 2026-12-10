@@ -200,6 +200,9 @@ export interface FeeItemRow extends Record<string, unknown> {
   paid: string;
   outstanding: string;
   nextDue: string;
+  /** True for the Transport fee: it comes from the student's transport assignment and is changed on the Transport card, not here. */
+  isTransport: boolean;
+  areaName: string;
 }
 
 export interface FeeDueRow extends Record<string, unknown> {

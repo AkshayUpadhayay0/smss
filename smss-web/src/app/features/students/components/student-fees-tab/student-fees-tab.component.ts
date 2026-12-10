@@ -164,6 +164,8 @@ export class StudentFeesTabComponent implements OnInit {
       paid: i.dueCount > 0 || i.totalPaid > 0 ? formatInr(i.totalPaid) : '—',
       outstanding: i.dueCount > 0 || i.totalPaid > 0 ? formatInr(Math.max(i.totalDue - i.totalPaid, 0)) : '—',
       nextDue: i.isApplicable && i.nextDueDate ? formatDate(i.nextDueDate) : '—',
+      isTransport: i.source === 'TRANSPORT',
+      areaName: i.areaName ?? '',
     })),
   );
 

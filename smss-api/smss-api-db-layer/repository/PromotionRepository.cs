@@ -119,7 +119,7 @@ SELECT enrollment_id AS ""Value"" FROM ins",
             var rows = await (from t in _db.StudentTransports.AsNoTracking()
                               join a in _db.TransportAreas.AsNoTracking() on t.AreaId equals a.AreaId
                               where t.SchoolId == schoolId && a.SchoolId == schoolId && t.AcademicYearId == sourceYearId && t.StatusId == active && ids.Contains(t.StudentId)
-                              select new { t.StudentId, t.AreaId, a.AreaName, a.StatusId }).ToListAsync(ct);
+                              select new { t.StudentId, t.AreaId, a.AreaName, a.StatusId, a.TransportFee }).ToListAsync(ct);
             var areaIds = rows.Select(r => r.AreaId).Distinct().ToList();
             // the vehicles that serve each area: those of its Active drivers
             var vehicles = await (from l in _db.DriverAreas.AsNoTracking()
@@ -130,7 +130,7 @@ SELECT enrollment_id AS ""Value"" FROM ins",
                                   select new { l.AreaId, v.StatusId }).ToListAsync(ct);
             var taken = (await _db.StudentTransports.AsNoTracking().Where(x => x.SchoolId == schoolId && x.AcademicYearId == targetYearId && ids.Contains(x.StudentId)).Select(x => x.StudentId).ToListAsync(ct)).ToHashSet();
             return rows.Select(r => new PromoTransportRow(r.StudentId, r.AreaId, r.AreaName, r.StatusId == active,
-                vehicles.Any(v => v.AreaId == r.AreaId), vehicles.Any(v => v.AreaId == r.AreaId && v.StatusId == active), taken.Contains(r.StudentId))).ToList();
+                vehicles.Any(v => v.AreaId == r.AreaId), vehicles.Any(v => v.AreaId == r.AreaId && v.StatusId == active), taken.Contains(r.StudentId), r.TransportFee)).ToList();
         }
 
         public async Task<bool> CopyTransportAsync(string schoolId, string studentId, long targetYearId, long areaId, CancellationToken ct) =>

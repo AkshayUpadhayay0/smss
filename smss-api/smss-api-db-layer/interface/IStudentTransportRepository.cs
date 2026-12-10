@@ -7,6 +7,13 @@ namespace smss_api_db_layer.@interface
     /// <summary>An assignment row with the area it points at (the area's status is shown, never used to hide the row).</summary>
     public record StudentAssignmentRow(TbStudentTransport Row, string AreaName, int AreaStatusId);
 
+    /// <summary>One generated Transport installment of a student (for the before / after comparison of a preview).</summary>
+    public record TransportDueRow(string StudentId, long AcademicYearId, long FeeDueId, DateOnly DueDate, decimal AmountDue, decimal AmountPaid);
+    /// <summary>An Active assignment with what the billing actions need to know about it.</summary>
+    public record TransportAssignmentFull(TbStudentTransport Row, string StudentName, string AreaName, string YearName, bool HasTransportItem, bool HasStructureTransportItem);
+    /// <summary>The school's transport billing setting (or the defaults when none is saved).</summary>
+    public record TransportBillingSettingRef(string FrequencyName, string FrequencyCode, int DueDay, bool IsDefault);
+
     // Every method takes the school id: there is no way to read or write another school's data through this repository.
     public interface IStudentTransportRepository
     {
@@ -33,6 +40,14 @@ namespace smss_api_db_layer.@interface
         Task<bool> HasStructureTransportItemWithDuesAsync(string schoolId, string studentId, long academicYearId, long feeTypeId, CancellationToken ct);
         /// <summary>One transaction around the assignment and the fee sync that follows it (the billing repository shares the same context).</summary>
         Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
+        /// <summary>One transport billing action per school at a time, until the transaction ends (a different key from the fee receipt and finance locks).</summary>
+        Task LockBillingAsync(string schoolId, CancellationToken ct);
+        Task UpdateAreaFeeAsync(string schoolId, long areaId, decimal fee, CancellationToken ct);
+        Task AddAreaFeeChangeAsync(TbTransportAreaFeeChange row, CancellationToken ct);
+        /// <summary>Active assignments (open academic years only), tracked for writing; <paramref name="areaId"/> null = every area.</summary>
+        Task<List<TransportAssignmentFull>> ListActiveAssignmentsAsync(string schoolId, long? areaId, int activeStatusId, long? feeTypeId, CancellationToken ct);
+        Task<List<TransportDueRow>> GetTransportDuesAsync(string schoolId, IReadOnlyCollection<string> studentIds, CancellationToken ct);
+        Task<TransportBillingSettingRef> GetBillingSettingAsync(string schoolId, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
     }
 }
