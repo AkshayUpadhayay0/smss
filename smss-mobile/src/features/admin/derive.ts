@@ -1,4 +1,5 @@
 import type { SchoolAdminDashboard } from '../../api/admin';
+import type { IsOpen } from '../lock/rules';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -101,3 +102,26 @@ export function employeeLines(d: SchoolAdminDashboard): { label: string; count: 
 export const showVehicles = (d: SchoolAdminDashboard): boolean => d.activeVehicles > 0;
 
 export const isEmptySchool = (d: SchoolAdminDashboard): boolean => d.totalStudents === 0 && d.employees.total === 0;
+
+/** What the home shows under the school's feature lock: the same choices as the web dashboard (Total students stays: the student list stays readable). */
+export function adminView(d: SchoolAdminDashboard, open: IsOpen) {
+  const fees = feeCards(d).filter((c) => c.id === 'total-students' || open('FEES'));
+  const finance = open('FINANCE') && !d.financeLocked;
+  const money = moneyCards(d).filter((c) => (c.id.startsWith('income-') ? open('FEES') : finance));
+  const people = {
+    attendance: open('ATTENDANCE'),
+    admissions: open('STUDENTS'),
+    employees: open('EMPLOYEES'),
+    vehicles: open('TRANSPORT') && showVehicles(d),
+  };
+  const anyPeople = Object.values(people).some(Boolean);
+  return {
+    fees,
+    feesTitle: open('FEES') ? 'Students & Fees' : 'Students',
+    money,
+    people,
+    anyPeople,
+    emptyNote: isEmptySchool(d) && open('STUDENTS') && open('EMPLOYEES') && open('FEES'),
+    bare: !open('FEES') && money.length === 0 && !anyPeople,
+  };
+}

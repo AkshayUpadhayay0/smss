@@ -26,7 +26,7 @@ namespace smss_api_service_layer.service
         public async Task<bool> IsOpenAsync(string? schoolId, string featureCode, CancellationToken ct)
         {
             // an account with no school has no grants: only a default feature is open to it
-            var row = (await _repo.GetAsync(schoolId ?? string.Empty, ct)).FirstOrDefault(r => r.Feature.FeatureCode == featureCode);
+            var row = await _repo.GetOneAsync(schoolId ?? string.Empty, featureCode, ct);
             if (row == null)
             {
                 _logger.LogError("Feature {FeatureCode} is not in lut_features: treated as locked", featureCode);

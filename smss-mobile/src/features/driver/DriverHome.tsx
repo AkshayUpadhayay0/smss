@@ -17,7 +17,7 @@ import { useIsOpen } from '../lock/queries';
 import { onLockRefusal } from '../lock/refresh';
 import { SIGN_OUT_ON_DUTY_WARNING, STOP_MESSAGES } from './copy';
 import { onSessionEnded } from '../../auth/session';
-import { abandonDuty, endDuty, startDuty, stopSharing } from './duty';
+import { abandonDuty, endDuty, pauseForLock, resumeAfterLock, startDuty, stopSharing } from './duty';
 import { deriveDutyView, dutyActions, formatClock, lastSentText, startBlockedMessage, STATUS_HELP, STATUS_TEXT, type DutyStatus } from './dutyView';
 import { dutyStore } from './nativeStore';
 import { canShareLocation, gateFor } from './permissions';
@@ -57,12 +57,20 @@ export function DriverHome() {
     }
   }, [d, serviceRunning, busy, qc]);
 
-  // Live Tracking was locked: stop sending the location. The trip stays open on the server until the driver ends it.
+  // Live Tracking was locked: stop sending the location. The trip stays open (until the driver ends it) and its token is kept.
   useEffect(() => {
     if (!tracking && serviceRunning && busy === null) {
-      void stopSharing().then(() => qc.invalidateQueries({ queryKey: driverKeys.sharing }));
+      void pauseForLock().then(() => qc.invalidateQueries({ queryKey: driverKeys.sharing }));
     }
   }, [tracking, serviceRunning, busy, qc]);
+
+  // Open again while that trip is still running: carry on without a tap. Waits until the phone has said the service is off and location is allowed.
+  const idle = running.data === false;
+  useEffect(() => {
+    if (tracking && idle && serverOnDuty && canShare && busy === null) {
+      void resumeAfterLock().then((resumed) => (resumed ? qc.invalidateQueries({ queryKey: driverKeys.sharing }) : undefined));
+    }
+  }, [tracking, idle, serverOnDuty, canShare, busy, qc]);
 
   const refreshAll = async () => {
     await Promise.all([me.refetch(), running.refetch(), stopped.refetch(), perms.refetch()]);

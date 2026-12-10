@@ -12,6 +12,8 @@ namespace smss_api_db_layer.@interface
     {
         /// <summary>Every feature, in display order, with this school's row for it (or none). One query.</summary>
         Task<List<SchoolFeatureRow>> GetAsync(string schoolId, CancellationToken ct);
+        /// <summary>One feature with this school's row for it, or null for an unknown code. One indexed query: this is the check on every gated request.</summary>
+        Task<SchoolFeatureRow?> GetOneAsync(string schoolId, string featureCode, CancellationToken ct);
         Task<bool> SchoolExistsAsync(string schoolId, CancellationToken ct);
         /// <summary>Applies all the changes and writes one audit row (UNLOCK, LOCK or RESET) per change, in one save.</summary>
         Task ApplyAsync(string schoolId, IReadOnlyList<FeatureChange> changes, long userId, CancellationToken ct);

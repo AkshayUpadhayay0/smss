@@ -7,7 +7,9 @@ import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { colors } from '../../theme/tokens';
 import { SectionHeader } from '../student/parts';
-import { admissionsCard, attendanceCard, employeeLines, feeCards, isEmptySchool, moneyCards, showVehicles, type AdminCard, type CardTone } from './derive';
+import { PlanNote } from '../lock/components';
+import { useIsOpen } from '../lock/queries';
+import { admissionsCard, adminView, attendanceCard, employeeLines, type AdminCard, type CardTone } from './derive';
 import { useSchoolAdminDashboard } from './queries';
 
 const BAR: Record<CardTone, string> = {
@@ -52,47 +54,51 @@ function StatCard({ card }: { card: AdminCard }) {
 export function AdminHome() {
   const dashboard = useSchoolAdminDashboard();
   const d = dashboard.data;
+  const open = useIsOpen();
+  const view = d ? adminView(d, open) : null;
   const refresh = () => void dashboard.refetch();
 
   return (
     <Screen onRefresh={refresh} refreshing={dashboard.isRefetching}>
       <HomeHeader subtitle="School Admin" />
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={4}>
-        {d ? (
+        {d && view ? (
           <>
-            {isEmptySchool(d) ? (
+            {view.emptyNote ? (
               <Card>
                 <Text variant="small">No students or staff have been added yet, so the figures below are zero. They fill in as you add students, employees and fees.</Text>
               </Card>
             ) : null}
 
-            <SectionHeader title="Students & Fees" />
-            {feeCards(d).map((c) => (
+            <SectionHeader title={view.feesTitle} />
+            {view.fees.map((c) => (
               <StatCard key={c.id} card={c} />
             ))}
 
-            <SectionHeader title="Money" />
-            {moneyCards(d).map((c) => (
+            {view.money.length ? <SectionHeader title="Money" /> : null}
+            {view.money.map((c) => (
               <StatCard key={c.id} card={c} />
             ))}
 
-            <SectionHeader title="People" />
-            <StatCard card={attendanceCard(d)} />
-            <StatCard card={admissionsCard(d)} />
-            <Card style={[styles.card, { borderLeftColor: colors.primaryText }]} accessible accessibilityLabel={`Employees: ${d.employees.total}`}>
-              <Icon name="users" size={20} color={colors.primaryText} />
-              <View style={styles.text}>
-                <Text variant="small">Employees</Text>
-                <Text variant="title">{d.employees.total}</Text>
-                {employeeLines(d).map((l) => (
-                  <View key={l.label} style={styles.line}>
-                    <Text variant="small">{l.label}</Text>
-                    <Text variant="label">{l.count}</Text>
-                  </View>
-                ))}
-              </View>
-            </Card>
-            {showVehicles(d) ? (
+            {view.anyPeople ? <SectionHeader title="People" /> : null}
+            {view.people.attendance ? <StatCard card={attendanceCard(d)} /> : null}
+            {view.people.admissions ? <StatCard card={admissionsCard(d)} /> : null}
+            {view.people.employees ? (
+              <Card style={[styles.card, { borderLeftColor: colors.primaryText }]} accessible accessibilityLabel={`Employees: ${d.employees.total}`}>
+                <Icon name="users" size={20} color={colors.primaryText} />
+                <View style={styles.text}>
+                  <Text variant="small">Employees</Text>
+                  <Text variant="title">{d.employees.total}</Text>
+                  {employeeLines(d).map((l) => (
+                    <View key={l.label} style={styles.line}>
+                      <Text variant="small">{l.label}</Text>
+                      <Text variant="label">{l.count}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+            {view.people.vehicles ? (
               <Card style={[styles.card, { borderLeftColor: colors.warningText }]} accessible accessibilityLabel={`Vehicles: ${d.activeVehicles}`}>
                 <Icon name="truck" size={20} color={colors.warningText} />
                 <View style={styles.text}>
@@ -102,6 +108,8 @@ export function AdminHome() {
                 </View>
               </Card>
             ) : null}
+
+            {view.bare ? <PlanNote title="Your dashboard is ready" message="The other modules are not part of your school's current plan." /> : null}
           </>
         ) : null}
       </QueryState>

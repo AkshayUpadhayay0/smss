@@ -1,6 +1,10 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import type { SchoolAdminDashboard } from '../src/api/admin';
 import { ApiError, toApiError } from '../src/api/errors';
+import { adminView } from '../src/features/admin/derive';
+import { createDutyStore } from '../src/features/driver/dutyStore';
 import { dutyActions, type DutyView } from '../src/features/driver/dutyView';
+import { pauseSharing, resumePausedSharing, type LockPauseDeps } from '../src/features/driver/lockPause';
 import { childTabs } from '../src/features/family/rules';
 import { featureKeys, onLockRefusal, refreshLocksThenFocus } from '../src/features/lock/refresh';
 import { allLocked, FAMILY_TABS, openIn, STUDENT_HOME_FEATURES, STUDENT_TABS, tabHref, TEACHER_HOME_FEATURES, TEACHER_TABS } from '../src/features/lock/rules';
@@ -96,5 +100,84 @@ describe('when the list is read again', () => {
     onLockRefusal(client, locked);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: featureKeys.open });
     client.clear();
+  });
+});
+
+describe('School Admin home under the lock', () => {
+  const d: SchoolAdminDashboard = {
+    today: '2026-12-10', monthStart: '2026-12-01', monthEnd: '2026-12-31', session: { academicYearId: 1, name: '2026-27', startDate: '2026-04-01', endDate: '2027-03-31' },
+    totalStudents: 40, studentsPaidThisMonth: 10, studentsNotPaidThisMonth: 30, feeCollectedThisMonth: 100, feeOutstandingThisMonth: 200, incomeThisMonth: 100, incomeThisSession: 500,
+    expensesSetUp: true, expensesThisMonth: 50, expensesThisSession: 90, money: { salaryThisMonth: 20, salaryThisSession: 40, moneyInThisMonth: 100, netThisMonth: 50 },
+    attendanceMarkedToday: 30, attendancePresentToday: 28, newAdmissionsThisSession: 3,
+    employees: { total: 8, teachers: 5, accountants: 1, admissionStaff: 1, drivers: 1, other: 0 }, activeVehicles: 2,
+  };
+  const ids = (cards: { id: string }[]) => cards.map((c) => c.id);
+  const everything = ['STUDENTS', 'EMPLOYEES', 'TRANSPORT', 'FINANCE', 'FEES', 'ATTENDANCE'];
+  const without = (code: string) => adminView(d, openIn(everything.filter((c) => c !== code)));
+
+  it('with every module locked keeps only the student total, and says so', () => {
+    const v = adminView({ ...d, financeLocked: true }, allShut);
+    expect(ids(v.fees)).toEqual(['total-students']);
+    expect(v.feesTitle).toBe('Students');
+    expect(v.money).toEqual([]);
+    expect(v.people).toEqual({ attendance: false, admissions: false, employees: false, vehicles: false });
+    expect(v.bare).toBe(true);
+  });
+
+  it('each lock takes only its own cards', () => {
+    expect(ids(without('FEES').fees)).toEqual(['total-students']);
+    expect(ids(without('FEES').money)).toEqual(['expenses-month', 'expenses-session', 'net-month']);
+    expect(ids(without('FINANCE').money)).toEqual(['income-month', 'income-session']);
+    expect(without('ATTENDANCE').people.attendance).toBe(false);
+    expect(without('STUDENTS').people.admissions).toBe(false);
+    expect(without('EMPLOYEES').people.employees).toBe(false);
+    expect(without('TRANSPORT').people.vehicles).toBe(false);
+  });
+
+  it('shows everything when nothing is locked', () => {
+    const v = adminView(d, openIn(everything));
+    expect(v.fees).toHaveLength(5);
+    expect(v.money).toHaveLength(5);
+    expect(v.bare).toBe(false);
+  });
+});
+
+describe('Live Tracking unlocked again while the trip is still open', () => {
+  function phone(onDuty = true) {
+    const data = new Map<string, string>();
+    const store = createDutyStore({ get: async (k) => data.get(k) ?? null, set: async (k, v) => void data.set(k, v), del: async (k) => void data.delete(k) });
+    const log: string[] = [];
+    const deps: LockPauseDeps<{ duty: { onDuty: boolean } }> = {
+      pausedByLock: store.pausedByLock, markPaused: store.markPaused, clearPaused: store.clearPaused, readToken: store.readToken,
+      stopService: async () => void log.push('stop'),
+      fetchMe: async () => ({ duty: { onDuty } }),
+      startSharing: async () => void log.push('start'),
+    };
+    return { store, deps, log };
+  }
+
+  it('carries on with the same trip token, without a tap', async () => {
+    const { store, deps, log } = phone();
+    await store.writeToken('trip-1');
+    await pauseSharing(deps);
+    expect(await store.readToken()).toBe('trip-1');
+
+    expect(await resumePausedSharing(deps)).toBe(true);
+
+    expect(log).toEqual(['stop', 'start']);
+    expect(await store.readToken()).toBe('trip-1');
+    expect(await resumePausedSharing(deps)).toBe(false); // once
+  });
+
+  it('starts nothing when the trip has ended, or when sharing stopped for another reason', async () => {
+    const ended = phone(false);
+    await ended.store.writeToken('trip-1');
+    await pauseSharing(ended.deps);
+    expect(await resumePausedSharing(ended.deps)).toBe(false);
+
+    const crashed = phone();
+    await crashed.store.writeToken('trip-1'); // no lock pause: the driver is asked, as before
+    expect(await resumePausedSharing(crashed.deps)).toBe(false);
+    expect([...ended.log, ...crashed.log]).toEqual(['stop']);
   });
 });

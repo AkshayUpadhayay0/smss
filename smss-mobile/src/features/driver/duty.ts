@@ -1,8 +1,10 @@
 import * as Location from 'expo-location';
 import { env } from '../../config/env';
 import { NOTIFICATION_BODY, NOTIFICATION_TITLE } from './copy';
-import { endDutyRequest, startDutyRequest, type DutyStarted } from './dutyApi';
+import { endDutyRequest, getMe, startDutyRequest, type DutyStarted } from './dutyApi';
 import { postEndWithToken } from './dutyHttp';
+import type { DriverMe } from './dutyView';
+import { pauseSharing, resumePausedSharing, type LockPauseDeps } from './lockPause';
 import { dutyStore } from './nativeStore';
 import type { DeviceLocation } from './ping';
 import { runPing } from './trackingCore';
@@ -39,6 +41,7 @@ async function stopService(): Promise<void> {
 export async function stopSharing(): Promise<void> {
   await stopService();
   await dutyStore.clearToken();
+  await dutyStore.clearPaused();
 }
 
 async function startService(seconds: number): Promise<void> {
@@ -71,6 +74,7 @@ export async function startDuty(): Promise<DutyStarted> {
   const started = await startDutyRequest();
   await dutyStore.writeToken(started.trackingToken);
   await dutyStore.clearStopped();
+  await dutyStore.clearPaused();
   try {
     await stopService(); // a service from before a resume is replaced, never doubled
     await startService(intervalSeconds(started));
@@ -81,6 +85,31 @@ export async function startDuty(): Promise<DutyStarted> {
   }
   await sendFirstFix();
   return started;
+}
+
+const lockPauseDeps: LockPauseDeps<DriverMe> = {
+  pausedByLock: () => dutyStore.pausedByLock(),
+  markPaused: () => dutyStore.markPaused(),
+  clearPaused: () => dutyStore.clearPaused(),
+  readToken: () => dutyStore.readToken(),
+  stopService,
+  fetchMe: getMe,
+  startSharing: async (me) => {
+    await startService(intervalSeconds(me));
+    await sendFirstFix();
+  },
+};
+
+/** Live Tracking was locked: stop sending, keep the trip. */
+export const pauseForLock = (): Promise<void> => pauseSharing(lockPauseDeps);
+
+/** Live Tracking is open again: carry on with the same trip. False (and the "Resume?" button stays) when there is nothing to resume or it fails. */
+export async function resumeAfterLock(): Promise<boolean> {
+  try {
+    return await resumePausedSharing(lockPauseDeps);
+  } catch {
+    return false;
+  }
 }
 
 /** Ends the session on the server with the tracking token (works even when the login has expired). */

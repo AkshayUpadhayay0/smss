@@ -11,6 +11,7 @@ export interface KeyValue {
 const KEY_TOKEN = 'smss.duty.token';
 const KEY_STOPPED = 'smss.duty.stopped';
 const KEY_DISCLOSURE = 'smss.duty.disclosure';
+const KEY_PAUSED = 'smss.duty.pausedByLock';
 
 export interface StoppedRecord {
   reason: StopReason;
@@ -40,6 +41,11 @@ export function createDutyStore(kv: KeyValue) {
     },
     writeStopped: (reason: StopReason, now = new Date()): Promise<void> => kv.set(KEY_STOPPED, JSON.stringify({ reason, at: now.toISOString() } satisfies StoppedRecord)),
     clearStopped: (): Promise<void> => kv.del(KEY_STOPPED),
+
+    /** Sharing was stopped because Live Tracking was locked (the trip and its token are kept). */
+    pausedByLock: async (): Promise<boolean> => (await kv.get(KEY_PAUSED)) === '1',
+    markPaused: (): Promise<void> => kv.set(KEY_PAUSED, '1'),
+    clearPaused: (): Promise<void> => kv.del(KEY_PAUSED),
 
     async disclosureAccepted(): Promise<boolean> {
       return (await kv.get(KEY_DISCLOSURE)) === String(DISCLOSURE_VERSION);

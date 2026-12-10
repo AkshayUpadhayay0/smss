@@ -18,13 +18,15 @@ namespace smss_api_service_layer.service
         private readonly TransportLiveOptions _o;
         private readonly TimeProvider _clock;
         private readonly ILogger _log;
+        private readonly IFeatureAccessService? _features;
 
-        public DriverDutyService(IDriverDutyRepository repo, IOptions<TransportLiveOptions> options, TimeProvider clock, ILogger<DriverDutyService> logger) : base(logger)
+        public DriverDutyService(IDriverDutyRepository repo, IOptions<TransportLiveOptions> options, TimeProvider clock, ILogger<DriverDutyService> logger, IFeatureAccessService? features = null) : base(logger)
         {
             _repo = repo;
             _o = options.Value;
             _clock = clock;
             _log = logger;
+            _features = features;
         }
 
         private DateTime Now => _clock.GetUtcNow().UtcDateTime;
@@ -156,6 +158,10 @@ namespace smss_api_service_layer.service
                     await _repo.EndSessionAsync(s.SessionId, DutyEndReasons.SessionExpired, now, ct);
                     return Result(409, "This duty session has expired. Start duty again.", Refusal(DutyCodes.SessionExpired, now));
                 }
+
+                // Live Tracking locked: the trip carries on and can be ended, but nothing is stored. A 200 so the app just drops the fix.
+                // One indexed row and no cache, so an unlock applies to the very next update.
+                if (_features != null && !await _features.IsOpenAsync(s.SchoolId, FeatureCodes.LiveTracking, ct)) return Dropped("FEATURE_LOCKED", now);
 
                 // 3. minimum interval (the server decides, not the app)
                 var previous = await _repo.GetLiveAsync(s.DriverId, ct);

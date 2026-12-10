@@ -133,7 +133,7 @@ Render real API data only; a screen that has fewer fields than a design shows fe
 
 ## Per-school feature lock (`../Docs/feature-lock-design.md`, "Mobile app")
 `src/features/lock/`: `rules.ts` (which tabs belong to which feature), `queries.ts` (`useIsOpen`), `components.tsx` (`FeatureReady` in each role's `_layout`, `OnlyOpen` around a locked route, `PlanNote`), `refresh.ts` (read at launch and on resume).
-A new screen or card of a lockable feature must be hidden AND its query switched off (`enabled`) when locked; note `refetch()` fetches even a disabled query, so guard it too. Driver: with Live Tracking locked a trip can only be ended (`dutyActions`).
+A new screen or card of a lockable feature must be hidden AND its query switched off (`enabled`) when locked; note `refetch()` fetches even a disabled query, so guard it too. Driver: with Live Tracking locked a trip can only be ended (`dutyActions`); the app stops sending but keeps the trip token and restarts with it on unlock (`driver/lockPause.ts`). The API accepts a locked school's location updates and stores nothing.
 
 ## Driver duty (live location) — Stage B
 The DRIVER role (a `tb_users` login with role "Driver", `org_user_id` = `tb_drivers.driver_id`) gets its own app: `app/(driver)` + `src/features/driver/`.
@@ -162,7 +162,7 @@ Server side: `GET api/Drivers/me`, `POST api/DriverDuty/start` (driver login), `
 | Answer to `POST /api/DriverDuty/location` | Action | What the app does |
 |---|---|---|
 | 200 `accepted: true` | OK | nothing; the next ping follows the interval |
-| 200 `accepted: false` (`LOW_ACCURACY`, `STALE_FIX`, `FUTURE_FIX`, `OUT_OF_ORDER`, `MOCK_LOCATION`) | **DROP** | ignore this fix; send the next one on schedule. Duty continues. |
+| 200 `accepted: false` (`LOW_ACCURACY`, `STALE_FIX`, `FUTURE_FIX`, `OUT_OF_ORDER`, `MOCK_LOCATION`, `FEATURE_LOCKED`) | **DROP** | ignore this fix; send the next one on schedule. Duty continues. |
 | 400 (an impossible value) | **DROP** | same; the next fix is a new reading |
 | 401 (unknown / replaced token) | **STOP** | stop the service, delete the token, show "duty ended" (`UNKNOWN_TOKEN`) |
 | 409 `SESSION_ENDED`, `SESSION_EXPIRED`, `DRIVER_DEACTIVATED` (any other 409 too) | **STOP** | stop the service, delete the token, show "duty ended" with the reason |

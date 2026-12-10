@@ -503,6 +503,32 @@ namespace smss_api_tests
         }
 
         [Fact]
+        public async Task Location_with_Live_Tracking_locked_is_accepted_and_nothing_is_stored_until_it_is_unlocked_again()
+        {
+            var open = false;
+            var asked = new List<(string?, string)>();
+            var features = Fake.Of<IFeatureAccessService>(new() { ["IsOpenAsync"] = (Func<object?[], object?>)(a => { asked.Add(((string?)a[0], (string)a[1]!)); return open; }) });
+            var svc = new DriverDutyService(_repo, Options.Create(_o), _clock, _log, features);
+            var token = await StartAsync();
+
+            var r = await svc.RecordLocationAsync(token, Fix(_clock.Now), default);
+
+            Assert.Equal((200, false, "FEATURE_LOCKED"), (r.StatusCode, r.Data!.Accepted, r.Data.Reason));
+            Assert.Null((await svc.GetMeAsync(SchoolA, DriverUser, default)).Data!.Duty.LastSentAt);   // nothing stored, and the trip is still open
+            Assert.Equal((SchoolA, FeatureCodes.LiveTracking), Assert.Single(asked));                     // the school of the TOKEN, asked once per update
+
+            open = true;
+            _clock.Now = _clock.Now.AddSeconds(60);
+            var after = await svc.RecordLocationAsync(token, Fix(_clock.Now), default);
+            Assert.True(after.Data!.Accepted);
+            Assert.NotNull((await svc.GetMeAsync(SchoolA, DriverUser, default)).Data!.Duty.LastSentAt);
+
+            await svc.EndByTokenAsync(token, default);
+            open = false;
+            Assert.Equal(409, (await svc.RecordLocationAsync(token, Fix(_clock.Now), default)).StatusCode);   // an ended trip is still told to stop
+        }
+
+        [Fact]
         public async Task Location_mock_flag_is_refused_only_when_RejectMockLocations_is_on()
         {
             var token = await StartAsync();

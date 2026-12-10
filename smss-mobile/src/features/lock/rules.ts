@@ -1,6 +1,6 @@
 // What the per-school feature lock hides in the app (unit-tested; no React Native imports). The API refuses a locked call whatever the app shows.
 
-export type FeatureCode = 'FEES' | 'ATTENDANCE' | 'TIMETABLE' | 'HOMEWORK' | 'ASSESSMENTS' | 'EXAMINATIONS' | 'LEAVE' | 'NOTICES' | 'CALENDAR' | 'LIVE_TRACKING';
+export type FeatureCode = 'STUDENTS' | 'EMPLOYEES' | 'TRANSPORT' | 'FINANCE' | 'FEES' | 'ATTENDANCE' | 'TIMETABLE' | 'HOMEWORK' | 'ASSESSMENTS' | 'EXAMINATIONS' | 'LEAVE' | 'NOTICES' | 'CALENDAR' | 'LIVE_TRACKING';
 export type IsOpen = (code: FeatureCode) => boolean;
 
 /** Until the server has said so (or if it cannot be asked) everything is open: the screens stay as they are. */

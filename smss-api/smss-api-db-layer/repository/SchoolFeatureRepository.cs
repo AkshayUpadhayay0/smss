@@ -19,6 +19,14 @@ namespace smss_api_db_layer.repository
             return rows.Select(r => new SchoolFeatureRow(r.f, r.g)).ToList();
         }
 
+        public async Task<SchoolFeatureRow?> GetOneAsync(string schoolId, string featureCode, CancellationToken ct)
+        {
+            var row = await (from f in _db.Features.AsNoTracking().Where(f => f.FeatureCode == featureCode)
+                             from g in _db.SchoolFeatures.AsNoTracking().Where(g => g.SchoolId == schoolId && g.FeatureId == f.FeatureId).DefaultIfEmpty()
+                             select new { f, g }).FirstOrDefaultAsync(ct);
+            return row == null ? null : new SchoolFeatureRow(row.f, row.g);
+        }
+
         public Task<bool> SchoolExistsAsync(string schoolId, CancellationToken ct) => _db.Schools.AsNoTracking().AnyAsync(s => s.SchoolId == schoolId, ct);
 
         public async Task ApplyAsync(string schoolId, IReadOnlyList<FeatureChange> changes, long userId, CancellationToken ct)

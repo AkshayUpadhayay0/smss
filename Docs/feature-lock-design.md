@@ -120,9 +120,9 @@ The code is in `smss-mobile/src/features/lock/`.
 - **When the list is read:** at launch (a role's screens wait for it) and on every resume, before any screen refreshes. If a call is refused because a lock changed while the app was in front, the list is read again at once. If the list cannot be read, screens stay as they are and the API still refuses.
 - **Teacher, student, parent:** locked tabs, cards, buttons and chips are hidden, their routes lead back to Home, and their APIs are not called. A Home with nothing left says so calmly.
 - **Fees locked:** the parent's child page has a Receipts tab with existing receipts only; no fee tile, due chips or instalments.
-- **Live Tracking locked (driver):** no start, resume or location setup. A running trip can be ended. When the app learns of the lock it stops sending the location; the trip stays open until the driver ends it.
+- **Live Tracking locked (driver):** no start, resume or location setup. A running trip can be ended. When the app learns of the lock it stops sending the location; the trip stays open until the driver ends it. When it learns of an unlock while that trip is still open, it carries on by itself with the same trip token (it never starts a new trip).
 - **Students:** My bus is hidden with Live Tracking locked.
-- **School Admin (mobile):** only the expense and net cards follow the lock (Finance); the other cards are not hidden yet.
+- **School Admin (mobile):** the same choices as the web dashboard. Total students stays; fee, money, attendance, admissions, employees and vehicles cards follow their locks.
 
 ## Adding or moving something
 
@@ -136,4 +136,4 @@ A new controller needs `[RequireFeature]` or a place on the never-locked list in
 - Transfer Certificates need a leaving or promotion outcome. If Student Leaving and Promotion are both locked, only outcomes recorded earlier qualify.
 - Examinations locked: students and parents also lose report cards that were already published, until it is unlocked.
 - Mobile apps installed before this change do not know the lock: locked screens show the refusal message and the money cards read "Unavailable" until the app is updated. Nothing has been released yet.
-- The location call of a running trip uses the trip's own token, which the lock does not check: an app that has not learned of the lock (or an older app) keeps sending, and the server keeps the latest position. Nobody can view it while Live Tracking is locked.
+- Live Tracking locked: location updates of a running trip are answered normally and nothing is stored (one row lookup per update, no cache), so an app that has not learned of the lock shows no error. The position stored before the lock is kept.
