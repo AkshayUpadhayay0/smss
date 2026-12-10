@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -12,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Timetable)]
     public class TimetableController : ControllerBase
     {
         private readonly ITimetableService _service;
@@ -38,6 +40,7 @@ namespace smss_api.Controllers
 
         // GET api/Timetable/lookups?sectionId=3&academicYearId=   (academicYearId is required: the subjects the section is taught in that year + the people who can teach, for the assign dialog)
         [HttpGet("lookups")]
+        [OpenWhenLocked("Homework and Assessments offer a section's subjects and teachers from it")]
         public async Task<IActionResult> Lookups([FromQuery] long? sectionId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (Refuse() is { } refused) return refused;
@@ -60,6 +63,7 @@ namespace smss_api.Controllers
 
         // GET api/Timetable/my?academicYearId=   (the caller's own weekly grid; self-service: default = the year covering today)
         [HttpGet("my")]
+        [OpenWhenLocked("a teacher's own lessons: Homework offers its sections and subjects from them")]
         public async Task<IActionResult> My([FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!TryUser(out var userId)) return Unauthorized();

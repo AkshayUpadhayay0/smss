@@ -38,10 +38,12 @@ namespace smss_api_service_layer.service
         private readonly TimeProvider _clock;
         private readonly Microsoft.Extensions.Options.IOptions<FirebaseOptions> _firebase;
         private readonly ILogger<FeeReminderService> _logger;
+        private readonly IFeatureAccessService? _features;
 
         public FeeReminderService(INotificationRepository repo, IStudentRepository students, IFcmSender fcm, TimeProvider clock,
-            Microsoft.Extensions.Options.IOptions<FirebaseOptions> firebase, ILogger<FeeReminderService> logger, IEarlierYearDuesRepository? earlier = null)
+            Microsoft.Extensions.Options.IOptions<FirebaseOptions> firebase, ILogger<FeeReminderService> logger, IEarlierYearDuesRepository? earlier = null, IFeatureAccessService? features = null)
         {
+            _features = features;
             _earlier = earlier;
             _repo = repo;
             _students = students;
@@ -78,7 +80,12 @@ namespace smss_api_service_layer.service
             foreach (var (schoolId, _) in due)
             {
                 ct.ThrowIfCancellationRequested();
-                try { await RunSchoolAsync(schoolId, today, nowUtc, timeNow, result, ct); }
+                try
+                {
+                    // Fees locked: no reminder for this school (parents could not see or pay anything in the app)
+                    if (_features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Fees, ct)) continue;
+                    await RunSchoolAsync(schoolId, today, nowUtc, timeNow, result, ct);
+                }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
                 {

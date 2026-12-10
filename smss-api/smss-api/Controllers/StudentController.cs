@@ -134,6 +134,7 @@ namespace smss_api.Controllers
         // Self-scoped on purpose: it takes no school or section id (both come from the token and the Class-Teacher / Timetable modules), so it cannot be pointed
         // anywhere else. The broad {schoolId} reads below are left exactly as they were. Literal routes beat {schoolId}, so "my-class" is never read as a school id.
         [HttpGet("my-class")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> GetMyClass(CancellationToken ct)
         {
             if (!User.IsTeacher()) return Respond(403, "Only a Teacher can see their own class list.");
@@ -144,6 +145,7 @@ namespace smss_api.Controllers
 
         // GET api/Student/my-class/{studentId}   (read-only profile of one student in the caller's own sections; Aadhaar and login id are not sent; 404 for anyone else)
         [HttpGet("my-class/{studentId:length(1,20)}")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> GetMyClassStudent(string studentId, CancellationToken ct)
         {
             if (!User.IsTeacher()) return Respond(403, "Only a Teacher can see their own class list.");
@@ -168,6 +170,7 @@ namespace smss_api.Controllers
         // POST api/Student/{schoolId}/{studentId}/photo   (multipart/form-data, field name: file)
         [HttpPost("{schoolId}/{studentId:length(1,20)}/photo")]
         [RequestSizeLimit(LogoRules.MaxRequestBytes)]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> UploadPhoto(string schoolId, string studentId, IFormFile? file, CancellationToken ct)
         {
             if (RefuseUnlessSchoolAdmin("change a student's photo") is { } refusedWrite) return refusedWrite;
@@ -181,6 +184,7 @@ namespace smss_api.Controllers
 
         // POST api/Student/{schoolId}/{studentId}/photo/remove
         [HttpPost("{schoolId}/{studentId:length(1,20)}/photo/remove")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> RemovePhoto(string schoolId, string studentId, CancellationToken ct)
         {
             if (RefuseUnlessSchoolAdmin("change a student's photo") is { } refusedWrite) return refusedWrite;
@@ -193,6 +197,7 @@ namespace smss_api.Controllers
         // Creates the login WITHOUT a password and sends the primary guardian a one-time link to set it (WhatsApp / email): no password, token or link is returned.
         // School Admin for any student of the school; a class teacher only for students of a section they are class teacher of (the service decides).
         [HttpPost("{schoolId}/{studentId:length(1,20)}/create-login")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> CreateLogin(string schoolId, string studentId, CancellationToken ct)
         {
             if (RefuseUnlessAdminOrTeacher("create a student login") is { } refusedWrite) return refusedWrite;
@@ -204,6 +209,7 @@ namespace smss_api.Controllers
 
         // POST api/Student/{schoolId}/{studentId}/resend-login-link   (a new set-password link for a login whose password was never chosen; 3 resends per 24 hours)
         [HttpPost("{schoolId}/{studentId:length(1,20)}/resend-login-link")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> ResendLoginLink(string schoolId, string studentId, CancellationToken ct)
         {
             if (RefuseUnlessAdminOrTeacher("resend a student login link") is { } refusedWrite) return refusedWrite;

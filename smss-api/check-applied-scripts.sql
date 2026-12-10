@@ -1,5 +1,5 @@
 -- check-applied-scripts.sql
--- Which of the Docs/deploy-order.md scripts 31 to 38 are applied to the database you are connected to.
+-- Which of the Docs/deploy-order.md scripts 31 to 39 are applied to the database you are connected to.
 -- READ ONLY: one SELECT over the system catalogs. No DDL, no DML, no table of yours is read. Run it in the pgAdmin Query Tool.
 -- APPLIED = every object the script creates is there. NOT APPLIED = at least one is missing (see "missing"; "found" above 0 means it is only partly there).
 WITH expected (script_no, script_file, kind, obj, sub) AS (
@@ -50,7 +50,9 @@ WITH expected (script_no, script_file, kind, obj, sub) AS (
 
     (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'lut_features', NULL),
     (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'tb_school_features', NULL),
-    (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'tb_school_feature_audit', NULL)
+    (38, 'smss-feature-lock-RUN-ME.sql',                  'table',      'tb_school_feature_audit', NULL),
+    (39, 'smss-feature-lock-modules-RUN-ME.sql',          'column',     'tb_school_features', 'is_enabled'),
+    (39, 'smss-feature-lock-modules-RUN-ME.sql',          'column',     'lut_features', 'feature_area')
 ),
 checked AS (
     SELECT e.*,

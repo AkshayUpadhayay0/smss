@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -21,6 +22,7 @@ namespace smss_api.Controllers
 
         // GET api/FeePayment/concessions   (the school's ACTIVE concessions, for the Collect Payment form: School Admin and Accountant, who can collect)
         [HttpGet("concessions")]
+        [RequireFeature(FeatureCodes.Fees)]
         public async Task<IActionResult> GetConcessions(CancellationToken ct)
         {
             if (!User.CanManageFees()) return this.Forbidden("Only a School Admin or an Accountant can choose a concession for a payment.");
@@ -30,6 +32,7 @@ namespace smss_api.Controllers
         // POST api/FeePayment/students/{studentId}
         // Body: { amount, paymentMode, allocations?: [{ feeDueId, amount }], remarks }. No allocations = oldest installment first.
         [HttpPost("students/{studentId:length(1,20)}")]
+        [RequireFeature(FeatureCodes.Fees)]
         public async Task<IActionResult> RecordPayment(string studentId, [FromBody] RecordPaymentRequest request, CancellationToken ct)
         {
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
@@ -49,6 +52,7 @@ namespace smss_api.Controllers
         // POST api/FeePayment/{paymentId}/void   Body: { voidReason }
         // 403 unless the caller is a School Admin or Accountant. 404 when the payment isn't in the caller's school or is already voided.
         [HttpPost("{paymentId:long}/void")]
+        [RequireFeature(FeatureCodes.Fees)]
         public async Task<IActionResult> VoidPayment(long paymentId, [FromBody] VoidPaymentRequest request, CancellationToken ct)
         {
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();

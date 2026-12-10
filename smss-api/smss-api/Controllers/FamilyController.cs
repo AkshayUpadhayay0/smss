@@ -39,16 +39,19 @@ namespace smss_api.Controllers
 
         // GET api/Family/children/{studentId}/attendance?from=&to=   (at most 92 days; Present / Absent only)
         [HttpGet("children/{studentId:length(1,20)}/attendance")]
+        [RequireFeature(FeatureCodes.Attendance)]
         public async Task<IActionResult> Attendance(string studentId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
             Caller() is { } c ? Reply(await _service.AttendanceAsync(c, studentId, from, to, ct)) : Unauthorized();
 
         // GET api/Family/children/{studentId}/homework?from=&to=
         [HttpGet("children/{studentId:length(1,20)}/homework")]
+        [RequireFeature(FeatureCodes.Homework)]
         public async Task<IActionResult> Homework(string studentId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
             Caller() is { } c ? Reply(await _service.HomeworkAsync(c, studentId, from, to, ct)) : Unauthorized();
 
         // GET api/Family/children/{studentId}/timetable
         [HttpGet("children/{studentId:length(1,20)}/timetable")]
+        [RequireFeature(FeatureCodes.Timetable)]
         public async Task<IActionResult> Timetable(string studentId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.TimetableAsync(c, studentId, ct)) : Unauthorized();
 
         // GET api/Family/children/{studentId}/exam-schedule   (only the schemes of the child's own class)
@@ -85,6 +88,7 @@ namespace smss_api.Controllers
 
         // GET api/Family/children/{studentId}/leave?status=&from=&to=   read only
         [HttpGet("children/{studentId:length(1,20)}/leave")]
+        [RequireFeature(FeatureCodes.Leave)]
         public async Task<IActionResult> Leave(string studentId, [FromQuery] string? status, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
             Caller() is { } c ? Reply(await _service.LeaveAsync(c, studentId, status, from, to, ct)) : Unauthorized();
 
@@ -102,18 +106,22 @@ namespace smss_api.Controllers
 
         // GET api/Family/notices?unreadOnly=   the school's notices for the Guardian tier (not per child)
         [HttpGet("notices")]
+        [RequireFeature(FeatureCodes.Notices)]
         public async Task<IActionResult> Notices([FromQuery] bool unreadOnly, CancellationToken ct) => Caller() is { } c ? Reply(await _service.NoticesAsync(c, unreadOnly, ct)) : Unauthorized();
 
         // GET api/Family/notices/unread-count   the badge on the School Notifications button
         [HttpGet("notices/unread-count")]
+        [RequireFeature(FeatureCodes.Notices)]
         public async Task<IActionResult> UnreadNotices(CancellationToken ct) => Caller() is { } c ? Reply(await _service.UnreadNoticesAsync(c, ct)) : Unauthorized();
 
         // GET api/Family/notices/{noticeId}   opening a notice marks it read for the parent (as for every reader); one that is not for the Guardian tier is a 404
         [HttpGet("notices/{noticeId:long}")]
+        [RequireFeature(FeatureCodes.Notices)]
         public async Task<IActionResult> Notice(long noticeId, CancellationToken ct) => Caller() is { } c ? Reply(await _service.NoticeAsync(c, noticeId, ct)) : Unauthorized();
 
         // GET api/Family/calendar?from=&to=   the school calendar, read only (school from the token; at most 400 days)
         [HttpGet("calendar")]
+        [RequireFeature(FeatureCodes.Calendar)]
         public async Task<IActionResult> Calendar([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) => Caller() is { } c ? Reply(await _service.CalendarAsync(c, from, to, ct)) : Unauthorized();
     }
 }

@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,7 @@ namespace smss_api.Controllers
 
     [ApiController]
     [Authorize]
+    [RequireFeature(FeatureCodes.LiveTracking)]
     public class DriverDutyController : ControllerBase
     {
         public const string TokenHeader = "X-Duty-Token";
@@ -30,6 +32,7 @@ namespace smss_api.Controllers
 
         // GET api/Drivers/me   (the literal route wins over api/Drivers/{driverId})
         [HttpGet("~/api/Drivers/me")]
+        [OpenWhenLocked("the driver app needs it to find the trip it has to end")]
         public async Task<IActionResult> GetMe(CancellationToken ct)
         {
             if (!User.IsDriver()) return this.Forbidden("Only a Driver can view their own duty details.");
@@ -63,6 +66,7 @@ namespace smss_api.Controllers
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitPolicy)]
         [HttpPost("~/api/DriverDuty/end")]
+        [OpenWhenLocked("a trip already in progress can always be ended")]
         public async Task<IActionResult> End(CancellationToken ct)
         {
             Response.Headers.CacheControl = "no-store";
@@ -77,6 +81,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/Transport")]
     [Authorize]
+    [RequireFeature(FeatureCodes.LiveTracking)]
     public class TransportLiveController : ControllerBase
     {
         private readonly IDriverDutyService _service;

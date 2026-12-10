@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -21,6 +22,7 @@ namespace smss_api.Controllers
         // GET api/LateFee/report?from=2026-11-01&to=2026-11-30&classId=&view=charged|waived&page=1&pageSize=25
         // The Late fee report: School Admin, Accountant and Principal (CanViewFees; the Principal is read-only like everywhere in the fee reports). Voided payments are never in it.
         [HttpGet("report")]
+        [RequireFeature(FeatureCodes.Fees)]
         public async Task<IActionResult> Report([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] long? classId, [FromQuery] string? view, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
         {
             if (!User.CanViewFees()) return this.Forbidden("You do not have access to the fee reports.");
@@ -30,6 +32,7 @@ namespace smss_api.Controllers
 
         // GET api/LateFee/rule
         [HttpGet("rule")]
+        [RequireFeature(FeatureCodes.FeeSetup)]
         public async Task<IActionResult> GetRule(CancellationToken ct)
         {
             if (!User.CanViewFees()) return this.Forbidden("Only a School Admin, an Accountant or a Principal can see the late fee settings.");
@@ -39,6 +42,7 @@ namespace smss_api.Controllers
 
         // PUT api/LateFee/rule   body { enabled, ruleType, amount, percent, graceDays, capPerDue, taxApplies, feeTypeIds, effectiveFrom }   (adds a version; nothing is overwritten)
         [HttpPut("rule")]
+        [RequireFeature(FeatureCodes.FeeSetup)]
         public async Task<IActionResult> SaveRule([FromBody] SaveLateFeeRuleRequest request, CancellationToken ct)
         {
             if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
@@ -49,6 +53,7 @@ namespace smss_api.Controllers
 
         // POST api/LateFee/rule/preview   same body as the save; says what it would change for installments already overdue. Saves nothing.
         [HttpPost("rule/preview")]
+        [RequireFeature(FeatureCodes.FeeSetup)]
         public async Task<IActionResult> PreviewRule([FromBody] SaveLateFeeRuleRequest request, CancellationToken ct)
         {
             if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
@@ -58,6 +63,7 @@ namespace smss_api.Controllers
 
         // DELETE api/LateFee/rule/versions/{versionId}   only a version that has not taken effect yet
         [HttpDelete("rule/versions/{versionId:long}")]
+        [RequireFeature(FeatureCodes.FeeSetup)]
         public async Task<IActionResult> DeleteVersion(long versionId, CancellationToken ct)
         {
             if (!User.CanConfigureFees()) return this.Forbidden("Only a School Admin can change the late fee settings.");
@@ -68,6 +74,7 @@ namespace smss_api.Controllers
 
         // POST api/LateFee/preview/{studentId}   body { amount | allocations, taxTypeId? }   (a POST because it carries the allocations; it saves nothing)
         [HttpPost("preview/{studentId:length(1,20)}")]
+        [RequireFeature(FeatureCodes.Fees)]
         public async Task<IActionResult> Preview(string studentId, [FromBody] LateFeePreviewRequest request, CancellationToken ct)
         {
             if (!User.CanManageFees()) return this.Forbidden("Only a School Admin or an Accountant can collect a payment.");

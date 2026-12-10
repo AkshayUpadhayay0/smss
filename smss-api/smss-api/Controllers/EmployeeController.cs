@@ -13,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Employees)]
     public class EmployeeController : ControllerBase
     {
         private readonly IEmployeeService _service;
@@ -30,11 +31,13 @@ namespace smss_api.Controllers
 
         // GET api/Employee/lookups   (designations, departments, employment statuses, genders, blood groups, employee document types, assignable roles)
         [HttpGet("lookups")]
+        [OpenWhenLocked("filters on screens that list employees")]
         public async Task<IActionResult> GetLookups(CancellationToken ct) =>
             Refuse() ?? Reply(await _service.GetLookupsAsync(User.GetSchoolId(), ct));
 
         // GET api/Employee?page=1&pageSize=10&search=&designationId=&departmentId=&employmentStatusId=&employeeType=&status=All|Active|Inactive
         [HttpGet]
+        [OpenWhenLocked("employee names for Leave, Homework and other pickers")]
         public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] long? designationId, [FromQuery] long? departmentId, [FromQuery] long? employmentStatusId,
             [FromQuery] string? employeeType, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
             Refuse() ?? Reply(await _service.ListAsync(User.GetSchoolId(), search, designationId, departmentId, employmentStatusId, employeeType, status, page, pageSize, ct));
@@ -42,6 +45,7 @@ namespace smss_api.Controllers
         // GET api/Employee/me   (any employee login: Teacher, Principal, Accountant, Admission Staff, ... - their OWN record only; there is no id to change)
         // Declared apart from the School Admin reads above on purpose: the general Employee module stays School Admin only (section 29).
         [HttpGet("me")]
+        [OpenWhenLocked("My Profile is never locked")]
         public async Task<IActionResult> GetMe(CancellationToken ct)
         {
             if (User.IsStudentOrGuardianLogin() || User.IsDriver()) return this.Forbidden("Student, Guardian and Driver accounts have no employee record.");
@@ -54,6 +58,7 @@ namespace smss_api.Controllers
         // Who: an employee for their OWN photo; School Admin and Principal for any employee of their school; Student and Guardian logins never. Another school's employee is a 404.
         // Image content type, Cache-Control: private, an ETag (If-None-Match gives a 304).
         [HttpGet("{employeeId:length(1,20)}/photo")]
+        [OpenWhenLocked("photos next to names")]
         public async Task<IActionResult> GetPhoto(string employeeId, CancellationToken ct)
         {
             if (User.IsStudentOrGuardianLogin() || User.IsDriver()) return this.Forbidden("Student, Guardian and Driver accounts cannot view employee photos.");

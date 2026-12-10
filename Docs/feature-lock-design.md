@@ -1,74 +1,99 @@
 # Per-school feature lock
 
-Agreed and built 10 Dec 2026 (branch `10Dec`). Investigation that led to it: `Docs/feature-lock-phase1.md`.
+Round 1 (seven paid features) built 10 Dec 2026. Round 2 (every school module lockable, per-school override) agreed the same day, branch `10Dec`. Investigations: `Docs/feature-lock-phase1.md`, `Docs/feature-lock-extension-report.md`.
+
+**Round 2 progress:** (1) database and API: **done**. (2) Super Admin card and menu: not yet. (3) dashboards and shared screens: not yet. (4) mobile: not yet. The "Screens" section below still describes round 1.
 
 ## What it does
 
-Seven features can be locked for a school. Only the Super Admin locks or unlocks them, from the school profile (`/schools/{schoolId}/profile`, Features card). Everything else, including Fees and Fee Setup, is always open.
+Only the Super Admin locks or unlocks a feature for a school, from the school profile (`/schools/{schoolId}/profile`).
 
-| Code | Feature | New school |
+| Area | Code | Open by default |
 |---|---|---|
-| `EXAMINATIONS` | Examinations and report cards | locked |
-| `FINANCE` | Payroll, salaries, expenses, other income, transactions, cash book, finance reports, fee refunds | locked |
-| `INVENTORY` | Inventory | locked |
-| `SECTION_CHANGE` | Change Section | locked |
-| `TRANSFER_CERTIFICATES` | Transfer Certificates | locked |
-| `PROMOTION` | Promotion | **open** |
-| `STUDENT_LEAVING` | Student Leaving | **open** |
+| Students | `STUDENTS` | yes |
+| Students | `PROMOTION`, `STUDENT_LEAVING` | yes |
+| Students | `SECTION_CHANGE`, `TRANSFER_CERTIFICATES` | **no** |
+| Fees | `FEE_SETUP`, `FEES` | yes |
+| Fees | `FINANCE` (payroll, salaries, expenses, income, cash book, reports, refunds) | **no** |
+| Academics | `TIMETABLE`, `ATTENDANCE`, `HOMEWORK`, `ASSESSMENTS` | yes |
+| Academics | `EXAMINATIONS` | **no** |
+| Staff | `EMPLOYEES`, `LEAVE` | yes |
+| Communication | `NOTICES`, `CALENDAR` | yes |
+| Transport | `TRANSPORT`, `LIVE_TRACKING` (Live Dashboard, driver app, My Bus) | yes |
+| Operations | `INVENTORY` | **no** |
+
+Never locked: Dashboard, School Profile, School Setup, My Profile, sign-in and password.
 
 ## The rule
 
-A feature is open for a school when:
+- With no row in `tb_school_features`, a feature follows `lut_features.is_default`.
+- A school row overrides it: locked (`is_enabled` false), open (true), or on trial (true with `enabled_until`; India date, the last day included).
+- An ended trial is **locked**, even for a feature that is open by default.
 
-- `lut_features.is_default` is true, **or**
-- the school has a row in `tb_school_features` whose `enabled_until` is empty (permanent) or is today or later (trial; India date, the last day included).
+It is read on every request: no scheduler, no cache across requests. Subscription status plays no part. Locking deletes no business data; unlocking shows it again.
 
-It is read on every request. There is no scheduler and no cache across requests: a trial ends on the first call after its last day, and a Super Admin change applies at once. Subscription status plays no part: an unpaid invoice or an ended subscription trial locks nothing, and a subscription trial opens nothing.
+**Actions** (each audited, one row per feature changed): unlock, trial, lock, "Use default" (removes the school's row), and for all at once:
 
-Locking deletes no business data. Unlocking shows it again.
+- **Unlock all:** everything open with no end date.
+- **Lock all:** everything locked, Students, Employees and Fees included.
+- **Trial all:** only the features locked at that moment. It never takes away, on its end date, something the school already has.
 
 ## Decisions (10 Dec 2026)
 
-1. Assessments (class tests) and My Results are **not** part of Examinations. They stay open.
-2. Fee refunds are locked with Finance. Collecting, voiding, receipts, late fees and fee reports stay open.
-3. Promotion is open for new schools, because it is the only way to enrol an existing student in a later year.
-4. Student Leaving is open for new schools, because without it a leaver cannot be recorded.
-
-All seven codes are seeded and all seven are checked by the API, so Promotion and Student Leaving can be locked later by data alone:
-
-```sql
-UPDATE public.lut_features SET is_default = FALSE WHERE feature_code IN ('PROMOTION', 'STUDENT_LEAVING');
-```
-
-Schools that existed when script 38 ran hold their own permanent rows, so they stay open. Only schools registered after the script are locked by that statement (until the Super Admin unlocks them).
+1. Assessments are not part of Examinations.
+2. Fee refunds are locked with Finance.
+3. Promotion and Student Leaving are open for new schools, and can be locked per school.
+4. **A.** Students locked, Fees open: the student list, profile, search and photo stay readable; adding, editing, admissions and imports are refused.
+5. **B.** Fee Setup locked: the setup checklist drops its two fee steps, so a new school is not stuck.
+6. **C.** Fees locked: no daily fee reminder for that school.
+7. **D to G.** Trial all touches only locked features; an ended trial locks; there is a "Use default" action; Lock all includes everything.
+8. **H.** Fees locked: existing receipts can still be viewed and reprinted.
+9. **I.** Transport locked: a student's transport can still be removed.
+10. **J.** Live Tracking locked: a trip already in progress can still be ended.
 
 ## Changes to earlier behaviour
 
 | Previous | New | Reason | Impact |
 |---|---|---|---|
-| Every school had every module | Five modules are locked for newly registered schools | They are paid features | Existing schools keep everything (granted once by script 38) |
-| The response envelope is `{status, statusCode, message, data}` | It may also carry `code` (only `FEATURE_LOCKED` today) | Clients must tell a locked feature from a role refusal | Additive; the field is left out when empty |
+| Every school had every module | Five modules are locked for newly registered schools | They are paid features | Existing schools keep everything |
+| The response envelope is `{status, statusCode, message, data}` | It may also carry `code` (only `FEATURE_LOCKED`) | To tell a locked feature from a role refusal | Additive; left out when empty |
+| A school row could only open a feature; a default feature could not be locked | A school row forces open or locked | Per-school locking of any module | `tb_school_features.is_enabled` (script 39) |
+| Every endpoint of a feature is refused | A few reads other modules need, and ways to wind something down, stay open | One lock must not break another module | Each exception is marked `[OpenWhenLocked("reason")]` and listed by name in `FeatureLockTests` |
 
-## Database (script 38, `Docs/smss-feature-lock-RUN-ME.sql`)
+## Database
 
-- `lut_features`: code, name, `is_default`.
-- `tb_school_features`: school, feature, `enabled_until`. A row means unlocked.
-- `tb_school_feature_audit`: every unlock and lock, with who and when. The one-time grant writes no audit rows.
+- Script 38 (`Docs/smss-feature-lock-RUN-ME.sql`): `lut_features`, `tb_school_features`, `tb_school_feature_audit`; grants the seven paid features to every school existing at its first run, except `SUAD0000001`.
+- Script 39 (`Docs/smss-feature-lock-modules-RUN-ME.sql`): `is_enabled`, `feature_area`, 13 more features (open by default), audit action `RESET`. It removes any trial date on a default-open feature (without effect before, it would lock the school under the new rule). Existing schools see no change.
 
-Take a `pg_dump` first. Run the script **before** starting an API build that has the lock: that build reads these tables on every locked endpoint and on the School Admin dashboard. The first run grants all seven, permanently, to every school that exists then, except the platform school `SUAD0000001`. A second run prints `ALREADY MIGRATED: nothing changed`.
+Take a `pg_dump` first, and run each script **before** the API build that needs it. Both print `ALREADY MIGRATED` on a second run. **After locking anything with the round 2 build, do not go back to the round 1 build:** it reads a locked row as unlocked.
 
 ## API
 
-- `[RequireFeature("CODE")]` on every endpoint of a feature. The school comes from the token. Refusal: HTTP 403, message "This feature is only available in the paid version.", `code: "FEATURE_LOCKED"`. Role checks are unchanged and still apply.
-- Covered: the ten report-card controllers and the parent's exam schedule and report card actions; the five `api/SchoolFinance` controllers; the Inventory controllers; Promotion; StudentLeaving; SectionChanges; TransferCertificates.
-- `GET /api/SchoolFeatures/my`: the open codes of the caller's school (any signed-in user of a school).
-- `GET /api/superadmin/schools/{schoolId}/features`: all seven with state `DEFAULT`, `UNLOCKED`, `TRIAL` or `LOCKED`.
-- `PUT /api/superadmin/schools/{schoolId}/features` `{featureCode, unlocked, enabledUntil?}`: Super Admin only. A trial date in the past is refused; a feature that is open to all schools cannot be locked for one.
+- `[RequireFeature("CODE")]` on a controller or action. The school comes from the token. Refusal: HTTP 403, "This feature is only available in the paid version.", `code: "FEATURE_LOCKED"`. Role checks are unchanged.
+- `GET /api/SchoolFeatures/my`: the open codes of the caller's school.
+- Super Admin only, under `/api/superadmin/schools/{schoolId}/features`: `GET` (all twenty with area, state `UNLOCKED` / `TRIAL` / `LOCKED`, `hasOverride`); `PUT` `{featureCode, unlocked, enabledUntil?}`; `POST /reset` `{featureCode}`; `POST /all` `{action: UNLOCK_ALL | LOCK_ALL | TRIAL_ALL, enabledUntil?}`. A trial date in the past is refused.
 
-Inside open endpoints, while the feature is locked:
+**Stays open when its feature is locked:**
 
-- Finance: creating or updating an employee, or adding a driver, **refuses** a salary that is sent. A salary that is left out keeps the saved one; it is never cleared. The School Admin dashboard sends no expense, salary or net figures (`financeLocked: true`).
-- Examinations: the Principal dashboard sends no published results; year copy leaves out the report schemes part.
+| Feature | Still works | Why |
+|---|---|---|
+| Students | student list, profile, search, photo, ID card, documents and guardian details (read); the student's own profile | Fees, certificates and other screens need them |
+| Fees | payment history and receipts; the student's and parent's fee view (it carries the receipts) | H |
+| Fee Setup | none (the admission form's fee preview belongs to Fees' controller and stays open) | |
+| Timetable | a teacher's own lessons; a section's subjects and teachers | Homework and Assessments pick from them |
+| Attendance | a section's roster; "my sections" | Student Leave picks from them |
+| Employees | list, lookups, photos, own profile | names and pickers elsewhere |
+| Transport | view and remove a student's transport | I |
+| Live Tracking | the driver's own record; ending a trip | J |
+
+Inside open endpoints: with Finance locked a sent salary is refused (an omitted one is kept) and the School Admin dashboard sends no expense figures; the Principal dashboard sends no results with Examinations locked; year copy leaves out the fee structures, report schemes, timetables and holidays/events parts of locked features; fee reminders and the setup checklist as in B and C.
+
+## Warnings for the card
+
+- Locking **Timetable** stops teachers posting homework, tests and marks in a new school or a new year.
+- **Fee Setup** is needed for transport billing, and for a new year's fee structures.
+- Locking **Employees** also stops salary changes (they are made on the employee's page).
+- Locking **Students** stops new students everywhere. Locking **Promotion** stops the year rollover. Locking **Student Leaving** means leavers cannot be recorded.
 
 ## Screens
 
@@ -80,7 +105,7 @@ Inside open endpoints, while the feature is locked:
 
 ## Adding or moving something
 
-A new endpoint of a lockable feature needs `[RequireFeature]` (`FeatureLockTests` fails for a mapped controller without it). A new screen needs its route in `features.ts`.
+A new controller needs `[RequireFeature]` or a place on the never-locked list in `FeatureLockTests`. A new screen needs its route in `features.ts`.
 
 ## Known effects of a lock
 

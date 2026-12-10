@@ -83,13 +83,13 @@ namespace smss_api_tests
             }
         }
 
-        private static (FeeReminderService Svc, MemRepo Repo, LineLog<FeeReminderService> Log, FakeFcm Fcm) Make(FixedClock clock, bool dryRun = false)
+        private static (FeeReminderService Svc, MemRepo Repo, LineLog<FeeReminderService> Log, FakeFcm Fcm) Make(FixedClock clock, bool dryRun = false, smss_api_service_layer.@interface.IFeatureAccessService? features = null)
         {
             var repo = new MemRepo();
             var log = new LineLog<FeeReminderService>();
             var fcm = new FakeFcm();
             var students = DispatchProxy.Create<IStudentRepository, StudentStub>();
-            return (new FeeReminderService(repo, students, fcm, clock, Options.Create(new FirebaseOptions { DryRun = dryRun }), log), repo, log, fcm);
+            return (new FeeReminderService(repo, students, fcm, clock, Options.Create(new FirebaseOptions { DryRun = dryRun }), log, features: features), repo, log, fcm);
         }
 
         private static void Enable(MemRepo repo, string school, DateOnly? lastRun = null) =>
@@ -132,6 +132,22 @@ namespace smss_api_tests
                 Assert.DoesNotContain(title, entry.Text);
                 Assert.DoesNotContain(body, entry.Text);
             }
+        }
+
+        [Fact]
+        public async Task NothingIsSentForASchoolWithFeesLocked()
+        {
+            var features = Fake.Of<smss_api_service_layer.@interface.IFeatureAccessService>(new() { ["IsOpenAsync"] = (Func<object?[], object?>)(_ => false) });
+            var (svc, repo, log, _) = Make(new FixedClock(0, 9, 5), features: features);
+            Enable(repo, School);
+            repo.Overdue[School] = new() { new("S1", 1) };
+            repo.Devices[1] = "t1";
+
+            var result = await svc.RunTickAsync(default);
+
+            Assert.Equal((0, 0), (result.SchoolsRun, result.Sent));
+            Assert.Empty(repo.Log);
+            Assert.Empty(log.Info);
         }
 
         [Fact]

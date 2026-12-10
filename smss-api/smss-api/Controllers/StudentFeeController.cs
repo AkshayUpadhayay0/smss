@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -13,6 +14,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Fees)]
     public class StudentFeeController : ControllerBase
     {
         private readonly IStudentFeeService _service;
@@ -29,6 +31,7 @@ namespace smss_api.Controllers
         // GET api/StudentFee/preview?academicYearId=1&classId=2
         // The fee heads a new student of that class + year would get (with the frequencies each may be paid at), for the admission form.
         [HttpGet("preview")]
+        [OpenWhenLocked("the admission forms show the class's fees")]
         public async Task<IActionResult> Preview([FromQuery] long? academicYearId, [FromQuery] long? classId, [FromQuery] DateOnly? startDate, CancellationToken ct)
         {
             if (!User.CanPreviewFees()) return this.Forbidden("Only a School Admin, Accountant, Principal or Admission Staff can preview a class's fees.");

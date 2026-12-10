@@ -17,6 +17,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Homework)]
     public class HomeworkController : ControllerBase
     {
         private readonly IHomeworkService _service;

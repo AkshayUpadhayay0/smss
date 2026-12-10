@@ -49,6 +49,7 @@ namespace smss_api.Controllers
 
         // GET api/Guardians/duplicates   (active guardians that share a phone number, grouped, with a name-similarity flag and their students)
         [HttpGet("duplicates")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Duplicates(CancellationToken ct)
         {
             if (MergeGate(out var school) is { } refused) return refused;
@@ -57,6 +58,7 @@ namespace smss_api.Controllers
 
         // POST api/Guardians/merge/preview   Body: { survivorId, absorbedId }   (changes nothing)
         [HttpPost("merge/preview")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> MergePreview([FromBody] MergeRequestDto request, CancellationToken ct)
         {
             if (MergeGate(out var school) is { } refused) return refused;
@@ -65,6 +67,7 @@ namespace smss_api.Controllers
 
         // POST api/Guardians/merge   Body: { survivorId, absorbedId, confirm: true, reason? }
         [HttpPost("merge")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Merge([FromBody] MergeRequestDto request, CancellationToken ct)
         {
             if (MergeGate(out var school) is { } refused) return refused;
@@ -82,6 +85,7 @@ namespace smss_api.Controllers
 
         // PUT api/Guardians/{guardianId}
         [HttpPut("{guardianId:long}")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Update(long guardianId, [FromBody] GuardianUpdateRequestDto request, CancellationToken ct)
         {
             if (Gate(out var school) is { } refused) return refused;
@@ -99,6 +103,7 @@ namespace smss_api.Controllers
 
         // GET api/Guardians/incomplete?classId=&sectionId=&search=&page=&pageSize=
         [HttpGet("incomplete")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Incomplete([FromQuery] long? classId, [FromQuery] long? sectionId, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
         {
             if (Gate(out var school) is { } refused) return refused;
@@ -107,6 +112,7 @@ namespace smss_api.Controllers
 
         // GET api/Guardians/incomplete/count   (the dashboard tiles)
         [HttpGet("incomplete/count")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> IncompleteCount(CancellationToken ct)
         {
             if (Gate(out var school) is { } refused) return refused;
@@ -115,6 +121,7 @@ namespace smss_api.Controllers
 
         // POST api/Guardians/bulk-whatsapp   Body: { guardianIds: [..] }   (a POST: PATCH is blocked in this environment)
         [HttpPost("bulk-whatsapp")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> BulkWhatsApp([FromBody] BulkWhatsAppRequestDto request, CancellationToken ct)
         {
             if (Gate(out var school) is { } refused) return refused;

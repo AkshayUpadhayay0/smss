@@ -15,7 +15,8 @@ namespace smss_api_service_layer.service
         private const int MaxNamesInDetail = 8;
         private readonly IOnboardingRepository _repo;
         private readonly ILogger<OnboardingService> _logger;
-        public OnboardingService(IOnboardingRepository repo, ILogger<OnboardingService> logger) { _repo = repo; _logger = logger; }
+        private readonly IFeatureAccessService? _features;
+        public OnboardingService(IOnboardingRepository repo, ILogger<OnboardingService> logger, IFeatureAccessService? features = null) { _repo = repo; _logger = logger; _features = features; }
 
         public async Task<ApiResponse<OnboardingStatusDto>> GetStatusAsync(string? schoolId, long callerUserId, CancellationToken ct)
         {
@@ -94,6 +95,10 @@ namespace smss_api_service_layer.service
                                : noFees.Count == 0 ? "Every class has a fee structure."
                                : "Fee structure still needed for: " + Names(noFees) },
             };
+
+            // Fee Setup locked: the school cannot do the fee steps, so they must not keep it from adding students, employees or transport
+            if (_features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.FeeSetup, ct))
+                steps.RemoveAll(s => s.Code == OnboardingSteps.FeeTypes || s.Code == OnboardingSteps.FeeStructure);
 
             var next = steps.FirstOrDefault(s => !s.Done);
             return new OnboardingStatusDto { IsComplete = grandfathered || next == null, NextStep = grandfathered ? null : next, Steps = steps };

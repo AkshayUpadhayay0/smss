@@ -15,6 +15,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
     public class TransportAreasController : ControllerBase
     {
         private readonly ITransportAreaService _service;
@@ -67,6 +68,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
     public class VehiclesController : ControllerBase
     {
         private readonly IVehicleService _service;
@@ -127,6 +129,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
     public class DriversController : ControllerBase
     {
         private readonly IDriverService _service;

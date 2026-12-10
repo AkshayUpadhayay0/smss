@@ -17,6 +17,11 @@ namespace smss_api_service_layer.service
     public class YearCopyService : IYearCopyService
     {
         public static readonly string[] Order = { YearCopyRepository.PartClassesSections, YearCopyRepository.PartFeeStructures, YearCopyRepository.PartSubjects, YearCopyRepository.PartReportSchemes, YearCopyRepository.PartSchedules, YearCopyRepository.PartClassTeachers, YearCopyRepository.PartTimetable, YearCopyRepository.PartHolidaysEvents };
+        private static readonly (string Part, string Feature)[] PartFeatures =
+        {
+            (YearCopyRepository.PartFeeStructures, FeatureCodes.FeeSetup), (YearCopyRepository.PartReportSchemes, FeatureCodes.Examinations),
+            (YearCopyRepository.PartTimetable, FeatureCodes.Timetable), (YearCopyRepository.PartHolidaysEvents, FeatureCodes.Calendar),
+        };
         private static readonly Dictionary<string, string> Labels = new()
         {
             [YearCopyRepository.PartClassesSections] = "Classes and sections (with capacity)",
@@ -63,8 +68,10 @@ namespace smss_api_service_layer.service
                 var unknown = wanted.Where(p => !Order.Contains(p)).ToList();
                 if (unknown.Count > 0) return Result<YearCopyResultDto>(400, $"Unknown part: {string.Join(", ", unknown)}.", null);
                 parts = Order.Where(wanted.Contains).ToList();   // always run in dependency order, whatever order was asked for
-                if (parts.Contains(YearCopyRepository.PartReportSchemes) && _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Examinations, ct))
-                    parts.Remove(YearCopyRepository.PartReportSchemes);   // Examinations locked: left out, the other parts are copied
+                // the parts of a locked feature are left out; the others are copied
+                if (_features != null)
+                    foreach (var (part, feature) in PartFeatures)
+                        if (parts.Contains(part) && !await _features.IsOpenAsync(schoolId, feature, ct)) parts.Remove(part);
                 if (!preview && !req.Confirm) return Result<YearCopyResultDto>(400, "Confirm the copy to run it (confirm = true). A preview needs no confirm.", null);
                 if (req.FeeIncreasePercent is < 0 or > 100) return Result<YearCopyResultDto>(400, "The increase must be between 0 and 100 percent.", null);
                 if (sourceYearId == targetYearId) return Result<YearCopyResultDto>(400, "The source and the target must be different academic years.", null);

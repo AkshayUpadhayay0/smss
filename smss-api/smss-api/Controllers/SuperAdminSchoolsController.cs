@@ -36,6 +36,24 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
+        // POST api/superadmin/schools/{schoolId}/features/reset   Body: { featureCode }   ("Use default"; audited as RESET)
+        [HttpPost("{schoolId}/features/reset")]
+        public async Task<IActionResult> ResetFeature(string schoolId, [FromBody] ResetSchoolFeatureRequest request, CancellationToken ct)
+        {
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            var response = await _features.ResetAsync(schoolId, request, userId, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
+        // POST api/superadmin/schools/{schoolId}/features/all   Body: { action: UNLOCK_ALL | LOCK_ALL | TRIAL_ALL, enabledUntil? }   (one audit row per feature changed)
+        [HttpPost("{schoolId}/features/all")]
+        public async Task<IActionResult> ChangeAllFeatures(string schoolId, [FromBody] ChangeAllSchoolFeaturesRequest request, CancellationToken ct)
+        {
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            var response = await _features.ChangeAllAsync(schoolId, request, userId, ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
         // POST api/superadmin/schools/{schoolId}/website-visibility   Body: { show: true | false }
         [HttpPost("{schoolId}/website-visibility")]
         public async Task<IActionResult> SetWebsiteVisibility(string schoolId, [FromBody] SetWebsiteVisibilityRequest request, CancellationToken ct)

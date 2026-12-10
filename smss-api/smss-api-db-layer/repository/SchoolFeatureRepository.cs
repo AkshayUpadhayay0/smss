@@ -21,26 +21,30 @@ namespace smss_api_db_layer.repository
 
         public Task<bool> SchoolExistsAsync(string schoolId, CancellationToken ct) => _db.Schools.AsNoTracking().AnyAsync(s => s.SchoolId == schoolId, ct);
 
-        public async Task UnlockAsync(string schoolId, long featureId, DateOnly? enabledUntil, long userId, CancellationToken ct)
+        public async Task ApplyAsync(string schoolId, IReadOnlyList<FeatureChange> changes, long userId, CancellationToken ct)
         {
+            if (changes.Count == 0) return;
             var now = DateTime.UtcNow;
-            var row = await _db.SchoolFeatures.FirstOrDefaultAsync(g => g.SchoolId == schoolId && g.FeatureId == featureId, ct);
-            if (row == null) _db.SchoolFeatures.Add(row = new TbSchoolFeature { SchoolId = schoolId, FeatureId = featureId, CreatedAt = now });
-            row.EnabledUntil = enabledUntil;
-            row.UpdatedBy = userId;
-            row.UpdatedAt = now;
-            _db.SchoolFeatureAudit.Add(new TbSchoolFeatureAudit { SchoolId = schoolId, FeatureId = featureId, Action = "UNLOCK", EnabledUntil = enabledUntil, ChangedBy = userId, ChangedAt = now });
+            var rows = await _db.SchoolFeatures.Where(g => g.SchoolId == schoolId).ToDictionaryAsync(g => g.FeatureId, ct);
+            foreach (var change in changes)
+            {
+                rows.TryGetValue(change.FeatureId, out var row);
+                if (change.IsEnabled is not { } enabled)
+                {
+                    if (row != null) _db.SchoolFeatures.Remove(row);
+                }
+                else
+                {
+                    if (row == null) _db.SchoolFeatures.Add(row = new TbSchoolFeature { SchoolId = schoolId, FeatureId = change.FeatureId, CreatedAt = now });
+                    row.IsEnabled = enabled;
+                    row.EnabledUntil = change.EnabledUntil;
+                    row.UpdatedBy = userId;
+                    row.UpdatedAt = now;
+                }
+                var action = change.IsEnabled switch { true => "UNLOCK", false => "LOCK", null => "RESET" };
+                _db.SchoolFeatureAudit.Add(new TbSchoolFeatureAudit { SchoolId = schoolId, FeatureId = change.FeatureId, Action = action, EnabledUntil = change.EnabledUntil, ChangedBy = userId, ChangedAt = now });
+            }
             await _db.SaveChangesAsync(ct);
-        }
-
-        public async Task<bool> LockAsync(string schoolId, long featureId, long userId, CancellationToken ct)
-        {
-            var row = await _db.SchoolFeatures.FirstOrDefaultAsync(g => g.SchoolId == schoolId && g.FeatureId == featureId, ct);
-            if (row == null) return false;
-            _db.SchoolFeatures.Remove(row);
-            _db.SchoolFeatureAudit.Add(new TbSchoolFeatureAudit { SchoolId = schoolId, FeatureId = featureId, Action = "LOCK", ChangedBy = userId, ChangedAt = DateTime.UtcNow });
-            await _db.SaveChangesAsync(ct);
-            return true;
         }
     }
 }

@@ -15,6 +15,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Students)]
     public class AdmissionController : ControllerBase
     {
         private readonly IAdmissionService _service;

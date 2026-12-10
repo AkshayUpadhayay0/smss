@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Timetable)]
     public class TimetablesController : ControllerBase
     {
         private readonly ITimetableVersionService _versions;

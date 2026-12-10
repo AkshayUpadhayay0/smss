@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -15,6 +16,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Attendance)]
     public class AttendanceController : ControllerBase
     {
         private readonly IAttendanceService _service;
@@ -46,6 +48,7 @@ namespace smss_api.Controllers
 
         // GET api/Attendance/section/{sectionId}?date=2026-10-22   (date optional: today) - the roster with each student's mark, or unmarked
         [HttpGet("section/{sectionId:long}")]
+        [OpenWhenLocked("the class roster: Student Leave and other screens pick students from it")]
         public async Task<IActionResult> GetSection(long sectionId, [FromQuery] DateOnly? date, CancellationToken ct)
         {
             if (!TryUser(out var userId)) return Unauthorized();
@@ -111,6 +114,7 @@ namespace smss_api.Controllers
 
         // GET api/Attendance/my-sections   (the sections the caller can mark today: a teacher's own; a School Admin's: all active ones)
         [HttpGet("my-sections")]
+        [OpenWhenLocked("the sections a teacher works with: Student Leave uses the list")]
         public async Task<IActionResult> GetMySections(CancellationToken ct)
         {
             if (!TryUser(out var userId)) return Unauthorized();

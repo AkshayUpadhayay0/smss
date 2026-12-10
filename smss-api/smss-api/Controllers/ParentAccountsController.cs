@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,6 +38,7 @@ namespace smss_api.Controllers
 
         // POST api/ParentAccounts/{guardianId}/resend   a new set-password link (3 resends per 24 hours)
         [HttpPost("{guardianId:long}/resend")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Resend(long guardianId, CancellationToken ct)
         {
             if (Gate(User.CanManageApplications(), "Only the School Admin, Principal or Admission Staff can resend a parent link.", out var school, out var user) is { } refused) return refused;
@@ -45,6 +47,7 @@ namespace smss_api.Controllers
 
         // POST api/ParentAccounts/{guardianId}/reset   the School Admin's reset: sends a reset link (the admin never sees or sets a password)
         [HttpPost("{guardianId:long}/reset")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Reset(long guardianId, CancellationToken ct)
         {
             if (Gate(User.IsSchoolAdmin(), "Only the School Admin can reset a parent's password.", out var school, out var user) is { } refused) return refused;
@@ -53,6 +56,7 @@ namespace smss_api.Controllers
 
         // GET api/ParentAccounts/bulk/preview   how many guardians the next run would create (School Admin)
         [HttpGet("bulk/preview")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> BulkPreview(CancellationToken ct)
         {
             if (Gate(User.IsSchoolAdmin(), "Only the School Admin can create parent accounts in bulk.", out var school, out _) is { } refused) return refused;
@@ -61,6 +65,7 @@ namespace smss_api.Controllers
 
         // POST api/ParentAccounts/bulk/create   { confirmSchoolHoldsParentConsent: true }   at most 100 per run (School Admin)
         [HttpPost("bulk/create")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> BulkCreate([FromBody] BulkParentAccountRequest request, CancellationToken ct)
         {
             if (Gate(User.IsSchoolAdmin(), "Only the School Admin can create parent accounts in bulk.", out var school, out var user) is { } refused) return refused;

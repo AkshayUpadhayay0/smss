@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -11,6 +12,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Leave)]
     public class LeaveTypeController : ControllerBase
     {
         private readonly ILeaveTypeService _service;
@@ -31,6 +33,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Leave)]
     public class EmployeeLeaveController : ControllerBase
     {
         private readonly IEmployeeLeaveService _service;
@@ -85,6 +88,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Leave)]
     public class StudentLeaveController : ControllerBase
     {
         private readonly IStudentLeaveService _service;

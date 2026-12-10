@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
     public class StudentTransportController : ControllerBase
     {
         private readonly IStudentTransportService _service;
@@ -23,6 +25,7 @@ namespace smss_api.Controllers
 
         // GET api/StudentTransport/{studentId}?academicYearId=   (default: the current academic year)
         [HttpGet("{studentId:length(1,20)}")]
+        [OpenWhenLocked("needed to remove a student's transport")]
         public async Task<IActionResult> Get(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view a student's transport.");
@@ -40,6 +43,7 @@ namespace smss_api.Controllers
 
         // POST api/StudentTransport/{studentId}/remove?academicYearId=   (POST, not DELETE: it is a soft delete, and PATCH is blocked in this environment)
         [HttpPost("{studentId:length(1,20)}/remove")]
+        [OpenWhenLocked("removing transport stays possible, so billing can be stopped")]
         public async Task<IActionResult> Remove(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
@@ -58,6 +62,7 @@ namespace smss_api.Controllers
 
         // POST api/StudentTransport/{studentId}/preview-remove?academicYearId=
         [HttpPost("{studentId:length(1,20)}/preview-remove")]
+        [OpenWhenLocked("removing transport stays possible, so billing can be stopped")]
         public async Task<IActionResult> PreviewRemove(string studentId, [FromQuery] long? academicYearId, CancellationToken ct)
         {
             if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's transport.");
@@ -70,6 +75,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/TransportBilling")]
     [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
     public class TransportBillingController : ControllerBase
     {
         private readonly ITransportBillingActionsService _service;
@@ -124,6 +130,7 @@ namespace smss_api.Controllers
     [ApiController]
     [Route("api/Transport")]
     [Authorize]
+    [RequireFeature(FeatureCodes.LiveTracking)]
     public class StudentBusController : ControllerBase
     {
         private readonly IStudentTransportService _service;

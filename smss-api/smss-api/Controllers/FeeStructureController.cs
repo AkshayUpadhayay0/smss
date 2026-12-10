@@ -1,3 +1,4 @@
+using smss_api_service_layer.helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using smss_api.Helpers;
@@ -11,6 +12,7 @@ namespace smss_api.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
+    [RequireFeature(FeatureCodes.FeeSetup)]
     public class FeeStructureController : ControllerBase
     {
         private readonly IFeeStructureService _service;

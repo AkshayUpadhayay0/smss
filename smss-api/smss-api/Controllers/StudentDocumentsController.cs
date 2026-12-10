@@ -52,6 +52,7 @@ namespace smss_api.Controllers
 
         // GET api/StudentDocuments/pending?classId=&sectionId=&search=
         [HttpGet("pending")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Pending([FromQuery] long? classId, [FromQuery] long? sectionId, [FromQuery] string? search, CancellationToken ct)
         {
             if (!User.CanManageApplications()) return Respond(403, ManageRefusal);
@@ -61,6 +62,7 @@ namespace smss_api.Controllers
 
         // GET api/StudentDocuments/pending/count   (the dashboard tiles)
         [HttpGet("pending/count")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> PendingCount(CancellationToken ct)
         {
             if (!User.CanManageApplications()) return Respond(403, ManageRefusal);
@@ -71,6 +73,7 @@ namespace smss_api.Controllers
         // POST api/StudentDocuments/{studentId}/upload   (multipart/form-data: file, documentTypeId, remarks?)
         [HttpPost("{studentId}/upload")]
         [RequestSizeLimit(DocumentRules.MaxRequestBytes)]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Upload(string studentId, IFormFile? file, [FromForm] long? documentTypeId, [FromForm] string? remarks, CancellationToken ct)
         {
             if (!User.CanManageApplications()) return Respond(403, ManageRefusal);
@@ -84,6 +87,7 @@ namespace smss_api.Controllers
 
         // POST api/StudentDocuments/{studentId}/waive   Body: { documentTypeId, reason }
         [HttpPost("{studentId}/waive")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Waive(string studentId, [FromBody] WaiveStudentDocumentRequestDto request, CancellationToken ct)
         {
             if (!User.CanManageApplications()) return Respond(403, ManageRefusal);
@@ -94,6 +98,7 @@ namespace smss_api.Controllers
 
         // POST api/StudentDocuments/{studentId}/{documentId}/void   Body (optional): { reason }   (a POST: PATCH is blocked in this environment)
         [HttpPost("{studentId}/{documentId:long}/void")]
+        [RequireFeature(FeatureCodes.Students)]
         public async Task<IActionResult> Void(string studentId, long documentId, [FromBody] VoidStudentDocumentRequestDto? request, CancellationToken ct)
         {
             if (!User.CanManageApplications()) return Respond(403, ManageRefusal);

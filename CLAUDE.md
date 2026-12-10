@@ -258,8 +258,8 @@ The transactions list and cash book are ONE query over the source tables (`Schoo
 Stage 6 (script 36, `Docs/smss-fin-s6-refunds-RUN-ME.sql`): a fee refund (`tb_fee_refunds`, `RFD-` voucher) is its own money-out entry linked to a payment; School Admin only to record or void, never above the payment total minus its Active refunds, and it never changes the payment, allocations, receipt or dues. A payment with an Active refund cannot be voided; a fee receipt dated in an earlier month is voided by a School Admin only (`VoidPaymentAsync(..., isSchoolAdmin)`: the one change to the fee write path). Refunds are one more branch of `SchoolLedgerRepository`; salary slips print the snapshot on `tb_salary_payments`.
 Reports (`reports/summary`) take a whole financial or academic year only, and give the Principal totals and nothing else: never add a date range or a breakdown for that role.
 
-## Per-school feature lock (script 38, `Docs/feature-lock-design.md`)
-Examinations, Finance, Inventory, Promotion, Student Leaving, Change Section and Transfer Certificates can be locked per school (Super Admin, school profile); Fees and Fee Setup never. Every endpoint of those carries `[RequireFeature("CODE")]` and every screen's route is in `smss-web/src/app/core/config/features.ts`. Locking deletes no data.
+## Per-school feature lock (scripts 38 and 39, `Docs/feature-lock-design.md`)
+Every school module except Dashboard, School Profile and School Setup can be locked per school (Super Admin, school profile). A new API controller needs `[RequireFeature("CODE")]` or a place on the never-locked list in `FeatureLockTests`; every lockable screen's route belongs in `smss-web/src/app/core/config/features.ts`. Locking deletes no data.
 
 ## Production checklist (every new environment)
 - `Cors:AllowedOrigins` includes the website origin(s) (e.g. `https://smss-erp.digital`, plus `www` if used); the API refuses to start without any outside Development. Env: `Cors__AllowedOrigins__0`, `__1`, ...
