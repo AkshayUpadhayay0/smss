@@ -202,7 +202,8 @@
 
 .item {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) auto;
+  // every row is its own grid, so no column may size to its content (the last one holds the Edit button, or nothing): that would put the rows out of line
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 5.5rem;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -217,6 +218,10 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  .dues {
+    padding-left: var(--space-4);
   }
 
   .act {
@@ -314,6 +319,10 @@ table.refunds {
 
     .num {
       text-align: left;
+    }
+
+    .dues {
+      padding-left: 0;
     }
 
     // every value gets its label back (the header row is hidden)

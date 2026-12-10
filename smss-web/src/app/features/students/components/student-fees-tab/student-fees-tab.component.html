@@ -110,7 +110,7 @@
                     <span role="columnheader" class="num">Year total</span>
                     <span role="columnheader" class="num">Paid</span>
                     <span role="columnheader" class="num">Outstanding</span>
-                    <span role="columnheader">Installments</span>
+                    <span role="columnheader" class="dues">Installments</span>
                     @if (canConfigure()) {
                       <span role="columnheader" class="act"><span class="sr-only">Actions</span></span>
                     }
@@ -123,6 +123,9 @@
                           <small data-source="transport">Transport@if (row.areaName) { · {{ row.areaName }} }</small>
                         }
                         <small>{{ row.netAmount }}@if (row.applicable !== 'Yes') { · does not apply }</small>
+                        @if (row.isTransport && canConfigure()) {
+                          <small data-note="transport-card">Change it on the Transport card (Profile tab)</small>
+                        }
                       </span>
                       <span role="cell" data-label="Billing &amp; plan">
                         {{ row.frequencyName }}
@@ -131,15 +134,13 @@
                       <span role="cell" class="num" data-label="Year total">{{ row.annualNet }}</span>
                       <span role="cell" class="num" data-label="Paid">{{ row.paid }}</span>
                       <span role="cell" class="num" data-label="Outstanding">{{ row.outstanding }}</span>
-                      <span role="cell" data-label="Installments">
+                      <span role="cell" class="dues" data-label="Installments">
                         {{ row.dues }}
                         <small>next due {{ row.nextDue }}</small>
                       </span>
                       @if (canConfigure()) {
                         <span role="cell" class="act">
-                          @if (row.isTransport) {
-                            <small data-note="transport-card">Change it on the Transport card (Profile tab)</small>
-                          } @else {
+                          @if (!row.isTransport) {
                             <app-button variant="secondary" size="sm" aria-label="Change installment plan or applicability" title="Edit" [disabled]="busy()" (click)="openEdit(row)">
                               <app-icon name="pencil" [size]="14" />Edit
                             </app-button>
