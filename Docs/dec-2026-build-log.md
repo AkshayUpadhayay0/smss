@@ -53,3 +53,5 @@ Script 37 (`Docs/smss-transport-billing-RUN-ME.sql`), protected Transport fee ty
 
 ## 9 Dec 2026: transport fee billing, T3 + T4
 Student Transport card with previews, Areas page fee / frequency / due day and the fee-change dialog, "Bill existing assignments", promotion preview count and total, `TransportBillingController`. Design decisions unchanged: Docs/transport-fee-billing-design.md. Not built yet by decision: the months-billed setting page and the reasoned cancel of past-due transport dues. Script 37's history CHECK now also allows REPRICED and BILLED (script 37 was still scratch-only).
+
+- 10 Dec 2026: `PUT /api/TransportAreas/{id}` now refuses a fee change (400, pointing to the previewed "Change fee" action); create still takes the first fee. Added `smss-api/check-applied-scripts.sql` (read only: scripts 31 to 37). Script 37 now widens the history event check on a database that ran its first copy.

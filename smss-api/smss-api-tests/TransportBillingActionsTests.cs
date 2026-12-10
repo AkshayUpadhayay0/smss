@@ -21,7 +21,7 @@ namespace smss_api_tests
         private const long Admin = TaxDb.UserA;
         private static DateOnly Today => smss_api_service_layer.helper.SchoolClock.Today();
 
-        private static TransportBillingActionsService Actions(TaxDb db)
+        internal static TransportBillingActionsService Actions(TaxDb db)
         {
             var c = db.Ctx();
             return new TransportBillingActionsService(new StudentTransportRepository(c), T.Billing(db, c), TimeProvider.System, NullLogger<TransportBillingActionsService>.Instance);

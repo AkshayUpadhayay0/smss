@@ -246,7 +246,24 @@ namespace smss_api_tests
             var (svc, s) = Make();
             var north = s.AddArea(A, "North"); s.AddArea(A, "South");
             Assert.Equal(409, (await svc.UpdateAsync(A, north.AreaId, Req("south"), default)).StatusCode);
-            Assert.Equal(200, (await svc.UpdateAsync(A, north.AreaId, Req("North", 900), default)).StatusCode);
+            Assert.Equal(200, (await svc.UpdateAsync(A, north.AreaId, Req("North", 500), default)).StatusCode);
+        }
+
+        [Fact]
+        public async Task Update_RefusesAFeeChange_AndSavesNothing_WhileCreateTakesTheFirstFee()
+        {
+            var (svc, s) = Make();
+            Assert.Equal(900m, (await svc.CreateAsync(A, Req("East", 900), default)).Data!.TransportFee);
+            var north = s.AddArea(A, "North", fee: 500);
+            foreach (var fee in new[] { 900m, 0m, 500.01m })
+            {
+                var r = await svc.UpdateAsync(A, north.AreaId, Req("Renamed", fee), default);
+                Assert.Equal(400, r.StatusCode);
+                Assert.Contains("\"Change fee\"", r.Message);
+            }
+            Assert.Equal(("North", 500m), (north.AreaName, north.TransportFee));
+            Assert.Equal(200, (await svc.UpdateAsync(A, north.AreaId, Req("Renamed", 500.004m), default)).StatusCode);   // the same fee once rounded to paise
+            Assert.Equal(("Renamed", 500m), (north.AreaName, north.TransportFee));
         }
 
         [Fact]

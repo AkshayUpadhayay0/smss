@@ -201,6 +201,19 @@ CREATE TABLE IF NOT EXISTS public.tb_student_transport_history (
 );
 CREATE INDEX IF NOT EXISTS idx_tb_student_transport_history_student ON public.tb_student_transport_history (school_id, student_id, academic_year_id);
 
+-- A database that ran the first (T1) copy of this script has the history table with the shorter event list: widen it (this one step also runs when ALREADY MIGRATED).
+DO $tb37e$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.tb_student_transport_history'::regclass AND conname = 'chk_tb_student_transport_history_event'
+               AND pg_get_constraintdef(oid) NOT LIKE '%BILLED%') THEN
+        ALTER TABLE public.tb_student_transport_history DROP CONSTRAINT chk_tb_student_transport_history_event;
+        ALTER TABLE public.tb_student_transport_history ADD CONSTRAINT chk_tb_student_transport_history_event
+            CHECK (event_type IN ('ASSIGN', 'REACTIVATE', 'CHANGE_AREA', 'STOP', 'OVERRIDE_SET', 'OVERRIDE_CLEAR', 'REPRICED', 'BILLED'));
+        RAISE NOTICE 'UPGRADED: the transport history now also allows the events REPRICED and BILLED';
+    END IF;
+END
+$tb37e$;
+
 CREATE TABLE IF NOT EXISTS public.tb_transport_area_fee_changes (
     change_id          bigint        GENERATED ALWAYS AS IDENTITY,
     school_id          varchar(100)  NOT NULL,

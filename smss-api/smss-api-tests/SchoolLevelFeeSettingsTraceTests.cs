@@ -33,8 +33,8 @@ namespace smss_api_tests
         }
 
         /// <summary>
-        /// Rewritten on purpose when transport billing arrived (Docs/transport-fee-billing-design.md): the fee is LOCKED on each student's assignment, so editing the area fee still touches no stored fee row
-        /// of an assigned student, no structure and no payment, but the NEXT assignment to that area is priced at the new fee. (Applying a change to students already assigned is the later, previewed action.)
+        /// Rewritten on purpose when transport billing arrived (Docs/transport-fee-billing-design.md): the fee is LOCKED on each student's assignment, so a new area fee ("new assignments only") touches no stored
+        /// fee row of an assigned student, no structure and no payment, but the NEXT assignment to that area is priced at it. Editing the area can no longer change the fee at all.
         /// </summary>
         [DbFact]
         public async Task ChangingATransportAreaFee_LeavesAssignedStudentsAndEveryStoredRowAlone_AndOnlyPricesTheNextAssignment()
@@ -49,7 +49,10 @@ namespace smss_api_tests
             var before = Stored(db, w.School);
 
             var svc = new TransportAreaService(new TransportAreaRepository(db.Ctx()), NullLogger<TransportAreaService>.Instance);
-            var r = await svc.UpdateAsync(w.School, area, new TransportAreaRequest { AreaName = "North", TransportFee = 999 }, default);
+            var refused = await svc.UpdateAsync(w.School, area, new TransportAreaRequest { AreaName = "North", TransportFee = 999 }, default);
+            Assert.Equal((400, TransportAreaService.FeeChangeRefused), (refused.StatusCode, refused.Message));
+            Assert.Equal(500m, db.Scalar<decimal>($"select transport_fee from tb_transport_areas where area_id={area}"));
+            var r = await TransportBillingActionsTests.Actions(db).ApplyAreaFeeChangeAsync(w.School, area, new AreaFeeChangeRequest { NewFee = 999, ExpectedCurrentFee = 500, Confirm = true }, TaxDb.UserA, default);
 
             Assert.True(r.Status, r.Message);
             Assert.Equal(999m, db.Scalar<decimal>($"select transport_fee from tb_transport_areas where area_id={area}"));

@@ -87,6 +87,9 @@ namespace smss_api_service_layer.service
                 // the name only has to be unique among ACTIVE areas, so an inactive area's name is checked when it is reactivated
                 if (area.StatusId == activeId && await _repo.ActiveNameTakenAsync(schoolId, name, activeId.Value, areaId, ct))
                     return Result<TransportAreaDto>(409, $"An active area named '{name}' already exists.", null);
+                // an area gets its fee when it is created; after that only the previewed, audited action changes it
+                if (RoundMoney(req.TransportFee!.Value) != area.TransportFee)
+                    return Result<TransportAreaDto>(400, FeeChangeRefused, null);
 
                 Apply(area, req);
                 area.UpdatedAt = DateTime.UtcNow;
@@ -137,11 +140,15 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------------------------------------------------------- helpers
+        public const string FeeChangeRefused = "The fee can't be changed here and nothing was saved. Use the previewed \"Change fee\" action (edit the area on the Transport Areas page and enter the new fee): it shows who is affected before anything changes.";
+
+        private static decimal RoundMoney(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
         private static void Apply(TbTransportArea a, TransportAreaRequest r)
         {
             a.AreaName = r.AreaName!.Trim();
             a.DistanceKm = r.DistanceKm == null ? null : Math.Round(r.DistanceKm.Value, 2, MidpointRounding.AwayFromZero);
-            a.TransportFee = Math.Round(r.TransportFee!.Value, 2, MidpointRounding.AwayFromZero);
+            a.TransportFee = RoundMoney(r.TransportFee!.Value);
             a.Remarks = Clean(r.Remarks);
         }
 
