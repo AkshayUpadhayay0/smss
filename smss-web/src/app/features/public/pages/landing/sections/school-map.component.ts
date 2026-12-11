@@ -4,10 +4,16 @@ import { MAP_CONFIG } from '../../../../../core/config/map.config';
 import { LEAFLET_LOADER } from '../../../../../core/utils/leaflet-loader';
 import { PublicSiteService } from '../../../services/public-site.service';
 
+/** A location pin drawn inline (no image file to load); its tip is the school's position. */
+const PIN_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="40" viewBox="0 0 28 40" aria-hidden="true">' +
+  '<path d="M14 1C6.8 1 1 6.8 1 14c0 9.5 13 25 13 25s13-15.5 13-25C27 6.8 21.2 1 14 1z" fill="#dc2626" stroke="#fff" stroke-width="2"/>' +
+  '<circle cx="14" cy="14" r="5" fill="#fff"/></svg>';
+
 /**
- * The home page's map of India with one red marker per school that agreed to appear: no names, no popups, nothing to click.
+ * The home page's map of India with one red location pin per school that agreed to appear: no names, no popups, nothing to click.
  * Browser only, and only when the section comes near the screen, so a visitor who never scrolls there asks the tile server for nothing
- * (OpenStreetMap tile usage policy, see map.config.ts). If anything fails the map stays empty; the rest of the page is untouched.
+ * (tiles and their terms: see map.config.ts). If anything fails the map stays empty; the rest of the page is untouched.
  */
 @Component({
   selector: 'app-school-map',
@@ -15,7 +21,7 @@ import { PublicSiteService } from '../../../services/public-site.service';
   template: `
     <div class="map" #map role="region" aria-label="Map of India with a marker for each school that agreed to appear"></div>
     @if (shown() > 0) {
-      <p class="caption">Each red marker is a school that agreed to appear here.</p>
+      <p class="caption">Each red pin is a school that agreed to appear here.</p>
     }
   `,
   styles: `
@@ -62,7 +68,11 @@ export class SchoolMapComponent {
       const map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, minZoom: 3, maxZoom: MAP_CONFIG.publicMaxZoom });
       this.destroyRef.onDestroy(() => map.remove());
       map.fitBounds(MAP_CONFIG.indiaBounds);
-      L.tileLayer(MAP_CONFIG.tileUrl, { attribution: MAP_CONFIG.attribution, maxZoom: MAP_CONFIG.publicMaxZoom }).addTo(map);
+      MAP_CONFIG.publicLayers.forEach((url, i) =>
+        L.tileLayer(url, { attribution: i === 0 ? MAP_CONFIG.publicAttribution : undefined, maxZoom: MAP_CONFIG.publicMaxZoom }).addTo(map),
+      );
+      // its own class name replaces Leaflet's default white box around a div icon
+      const pin = L.divIcon({ className: 'school-pin', html: PIN_SVG, iconSize: [28, 40], iconAnchor: [14, 40] });
 
       this.service
         .schoolMap()
@@ -70,7 +80,7 @@ export class SchoolMapComponent {
         .subscribe({
           next: (points) => {
             for (const p of points ?? []) {
-              L.circleMarker([p.latitude, p.longitude], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#dc2626', fillOpacity: 1, interactive: false }).addTo(map);
+              L.marker([p.latitude, p.longitude], { icon: pin, interactive: false, keyboard: false }).addTo(map);
             }
             this.shown.set(points?.length ?? 0);
           },

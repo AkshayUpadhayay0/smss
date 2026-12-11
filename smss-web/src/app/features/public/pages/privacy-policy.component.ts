@@ -155,7 +155,8 @@ export const PRIVACY_TOC: TocEntry[] = [
         <p>The service providers and third-party services involved are:</p>
         <ul>
           <li><strong>Google Firebase Cloud Messaging</strong>, which delivers push notifications. Google receives your device's notification token and the notification text.</li>
-          <li><strong>OpenStreetMap</strong>, which supplies the map pictures for the map of schools on our website's home page and for the student's "Where is my bus" screen. Your browser or device requests map tiles from the OpenStreetMap servers, which therefore receive its IP address and the map area being viewed. The bus's exact position is not sent to OpenStreetMap; it is drawn on the map inside the app.</li>
+          <li><strong>Esri</strong>, which supplies the satellite pictures, roads and place names for the map of schools on our website's home page. When that map comes into view, your browser requests them from Esri's servers, which therefore receive its IP address and the map area being viewed.</li>
+          <li><strong>OpenStreetMap</strong>, which supplies the map pictures for the student's "Where is my bus" screen. Your browser or device requests map tiles from the OpenStreetMap servers, which therefore receive its IP address and the map area being viewed. The bus's exact position is not sent to OpenStreetMap; it is drawn on the map inside the app.</li>
           <li><strong>Google Fonts</strong>, which supplies the website's typeface. Your browser fetches it from Google, which receives its IP address.</li>
           <li><strong>Hosting and email providers</strong>, which store the data and send the emails the platform sends, such as sign-in details to a school.</li>
         </ul>

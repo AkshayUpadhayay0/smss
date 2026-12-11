@@ -13,7 +13,7 @@ const ok = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data
 
 describe('LandingComponent', () => {
   let http: HttpTestingController;
-  let markers: { at: unknown; options: { interactive?: boolean; fillColor?: string } }[];
+  let markers: { at: unknown; options: { interactive?: boolean; keyboard?: boolean; icon?: { html: string; iconAnchor: number[] } } }[];
   let tiles: { url: string; attribution?: string }[];
   let popups: number;
 
@@ -23,7 +23,8 @@ describe('LandingComponent', () => {
       Browser: { mobile: false },
       map: () => map,
       tileLayer: (url: string, o: { attribution?: string }) => ({ addTo: () => void tiles.push({ url, attribution: o.attribution }) }),
-      circleMarker: (at: unknown, options: object) => ({
+      divIcon: (o: object) => o,
+      marker: (at: unknown, options: object) => ({
         addTo: () => void markers.push({ at, options }),
         bindPopup: () => void popups++,
         bindTooltip: () => void popups++,
@@ -89,13 +90,16 @@ describe('LandingComponent', () => {
     expect(el(f).querySelector('[data-trial]')).toBeNull();
   });
 
-  it('draws one red marker per point, nothing clickable, on the configured tiles with attribution', async () => {
+  it('draws one red location pin per point, nothing clickable, on the hybrid layers with attribution', async () => {
     const f = await open();
     http.expectOne(MAP).flush(ok([{ latitude: 30.316, longitude: 78.032 }, { latitude: 26.847, longitude: 80.946 }]));
     f.detectChanges();
-    expect(tiles).toEqual([{ url: MAP_CONFIG.tileUrl, attribution: MAP_CONFIG.attribution }]);
+    expect(tiles.map((t) => t.url)).toEqual([...MAP_CONFIG.publicLayers]);
+    expect(tiles.map((t) => t.attribution)).toEqual([MAP_CONFIG.publicAttribution, undefined, undefined]);
     expect(markers.map((m) => m.at)).toEqual([[30.316, 78.032], [26.847, 80.946]]);
-    expect(markers.every((m) => m.options.interactive === false && m.options.fillColor === '#dc2626')).toBe(true);
+    expect(markers.every((m) => m.options.interactive === false && m.options.keyboard === false)).toBe(true);
+    // the pin's tip, not its middle, sits on the school
+    expect(markers.every((m) => m.options.icon!.html.includes('#dc2626') && String(m.options.icon!.iconAnchor) === '14,40')).toBe(true);
     expect(popups).toBe(0);
   });
 
@@ -104,6 +108,6 @@ describe('LandingComponent', () => {
     http.expectOne(MAP).flush('down', { status: 500, statusText: 'x' });
     f.detectChanges();
     expect(markers).toEqual([]);
-    expect(text(f)).not.toContain('Each red marker');
+    expect(text(f)).not.toContain('Each red pin');
   });
 });

@@ -78,6 +78,7 @@ describe('PrivacyPolicyComponent', () => {
       "Children's privacy",
       'Google Firebase Cloud Messaging',
       'OpenStreetMap',
+      'Esri',
       'Google Fonts',
     ])
       expect(text).toContain(needle);

@@ -83,7 +83,7 @@ Restart the API after changing settings.
 
 ## 6. After deploying
 - **Production schools start hidden:** `show_on_website` is FALSE for every school. Switch a school on only after it has agreed, through Registered Schools, Edit school, "Website listing" (do not edit the column with SQL: the toggle also refreshes the API's 5-minute cache). The dev database has one school (Little Angels School) switched on for testing; the production database does not.
-- `GET https://<api>/api/public/school-map` returns `{"status":true,...,"data":[]}` with CORS for your site origin. A red marker appears on the home page map for each Active school that has latitude and longitude and that a Super Admin has switched on (Registered Schools, Edit school, "Website map").
+- `GET https://<api>/api/public/school-map` returns `{"status":true,...,"data":[]}` with CORS for your site origin. A red location pin appears on the home page map (satellite tiles from Esri, no key) for each Active school that has latitude and longitude and that a Super Admin has switched on (Registered Schools, Edit school, "Website map").
 - Submit a test enquiry; sign in as the Super Admin and open Enquiries.
 - Open the driver app, accept the disclosure, start and end a duty with a throwaway driver (never a real driver).
 - Confirm `Bootstrap__Enabled` is `false` and the committed secrets are NOT the ones in use.
