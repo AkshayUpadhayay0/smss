@@ -65,7 +65,7 @@ export class SchoolMapComponent {
       const L = await this.loader();
       if (this.destroyed) return;
       // No wheel zoom and, on touch screens, no dragging: scrolling the page must not get caught in the map. The zoom buttons stay.
-      const map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, minZoom: 3, maxZoom: MAP_CONFIG.publicMaxZoom });
+      const map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, minZoom: 5, maxZoom: MAP_CONFIG.publicMaxZoom });
       this.destroyRef.onDestroy(() => map.remove());
       map.fitBounds(MAP_CONFIG.indiaBounds);
       MAP_CONFIG.publicLayers.forEach((url, i) =>
