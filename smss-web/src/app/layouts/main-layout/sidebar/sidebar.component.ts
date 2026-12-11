@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { FeatureService } from '../../../core/services/feature.service';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { EnquiryService } from '../../../features/enquiries/services/enquiry.service';
+import { SchoolRegistrationRequestService } from '../../../features/school-registrations/services/school-registration-request.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { NAV_ITEMS, NavItem, visibleNav, withoutRoutes } from '../nav.config';
@@ -23,6 +24,7 @@ export class SidebarComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly enquiries = inject(EnquiryService);
+  private readonly registrations = inject(SchoolRegistrationRequestService);
   private readonly onboarding = inject(OnboardingService);
   private readonly features = inject(FeatureService);
 
@@ -60,7 +62,8 @@ export class SidebarComponent {
 
   /** Count shown next to a menu item that has a `badge` (0 hides it). */
   protected badgeCount(item: NavItem): number {
-    return item.badge === 'newEnquiries' ? (this.enquiries.summary()?.new ?? 0) : 0;
+    if (item.badge === 'newEnquiries') return this.enquiries.summary()?.new ?? 0;
+    return item.badge === 'pendingRegistrations' ? this.registrations.pending() : 0;
   }
 
   constructor() {
@@ -68,6 +71,7 @@ export class SidebarComponent {
     effect(() => {
       this.path();
       if (canAccess('/enquiries', this.auth.currentUserRoles())) untracked(() => this.enquiries.refreshSummary());
+      if (canAccess('/school-registrations', this.auth.currentUserRoles())) untracked(() => this.registrations.refreshSummary());
     });
     // A group opens by itself whenever the current route is inside it (deep link, or navigating from elsewhere).
     effect(() => {

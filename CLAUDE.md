@@ -236,6 +236,7 @@ A marketing site lives inside the SAME Angular app. Visitors submit Contact Us /
 **Self-service registration** (script 40, `Docs/smss-school-registration-requests-RUN-ME.sql`)
 - Public: `POST /api/public/school-registrations` (+ `/verify`, `/resend`): form, 6-digit email code, then a PENDING request in `tb_school_registration_requests` (no `school_id`). It creates NO school. Duplicates (UDISE code, email) are told only after the code is verified; the code email carries nothing the visitor typed.
 - Super Admin: `api/superadmin/school-registrations` (list, summary, detail, `POST /{id}/approve`, `/reject`). Approval calls `SchoolRegistrationService.RegisterSchoolAsync`: there is NO second registration path. A rejection reason is emailed to the applicant.
+- Web: `/register` (public, prerendered; `features/public/pages/register`) and `/school-registrations` (Super Admin review screen, `features/school-registrations`, waiting-count badge on its menu item). An approval shows the same one-time password panel as Add School.
 - `GET /api/public/school-map` returns latitude and longitude ONLY (rounded to 3 decimals) of Active, "Show on website" schools; never the platform school. `GET /api/public/site-settings` gives the trial length.
 
 **SEO / prerender (public pages only)**

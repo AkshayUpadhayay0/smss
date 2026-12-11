@@ -41,6 +41,7 @@ export const routes: Routes = [
       { path: '', loadChildren: () => import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES) },
       { path: '', loadChildren: () => import('./features/schools/schools.routes').then((m) => m.SCHOOLS_ROUTES) },
       { path: '', loadChildren: () => import('./features/enquiries/enquiries.routes').then((m) => m.ENQUIRIES_ROUTES) },
+      { path: '', loadChildren: () => import('./features/school-registrations/school-registrations.routes').then((m) => m.SCHOOL_REGISTRATIONS_ROUTES) },
       { path: '', loadChildren: () => import('./features/subscriptions/subscriptions.routes').then((m) => m.SUBSCRIPTIONS_ROUTES) },
       { path: '', loadChildren: () => import('./features/company-finance/company-finance.routes').then((m) => m.COMPANY_FINANCE_ROUTES) },
       { path: '', loadChildren: () => import('./features/school-profile/school-profile.routes').then((m) => m.SCHOOL_PROFILE_ROUTES) },

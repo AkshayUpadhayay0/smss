@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 export const DEVELOPER_NAME = 'Akshay Upadhayay';
 
 /** "Last updated" date of the Privacy Policy (yyyy-MM-dd). Change it whenever the policy text changes. */
-export const PRIVACY_LAST_UPDATED = '2026-11-21';
+export const PRIVACY_LAST_UPDATED = '2026-12-11';
 
 /**
  * Everything about the company that the public site shows or publishes (header, footer, contact page, SEO, structured data).

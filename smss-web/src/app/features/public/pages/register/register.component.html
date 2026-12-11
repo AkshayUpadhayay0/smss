@@ -1,0 +1,115 @@
+<section class="wrap">
+  <div class="pub-container layout">
+    <div class="intro">
+      <span class="pub-eyebrow">Register your school</span>
+      <h1>Set up your school on {{ siteName }}</h1>
+      <p class="pub-lead">Tell us about your school. We confirm your email address, check the request, and email you the sign-in details.</p>
+      <ol class="steps">
+        <li [class.active]="step() === 'form'" [attr.aria-current]="step() === 'form' ? 'step' : null">Fill in the form</li>
+        <li [class.active]="step() === 'code'" [attr.aria-current]="step() === 'code' ? 'step' : null">Enter the code we email you</li>
+        <li [class.active]="step() === 'done'" [attr.aria-current]="step() === 'done' ? 'step' : null">We review it and email the result</li>
+      </ol>
+      <p class="switch">Already registered? <a class="pub-link" routerLink="/login">Sign in</a>.</p>
+    </div>
+
+    <div class="panel">
+      @if (formError(); as message) {
+        <p class="alert" role="alert"><app-icon name="circle-alert" [size]="18" />{{ message }}</p>
+      }
+
+      @switch (step()) {
+        @case ('form') {
+          <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <h2>Your school</h2>
+            <div class="grid">
+              <app-input class="wide" label="School name" [required]="true" [maxLength]="250" formControlName="schoolName" [errorText]="fieldError('schoolName')" />
+              <app-input label="UDISE code" [required]="true" [maxLength]="11" formControlName="schoolCode" helpText="The school's 11-digit UDISE+ code." [errorText]="fieldError('schoolCode')" />
+              <app-select label="Current academic year" [required]="true" formControlName="academicStartYear" [options]="yearOptions" [errorText]="fieldError('academicStartYear')" />
+              <app-input label="School mobile number" type="tel" [maxLength]="10" formControlName="schoolMobile" [required]="form.controls.whatsAppSameAsMobile.value" [errorText]="fieldError('schoolMobile')" />
+              <app-whatsapp-field label="School WhatsApp number" [number]="form.controls.whatsAppNumber" [same]="form.controls.whatsAppSameAsMobile" [error]="fieldError('whatsAppNumber')" />
+            </div>
+
+            <h2>Primary contact</h2>
+            <div class="grid">
+              <app-input label="Name" [required]="true" [maxLength]="200" formControlName="contactName" [errorText]="fieldError('contactName')" />
+              <app-select label="Role" [required]="true" formControlName="contactType" placeholder="Select a role" [options]="contactTypes" [errorText]="fieldError('contactType')" />
+              <app-input label="Email" type="email" [required]="true" formControlName="contactEmail" helpText="The code and the result are sent here." [errorText]="fieldError('contactEmail')" />
+              <app-input label="Mobile number" type="tel" [required]="true" [maxLength]="10" formControlName="contactMobile" [errorText]="fieldError('contactMobile')" />
+            </div>
+
+            <!-- Honeypot: invisible to people and assistive tech, bots fill it in -->
+            <div class="trap" aria-hidden="true">
+              <label for="register-website">Leave this field empty</label>
+              <input id="register-website" type="text" formControlName="website" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <div class="consent">
+              <label>
+                <input type="checkbox" formControlName="consent" [attr.aria-invalid]="!!fieldError('consent')" />
+                <span>
+                  I may register this school, and I agree to the <a class="pub-link" routerLink="/privacy-policy" target="_blank">Privacy Policy</a> and the
+                  <a class="pub-link" routerLink="/terms" target="_blank">Terms of Use</a>. <span class="req" aria-hidden="true">*</span>
+                </span>
+              </label>
+              @if (fieldError('consent'); as message) {
+                <span class="error">{{ message }}</span>
+              }
+            </div>
+
+            <button type="submit" class="pub-btn pub-btn-primary submit" [disabled]="busy()">
+              @if (busy()) {
+                <app-icon name="loader-circle" [size]="18" /> Sending…
+              } @else {
+                <app-icon name="mail" [size]="18" /> Email me the code
+              }
+            </button>
+          </form>
+        }
+
+        @case ('code') {
+          <form class="form" (submit)="$event.preventDefault(); verify()" novalidate>
+            <h2>Check your email</h2>
+            <p>
+              We sent a 6-digit code to <strong>{{ form.controls.contactEmail.value.trim() }}</strong>. It works for {{ sent()?.expiresInMinutes }} minutes.
+            </p>
+            <div class="code">
+              <label for="register-code">Code</label>
+              <input
+                id="register-code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                [formControl]="code"
+                [attr.aria-invalid]="!!codeError()"
+                [attr.aria-describedby]="codeError() ? 'register-code-error' : null"
+              />
+              @if (codeError(); as message) {
+                <span class="error" id="register-code-error">{{ message }}</span>
+              }
+            </div>
+            @if (notice(); as message) {
+              <p class="notice" role="status">{{ message }}</p>
+            }
+            <button type="submit" class="pub-btn pub-btn-primary submit" [disabled]="busy()">Confirm email</button>
+            <div class="more">
+              <button type="button" class="link-button" data-action="resend" [disabled]="busy() || resendIn() > 0" (click)="resend()">
+                {{ resendIn() > 0 ? 'Send a new code in ' + resendIn() + ' s' : 'Send a new code' }}
+              </button>
+              <button type="button" class="link-button" data-action="edit" (click)="edit()">Change my details</button>
+            </div>
+          </form>
+        }
+
+        @case ('done') {
+          <div class="success" role="status">
+            <span class="tick"><app-icon name="circle-check" [size]="30" /></span>
+            <h2>Request received</h2>
+            <p>Your email is confirmed. We will review your request and email you the result. Your school is not set up until we approve it.</p>
+            <a class="pub-btn pub-btn-primary" routerLink="/">Back to home</a>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</section>

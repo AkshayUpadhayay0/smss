@@ -65,7 +65,7 @@
         <app-icon [name]="item.icon" [size]="20" />
         <span class="label">{{ item.label }}</span>
         @if (badgeCount(item); as n) {
-          <span class="badge" [attr.aria-label]="n + ' new'">{{ n > 99 ? '99+' : n }}</span>
+          <span class="badge" [attr.aria-label]="n + (item.badge === 'pendingRegistrations' ? ' waiting' : ' new')">{{ n > 99 ? '99+' : n }}</span>
         }
       </a>
     }

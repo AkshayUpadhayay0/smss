@@ -66,6 +66,11 @@ export const PUBLIC_ROUTES: Routes = [
     },
   },
   {
+    path: 'register',
+    loadComponent: () => import('./pages/register/register.component').then((m) => m.RegisterComponent),
+    data: { ...seo({ title: `Register Your School | ${SITE_CONFIG.name}`, description: `Ask for your school to be set up on ${SITE_CONFIG.name}. Fill in a short form, confirm your email and we review the request.`, path: '/register' }) },
+  },
+  {
     path: 'privacy-policy',
     loadComponent: () => import('./pages/privacy-policy.component').then((m) => m.PrivacyPolicyComponent),
     data: { ...seo({ title: `Privacy Policy | ${SITE_CONFIG.name}`, description: `How ${SITE_CONFIG.name} handles personal information on its website and mobile app, including driver live location.`, path: '/privacy-policy' }) },

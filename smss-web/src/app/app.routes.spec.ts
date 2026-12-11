@@ -101,7 +101,7 @@ describe('app routes', () => {
 
     it.each([
       ['/contact', 'We would love to hear from you'],
-      ['/request-demo', 'See SMSS in action'],
+      ['/request-demo', 'See SMSS in action'], ['/register', 'Set up your school on SMSS'],
       ['/privacy-policy', 'Privacy Policy'],
       ['/terms', 'Terms of Use'],
     ])('%s is public and shows "%s"', async (path, h1) => {
@@ -263,11 +263,11 @@ describe('app routes', () => {
     describe('Super Admin', () => {
       beforeEach(() => seedSession());
 
-      it('sees Dashboard, Registered Schools, Enquiries, Subscriptions, Invoices, Company Finance and Masters, and every group child', async () => {
+      it('sees Dashboard, Registered Schools, Registration Requests, Enquiries, Subscriptions, Invoices, Company Finance and Masters, and every group child', async () => {
         const { harness } = await go('/dashboard');
         harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.group-toggle').forEach((b) => b.click());
         harness.detectChanges();
-        expect(nav(harness)).toBe('Dashboard | Registered Schools | Enquiries | Subscriptions | Invoices | Company Finance | Overview | Employees | Expenses | Masters | Board Type | School Type | School Level | Status | Role | Religion/Caste Category | Blood Group | Gender | Student Category | Admission Type');
+        expect(nav(harness)).toBe('Dashboard | Registered Schools | Registration Requests | Enquiries | Subscriptions | Invoices | Company Finance | Overview | Employees | Expenses | Masters | Board Type | School Type | School Level | Status | Role | Religion/Caste Category | Blood Group | Gender | Student Category | Admission Type');
       });
 
       it.each(['/enquiries', '/schools', '/schools/add', '/schools/sch1/edit', '/schools/sch1/view', '/subscriptions', '/invoices', '/company/overview', '/company/employees', '/company/expenses', '/masters/board-type', '/masters/school-type', '/masters/school-level', '/masters/status', '/masters/role', '/change-password'])(

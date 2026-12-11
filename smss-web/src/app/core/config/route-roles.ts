@@ -196,6 +196,9 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   // Enquiries from the public website (Contact Us / Request a Demo): Super Admin only; the API re-checks every call
   '/enquiries': [ROLES.SUPER_ADMIN],
 
+  // Self-service school registration requests from the public website (approve / reject): Super Admin only; the API re-checks every call
+  '/school-registrations': [ROLES.SUPER_ADMIN],
+
   // Subscription & billing (what SMSS charges schools): Super Admin only; the API re-checks every call
   '/subscriptions': [ROLES.SUPER_ADMIN],
   '/invoices': [ROLES.SUPER_ADMIN],

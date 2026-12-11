@@ -32,7 +32,7 @@ const match = /siteUrl:\s*'([^']+)'/.exec(read('src/environments/environment.ts'
 if (!match) throw new Error('siteUrl not found in src/environments/environment.ts');
 const site = match[1].replace(/\/+$/, '');
 
-const PUBLIC_PATHS = ['/', '/contact', '/request-demo', '/privacy-policy', '/terms'];
+const PUBLIC_PATHS = ['/', '/contact', '/request-demo', '/register', '/privacy-policy', '/terms'];
 // Authenticated root segments that are not (or not only) keys of ROUTE_ROLES
 const EXTRA_PRIVATE = ['/login', '/parent'];   // /parent = the one-time-link pages (set / reset password, forgot id): never for search engines
 

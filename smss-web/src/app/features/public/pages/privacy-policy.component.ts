@@ -71,6 +71,11 @@ export const PRIVACY_TOC: TocEntry[] = [
           We also record that you agreed to this policy, the time of the submission, your IP address and your browser's "user agent" text (which names your browser and device type), to answer you and to prevent spam and abuse.
           The forms contain a hidden field that only automated programs fill in; if it is filled in, nothing from that submission is stored.
         </p>
+        <p>
+          If you ask us to register a school, we collect the school's name, UDISE code, academic year, mobile and WhatsApp numbers, and the contact person's name, role, email address and mobile number,
+          with the same consent, time, IP address and user agent details. We email a code to that address to confirm it. A request whose address is never confirmed is deleted after 24 hours,
+          the next time the form is used. If we approve a request, those details become the school's account; if we do not, we tell you by email, with the reason when we give one.
+        </p>
         <h3>In the app and on the platform</h3>
         <ul>
           <li><strong>Account details.</strong> Your school creates your account. We hold your name, login ID, role (for example student, teacher or driver) and the contact details your school gave us, such as an email address or mobile number. Your password is stored only as a one-way hash.</li>
@@ -94,9 +99,10 @@ export const PRIVACY_TOC: TocEntry[] = [
           <li>To send you notifications from your school, such as fee reminders and notices.</li>
           <li>For drivers: to show the school the vehicle's current position during an active duty.</li>
           <li>To reply to website enquiries and arrange demos.</li>
+          <li>To check a school registration request, set up the school when we approve it, and tell the applicant the result.</li>
           <li>To keep the service secure, to prevent spam and misuse, and to fix problems.</li>
         </ul>
-        <p>We do not use your information for advertising and we do not sell it. For website enquiries, our basis is your consent, which you can withdraw at any time (see section 10).</p>
+        <p>We do not use your information for advertising and we do not sell it. For website enquiries and registration requests, our basis is your consent, which you can withdraw at any time (see section 10).</p>
       </section>
 
       <section aria-labelledby="school-data">
@@ -181,7 +187,7 @@ export const PRIVACY_TOC: TocEntry[] = [
         <ul>
           <li><strong>App and platform users:</strong> please contact your school first. The school holds your records and can correct or delete them. We will help the school carry out your request.</li>
           <li><strong>Directly to us:</strong> we also handle requests sent to us. Write to <a class="pub-link" [href]="'mailto:' + site.email">{{ site.email }}</a> and tell us who you are and what you want. We may need to confirm your identity before we act.</li>
-          <li><strong>Website enquiries:</strong> write to the same address and we will delete your enquiry.</li>
+          <li><strong>Website enquiries and registration requests:</strong> write to the same address and we will delete your enquiry or request. We otherwise keep approved and rejected requests as a record of the decision.</li>
         </ul>
         <p>If you are not happy with our answer, tell us at the same address and we will look into it.</p>
       </section>
