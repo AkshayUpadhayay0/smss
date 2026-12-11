@@ -87,6 +87,22 @@ Do **not** set `Bootstrap__Enabled=true` except for the moment you create the ve
 | `AllowedHosts` | recommended | no |
 | `WhatsApp__*` and `ParentAccounts__*` (every key is in "WhatsApp and parent accounts" below) | only to turn real WhatsApp sending on; **not needed for the API to start**: the default is the log-only sender | AccessToken, AppSecret, WebhookVerifyToken: **yes** |
 
+## Public school registration and the visitor's address (11 Dec 2026)
+
+Needs script 40. Settings (committed defaults are safe): `SchoolRegistration:CodeExpiryMinutes` 10, `MaxCodeAttempts` 5, `ResendCooldownSeconds` 60, `MaxSendsPerRequest` 3,
+`MaxCodesPerEmailPerDay` 5, `MaxCodeEmailsPerDay` 100; `RateLimiting:PublicRegistration` 5 and `RateLimiting:PublicRegistrationVerify` 20 per 10 minutes per address.
+The email code is keyed with `Jwt:Key`, so changing that key only invalidates codes that are still waiting.
+
+**The per-address limits only work if the API sees the visitor's address.** A reverse proxy on the SAME machine that connects to `127.0.0.1` / `::1` is trusted with no setting; it must send the headers:
+
+```
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+A proxy on another address (another machine, or Docker's bridge) must be listed in `ForwardedHeaders:KnownProxies` / `KnownNetworks`. A second hop in front (a CDN) also needs `ForwardLimit` 2 and its ranges.
+Check on the server: `select ip_address, created_at from tb_enquiries order by created_at desc limit 5;` after sending the contact form from your phone. It must show the phone's public address, not `127.0.0.1` or the server's own.
+
 ## WhatsApp and parent accounts (stage 6a, 26 Nov 2026)
 
 Everything is **off or empty in the committed file**; with the defaults nothing is ever sent to Meta (the log-only sender writes a delivery-log row with status `LOGGED` and sends nothing) and the webhook answers 404. Secrets go in user-secrets (Development) or environment variables (server) only; `TrackedConfigHasNoSecretsTests` fails the build if a committed file holds a value under a secret-looking key. No secret is ever logged, put in the delivery log, or put in a message.

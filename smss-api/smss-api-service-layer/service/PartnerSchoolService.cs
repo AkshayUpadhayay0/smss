@@ -12,6 +12,9 @@ namespace smss_api_service_layer.service
     {
         public const int DefaultMaxItems = 60;
         public const int DefaultCacheSeconds = 300;
+        public const int MaxMapPoints = 1000;
+        /// <summary>Three decimals is about 100 metres: enough for a marker on the map, not a surveyed position.</summary>
+        public const int MapDecimals = 3;
 
         private readonly IPartnerSchoolRepository _repo;
         private readonly IMemoryCache _cache;
@@ -52,6 +55,29 @@ namespace smss_api_service_layer.service
             {
                 _logger.LogError(ex, "Error while listing partner schools");
                 return Result<List<PartnerSchoolDto>>(500, "Something went wrong. Please try again later.", null);
+            }
+        }
+
+        public async Task<ApiResponse<List<SchoolMapPointDto>>> GetPublicMapAsync(CancellationToken ct)
+        {
+            try
+            {
+                if (_ttl > TimeSpan.Zero && _cache.TryGetValue(PartnerSchoolCache.MapCacheKey, out List<SchoolMapPointDto>? cached) && cached != null)
+                    return Result(200, "Successfully fetched", cached);
+
+                var rows = await _repo.GetMapPointsAsync(StatusNames.Active, StatusNames.GeneralType, MaxMapPoints, ct);
+                var points = rows
+                    .Select(r => (Latitude: Math.Round(r.Latitude, MapDecimals), Longitude: Math.Round(r.Longitude, MapDecimals)))
+                    .Distinct()
+                    .Select(p => new SchoolMapPointDto { Latitude = p.Latitude, Longitude = p.Longitude })
+                    .ToList();
+                if (_ttl > TimeSpan.Zero) _cache.Set(PartnerSchoolCache.MapCacheKey, points, _ttl);
+                return Result(200, "Successfully fetched", points);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Error while listing the school map points");
+                return Result<List<SchoolMapPointDto>>(500, "Something went wrong. Please try again later.", null);
             }
         }
 

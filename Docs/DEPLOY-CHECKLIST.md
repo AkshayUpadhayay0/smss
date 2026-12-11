@@ -49,6 +49,9 @@ Set these on the server. Never put real values in git.
 | `Bootstrap__Enabled` | `false` (a Super Admin already exists). Leave `Bootstrap__SuperAdminSetupKey` empty. |
 | `RateLimiting__PublicEnquiries__PermitLimit` / `__WindowMinutes` | default 5 per 10 minutes per address (enquiry form). |
 | `RateLimiting__PublicPartnerSchools__PermitLimit` / `__WindowMinutes` | default 60 per minute per address (partner list). |
+| `RateLimiting__PublicRegistration__PermitLimit` / `__WindowMinutes` | default 5 per 10 minutes per address (registration form: sending a code). |
+| `RateLimiting__PublicRegistrationVerify__PermitLimit` / `__WindowMinutes` | default 20 per 10 minutes per address (typing the code). |
+| `SchoolRegistration__MaxCodeEmailsPerDay` / `__MaxCodesPerEmailPerDay` | defaults 100 for the whole site and 5 per email address in 24 hours. The site-wide cap protects the mailbox that sends the login emails. |
 | `RateLimiting__DriverLocation__PermitLimit` / `__WindowSeconds` | default 12 per 60 seconds (driver location pings). |
 | `PartnerSchools__MaxItems` / `__CacheSeconds` | defaults 60 schools, 300 seconds. |
 | `LoginThrottle__*` | defaults in the file (5 failures per login id, 30 per address, 15 minutes). |

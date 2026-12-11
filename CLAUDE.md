@@ -233,6 +233,11 @@ A marketing site lives inside the SAME Angular app. Visitors submit Contact Us /
 - `GET /api/public/partner-schools` (anonymous, `PublicPartnerSchoolsController`): Active (by name) AND show_on_website schools, only name/logoUrl/city/state, no input. Config: `PartnerSchools:MaxItems`/`CacheSeconds`, rate limit `RateLimiting:PublicPartnerSchools`. Super Admin switch: `POST /api/superadmin/schools/{id}/website-visibility` `{show}` (drops the cache). Toggle-status of a school is NOT wired to the cache: up to `CacheSeconds` of delay.
 - Landing section `public/components/partner-schools` loads in the browser only (afterNextRender), hides itself when empty/failed. Privacy page = `pages/privacy-policy.component` (final text, covers the website AND the mobile app incl. driver live location; date = `PRIVACY_LAST_UPDATED` in site.config.ts). The developer name is the ONE constant `DEVELOPER_NAME` in site.config.ts: `npm run build` refuses to run while it is still the `<<PUT EXACT DEVELOPER NAME ...>>` placeholder. Deploy steps: `Docs/DEPLOY-CHECKLIST.md`.
 
+**Self-service registration** (script 40, `Docs/smss-school-registration-requests-RUN-ME.sql`)
+- Public: `POST /api/public/school-registrations` (+ `/verify`, `/resend`): form, 6-digit email code, then a PENDING request in `tb_school_registration_requests` (no `school_id`). It creates NO school. Duplicates (UDISE code, email) are told only after the code is verified; the code email carries nothing the visitor typed.
+- Super Admin: `api/superadmin/school-registrations` (list, summary, detail, `POST /{id}/approve`, `/reject`). Approval calls `SchoolRegistrationService.RegisterSchoolAsync`: there is NO second registration path. A rejection reason is emailed to the applicant.
+- `GET /api/public/school-map` returns latitude and longitude ONLY (rounded to 3 decimals) of Active, "Show on website" schools; never the platform school. `GET /api/public/site-settings` gives the trial length.
+
 **SEO / prerender (public pages only)**
 - `@angular/ssr` with `outputMode: "static"`: `/`, `/contact`, `/request-demo`, `/privacy-policy`, `/terms` are prerendered to HTML at build time
   (`app.routes.server.ts`; no Node server in production). `/login` and the whole signed-in app stay client-rendered. A new public page needs entries in

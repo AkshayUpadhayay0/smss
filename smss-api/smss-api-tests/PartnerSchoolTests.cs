@@ -40,6 +40,9 @@ namespace smss_api_tests
                 return Task.FromResult(Rows.Take(max).ToList());
             }
 
+            public List<SchoolMapPointRow> Points = new();
+            public Task<List<SchoolMapPointRow>> GetMapPointsAsync(string activeName, string statusType, int max, CancellationToken ct) => Task.FromResult(Points.Take(max).ToList());
+
             public Task<bool> IsPlatformSchoolAsync(string schoolId, CancellationToken ct) => Task.FromResult(Platform);
 
             public Task<bool> SetShowOnWebsiteAsync(string schoolId, bool show, DateTime nowUtc, CancellationToken ct)

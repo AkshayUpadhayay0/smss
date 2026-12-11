@@ -122,10 +122,10 @@ namespace smss_api_tests
                 "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController", "DashboardController",
                 "DeviceController", "DocumentTypeController", "EmployeeDepartmentsController", "EmployeeDesignationsController", "HomeController", "IdCardSettingsController", "MasterDataController",
                 "MasterImportController", "NotificationLogController", "NotificationSettingsController", "OnboardingController", "ParentAuthController", "PasswordResetController", "PeriodController",
-                "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicPartnerSchoolsController", "SchoolFeaturesController", "SchoolRegistrationController",
+                "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicPartnerSchoolsController", "PublicSchoolRegistrationsController", "PublicSiteController", "SchoolFeaturesController", "SchoolRegistrationController",
                 "SchoolSubscriptionController", "SectionsController", "StudentDashboardController", "StudentIdCardController", "StudentSearchController", "SubjectsController",
                 "SubscriptionInvoiceController", "SubscriptionPaymentController", "SubscriptionPricingController", "SuperAdminDashboardController", "SuperAdminEnquiriesController",
-                "SuperAdminSchoolsController", "SystemSetupController", "TeacherDashboardController", "WhatsAppSenderController", "WhatsAppWebhookController",
+                "SuperAdminSchoolRegistrationsController", "SuperAdminSchoolsController", "SystemSetupController", "TeacherDashboardController", "WhatsAppSenderController", "WhatsAppWebhookController",
             };
             var ungated = AllActions().GroupBy(a => a.Type).Where(g => g.All(a => Gates(a.Type, a.Method).Count == 0)).Select(g => g.Key.Name).OrderBy(n => n, StringComparer.Ordinal);
             Assert.Equal(neverLocked.OrderBy(n => n, StringComparer.Ordinal), ungated);

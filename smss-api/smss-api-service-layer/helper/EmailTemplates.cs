@@ -16,7 +16,7 @@ namespace smss_api_service_layer.helper
 
             var html = $@"
                 <p>Hello,</p>
-                <p><strong>{schoolName}</strong> (School ID: {schoolId}) has been registered on SMSS.</p>
+                <p><strong>{Enc(schoolName)}</strong> (School ID: {Enc(schoolId)}) has been registered on SMSS.</p>
                 <p>Your login details:</p>
                 <ul>
                     <li><strong>Login ID:</strong> {loginId}</li>
@@ -29,6 +29,27 @@ namespace smss_api_service_layer.helper
         }
 
         private static string Enc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
+
+        /// <summary>The self-service registration's email code. It deliberately contains nothing the visitor typed.</summary>
+        public static (string Subject, string Html) RegistrationCode(string code, int minutes) =>
+            ("Your SMSS verification code", $@"
+                <p>Hello,</p>
+                <p>Your code to continue the SMSS school registration is:</p>
+                <p style=""font-size:24px;letter-spacing:4px""><strong>{Enc(code)}</strong></p>
+                <p>It works for {minutes} minutes. If you did not ask for it, you can ignore this email.</p>");
+
+        public static (string Subject, string Html) RegistrationRejected(string schoolName, string? reason)
+        {
+            // escaped line by line, so the reason keeps its line breaks and nothing in it is read as HTML
+            var reasonLine = string.IsNullOrWhiteSpace(reason)
+                ? ""
+                : $"<p><strong>Reason:</strong> {string.Join("<br>", reason.Split('\n').Select(l => Enc(l.TrimEnd('\r'))))}</p>";
+            return ("Your SMSS school registration request", $@"
+                <p>Hello,</p>
+                <p>We could not approve the registration request for <strong>{Enc(schoolName)}</strong>.</p>
+                {reasonLine}
+                <p>If you think this is a mistake, please contact us.</p>");
+        }
 
         public static (string Subject, string Html) ApplicationSubmitted(string applicantName, string applicationNumber, string schoolName)
         {

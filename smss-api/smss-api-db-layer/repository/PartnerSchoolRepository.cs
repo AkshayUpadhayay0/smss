@@ -27,6 +27,16 @@ namespace smss_api_db_layer.repository
                     _db.LutStates.Where(t => t.Cid == s.CountryId && t.Sid == s.StateId).Select(t => t.Sname).FirstOrDefault()))
                 .ToListAsync(ct);
 
+        public Task<List<SchoolMapPointRow>> GetMapPointsAsync(string activeName, string statusType, int max, CancellationToken ct) =>
+            _db.Schools.AsNoTracking()
+                .Where(s => s.ShowOnWebsite && s.Latitude != null && s.Longitude != null
+                    && !_db.Users.Any(u => u.SchoolId == s.SchoolId && u.UserRoles.Any(ur => _db.LutRoles.Any(r => r.RoleId == ur.RoleId && r.RoleCode == SuperAdminRoleCode)))
+                    && _db.LutStatus.Any(st => st.Sid == s.SchoolStatusId && st.Sname == activeName && st.Stype == statusType))
+                .OrderBy(s => s.Latitude).ThenBy(s => s.Longitude)
+                .Take(max)
+                .Select(s => new SchoolMapPointRow(s.Latitude!.Value, s.Longitude!.Value))
+                .ToListAsync(ct);
+
         public Task<bool> IsPlatformSchoolAsync(string schoolId, CancellationToken ct) =>
             _db.Users.AsNoTracking().AnyAsync(u => u.SchoolId == schoolId && u.UserRoles.Any(ur => _db.LutRoles.Any(r => r.RoleId == ur.RoleId && r.RoleCode == SuperAdminRoleCode)), ct);
 

@@ -227,6 +227,8 @@ builder.Services.AddHostedService<smss_api.Helpers.FeeReminderHostedService>();
 
 builder.Services.AddScoped<IEnquiryRepository, EnquiryRepository>();
 builder.Services.AddScoped<IEnquiryService, EnquiryService>();
+builder.Services.AddScoped<ISchoolRegistrationRequestRepository, SchoolRegistrationRequestRepository>();
+builder.Services.AddScoped<ISchoolRegistrationRequestService, SchoolRegistrationRequestService>();
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IPartnerSchoolCache, PartnerSchoolCache>();
@@ -356,6 +358,20 @@ builder.Services.AddRateLimiter(options =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
             _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = partnerLimit, Window = partnerWindow, QueueLimit = 0, AutoReplenishment = true }));
+    // The public registration form: sending a code (which costs an email) is tighter than typing it in (appsettings RateLimiting:PublicRegistration, PublicRegistrationVerify)
+    foreach (var (policy, key, defaultPermits) in new[]
+    {
+        (smss_api.Controllers.PublicSchoolRegistrationsController.SendRateLimitPolicy, "RateLimiting:PublicRegistration", 5),
+        (smss_api.Controllers.PublicSchoolRegistrationsController.VerifyRateLimitPolicy, "RateLimiting:PublicRegistrationVerify", 20),
+    })
+    {
+        var permits = Math.Max(1, builder.Configuration.GetValue<int?>(key + ":PermitLimit") ?? defaultPermits);
+        var window = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>(key + ":WindowMinutes") ?? 10));
+        options.AddPolicy(policy, httpContext =>
+            System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0, AutoReplenishment = true }));
+    }
     // Public parent / student account endpoints (set-password, check-link, forgot): per client address (appsettings RateLimiting:ParentAuth). The per-contact and per-guardian limits are in ParentAccountService.
     var parentAuthLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:ParentAuth:PermitLimit") ?? 10);
     var parentAuthWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:ParentAuth:WindowMinutes") ?? 10));
@@ -387,26 +403,8 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
-// Behind a reverse proxy / load balancer the connection address is the proxy's. X-Forwarded-For / -Proto are honoured ONLY when the request comes from a
-// configured proxy (ForwardedHeaders:KnownProxies = addresses, ForwardedHeaders:KnownNetworks = CIDR ranges). With nothing configured only loopback is trusted,
-// so an arbitrary client can never choose its own "IP". Needs both the rate limiter and the stored enquiry ip_address to see the real client.
-builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = Math.Max(1, builder.Configuration.GetValue<int?>("ForwardedHeaders:ForwardLimit") ?? 1);
-    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
-    {
-        if (!System.Net.IPAddress.TryParse(proxy, out var address))
-            throw new InvalidOperationException("ForwardedHeaders:KnownProxies contains a value that is not an IP address.");
-        options.KnownProxies.Add(address);
-    }
-    foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
-    {
-        if (!System.Net.IPNetwork.TryParse(network, out var cidr))
-            throw new InvalidOperationException("ForwardedHeaders:KnownNetworks contains a value that is not a CIDR range such as 10.0.0.0/8.");
-        options.KnownIPNetworks.Add(cidr);
-    }
-});
+// Which proxies may tell us the visitor's real address (Helpers/ForwardedHeaderSetup.cs): the rate limits and the stored IPs depend on it
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options => smss_api.Helpers.ForwardedHeaderSetup.Apply(options, builder.Configuration));
 
 builder.Services.AddCors(options =>
 {

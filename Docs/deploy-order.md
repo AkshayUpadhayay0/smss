@@ -53,6 +53,9 @@ Run each with `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f Docs/<file
 | 37 | `smss-transport-billing-RUN-ME.sql` (take a pg_dump first) | 35, 36 | **no** (scratch only so far) | transport fee billing, stages T1: protected per-school Transport fee type (`tb_fee_types.system_key`), `tb_student_fee_items.source`, assignment columns (start, end, locked fee, override), billing setting, history and area-fee-change tables (9 Dec 2026, branch `05_Dec`) |
 | 38 | `smss-feature-lock-RUN-ME.sql` (take a pg_dump first) | 37 | **yes** (told 10 Dec 2026) | per-school feature lock: `lut_features`, `tb_school_features`, `tb_school_feature_audit`; every school that exists at the first run is granted all seven (10 Dec 2026, branch `10Dec`) |
 | 39 | `smss-feature-lock-modules-RUN-ME.sql` (take a pg_dump first) | 38 | **no** (scratch only so far) | every school module lockable: `tb_school_features.is_enabled` (a school row forces open or locked), `lut_features.feature_area`, 13 more features open by default, audit action RESET (10 Dec 2026, branch `10Dec`) |
+| 40 | `smss-school-registration-requests-RUN-ME.sql` (take a pg_dump first) | none beyond the base tables | **no** (scratch only so far) | self-service school registration: `tb_school_registration_requests` (11 Dec 2026, branch `11_Dec_landing`) |
+
+Script 40 was added on 11 Dec 2026; it was run twice on a scratch template (the second run says ALREADY MIGRATED). It only adds one platform table. Run it before the API build that contains the public registration form.
 
 Script 31 was added on 3 Dec 2026; it was run twice on a scratch template (the second run says ALREADY MIGRATED).
 

@@ -143,7 +143,7 @@ namespace smss_api_tests
             var after = Fingerprint(db);
 
             // (a) every tenant table is empty: every table with a school_id column, and every other non-lookup table, apart from what is kept by design
-            var platform = new HashSet<string> { "tb_enquiries", "tb_company_employees", "tb_company_expenses", "tb_company_salary_payments", "tb_subscription_pricing" };
+            var platform = new HashSet<string> { "tb_enquiries", "tb_school_registration_requests", "tb_company_employees", "tb_company_expenses", "tb_company_salary_payments", "tb_subscription_pricing" };
             var kept = new Dictionary<string, long> { ["tb_schools"] = 1, ["tb_users"] = 1, ["tb_user_roles"] = 1, ["tb_refresh_tokens"] = superTokens, ["tb_school_whatsapp_senders"] = protectedSchoolRows };
             var remaining = new List<string>();
             foreach (var t in before.Keys.Where(k => !k.StartsWith("trigger:") && !IsLut(k) && !platform.Contains(k)))
