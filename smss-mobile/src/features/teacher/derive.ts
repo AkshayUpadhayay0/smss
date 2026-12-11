@@ -1,4 +1,5 @@
-import type { StudentLeaveRequest, TeacherGrid } from '../../api/teacher';
+import type { SectionAttendance, StudentLeaveRequest, TeacherGrid } from '../../api/teacher';
+import { monthKey, parts } from '../../lib/dates';
 import { classLabel } from '../../lib/format';
 
 // Pure helpers that turn the teacher's own timetable (GET /Timetable/my) into pickers and "my periods today". No server rules are re-implemented
@@ -76,4 +77,37 @@ export function splitLeave(list: StudentLeaveRequest[]): { pending: StudentLeave
     pending: sorted.filter((l) => l.status.trim().toLowerCase() === PENDING),
     decided: sorted.filter((l) => l.status.trim().toLowerCase() !== PENDING),
   };
+}
+
+/**
+ * The leave requests of the teacher's OWN classes. A School Admin who is also a Teacher is sent the whole school's queue by the API,
+ * so anything counted for "My Classes" goes through here.
+ */
+export function leaveForSections(list: StudentLeaveRequest[], sectionIds: number[]): StudentLeaveRequest[] {
+  const mine = new Set(sectionIds);
+  return list.filter((l) => l.sectionId !== null && mine.has(l.sectionId));
+}
+
+export function pendingCount(list: StudentLeaveRequest[], sectionId: number): number {
+  return splitLeave(leaveForSections(list, [sectionId])).pending.length;
+}
+
+/** The Home tiles that add up the class-teacher sections say so when there is more than one. */
+export function classTileLabels(classCount: number): { students: string; fees: string } {
+  return classCount > 1
+    ? { students: `Students in all ${classCount} classes`, fees: `Fees pending in all ${classCount} classes` }
+    : { students: 'Students in your class', fees: 'Students with fees pending' };
+}
+
+/** Today's present / absent among the students currently on the roster. */
+export function todayCounts(data: SectionAttendance): { present: number; absent: number } {
+  const on = data.students.filter((s) => s.onRoster);
+  return { present: on.filter((s) => s.statusCode?.toUpperCase() === 'PRESENT').length, absent: on.filter((s) => s.statusCode?.toUpperCase() === 'ABSENT').length };
+}
+
+/** The months a report can be asked for: from the academic year's first month to today's month (or the year's last, if earlier). Values are monthKey(). */
+export function reportMonthRange(today: string, year: { startDate: string; endDate: string } | undefined): { min: number | null; max: number } {
+  const key = (date: string) => monthKey(parts(date).year, parts(date).month);
+  const max = year ? Math.min(key(today), key(year.endDate)) : key(today);
+  return { min: year ? Math.min(key(year.startDate), max) : null, max };
 }

@@ -233,5 +233,8 @@ Development and ON in production. Airplane mode: `adb shell cmd connectivity air
   Section / subject pickers and "my periods today" come from the teacher's own `/Timetable/my`; the server re-checks what a teacher may do. A tile the server
   lists in `partsUnavailable` is hidden, never shown as 0. Forms that are seeded from the server (attendance roster, marks roster) do not refetch silently
   under unsaved input (explicit pull-to-refresh only). Student leave is fetched WITHOUT a status filter and split into Pending / Decided client-side.
+- Class teacher of several sections: Home shows "My Classes" (`classTeacherOf` only, even for a School Admin who also teaches); one class skips the list; a class has its own screens at
+  `app/(teacher)/class/[sectionId]/` (report, students, leave; attendance opens `mark-attendance/[sectionId]`). Every screen of one class goes through `ClassGate`, which keys its content by section:
+  keep that, and keep the section id in every per-class query key, so one class is never shown another's data. Rendered tests: `__tests__/teacherClasses.test.tsx` (`react-test-renderer`).
 - Driver app (Stage B, Android first): built and run on the Android emulator; see "Driver duty" above and `docs/driver-real-phone-test.md`.
 - The profile sheet (`src/components/ProfileSheet.tsx`, opened from the avatar in `HomeHeader`) is where Sign out lives. A Change password entry is deliberately not there yet.

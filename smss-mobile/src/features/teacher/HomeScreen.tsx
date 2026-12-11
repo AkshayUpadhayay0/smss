@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
+import { EmptyState } from '../../components/EmptyState';
 import { Icon } from '../../components/Icon';
 import { HomeHeader } from '../../components/HomeHeader';
 import { QueryState } from '../../components/QueryState';
@@ -15,7 +17,9 @@ import { PlanNote } from '../lock/components';
 import { useIsOpen } from '../lock/queries';
 import { allLocked, TEACHER_HOME_FEATURES } from '../lock/rules';
 import { SectionHeader } from '../student/parts';
-import { distinctSectionCount, periodsForDay, splitLeave } from './derive';
+import { ClassWorkspace } from './ClassWorkspace';
+import { NO_CLASS } from './copy';
+import { classTileLabels, distinctSectionCount, pendingCount, periodsForDay } from './derive';
 import { useMySections, useMyTimetable, useStudentLeave, useTeacherDashboard } from './queries';
 
 // Names the server uses in TeacherDashboard.partsUnavailable (see TeacherDashboardParts in smss-api).
@@ -38,29 +42,26 @@ function Tile({ icon, label, value }: { icon: 'users' | 'layers' | 'credit-card'
 export function TeacherHome() {
   const router = useRouter();
   const go = (path: string) => router.navigate(path as Href);
+  const client = useQueryClient();
   const open = useIsOpen();
   const dashboard = useTeacherDashboard();
   const timetable = useMyTimetable(open('TIMETABLE'));
   const d = dashboard.data;
-  const isClassTeacher = !!d && d.classTeacherOf.length > 0;
-  const showsAttendance = isClassTeacher && open('ATTENDANCE');
-  const showsLeave = isClassTeacher && open('LEAVE');
-  const mySections = useMySections(showsAttendance);
-  const leave = useStudentLeave(showsLeave);
+  const classes = d?.classTeacherOf ?? [];
+  // The list needs one answer for all classes; a single class reads its own (ClassWorkspace).
+  const showsList = classes.length > 1;
+  const mySections = useMySections(showsList && open('ATTENDANCE'));
+  const leave = useStudentLeave(showsList && open('LEAVE'));
 
-  const refresh = () => {
-    void dashboard.refetch();
-    if (open('TIMETABLE')) void timetable.refetch();
-    if (showsAttendance) void mySections.refetch();
-    if (showsLeave) void leave.refetch();
-  };
+  // invalidate, not refetch: it leaves the queries of locked or unused parts alone
+  const refresh = () => void client.invalidateQueries({ queryKey: ['teacher'] });
 
   const unavailable = new Set(d?.partsUnavailable ?? []);
   // "My periods today" comes from the teacher's own weekly timetable, filtered by the weekday of the SERVER's date.
   const todayDow = d ? apiDayOfWeek(d.today) : null;
   const periods = d && timetable.data && todayDow !== null && todayDow <= 6 ? periodsForDay(timetable.data, todayDow) : [];
   const sectionCount = open('TIMETABLE') && timetable.data ? distinctSectionCount(timetable.data) : null;
-  const pendingLeave = leave.data ? splitLeave(leave.data).pending.length : null;
+  const labels = classTileLabels(classes.length);
 
   return (
     <Screen onRefresh={refresh} refreshing={dashboard.isRefetching || timetable.isRefetching}>
@@ -69,56 +70,56 @@ export function TeacherHome() {
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {d ? (
           <>
-            {/* Class teacher card: only when this teacher IS a class teacher */}
+            {/* My class(es). One class: no list, its actions are right here. */}
             {unavailable.has(PART_CLASS_TEACHER) ? (
               <Card>
                 <Text variant="small">Your class-teacher details are unavailable right now. Pull down to try again.</Text>
               </Card>
+            ) : classes.length === 0 ? (
+              <Card>
+                <EmptyState title={NO_CLASS.title} message={NO_CLASS.message} icon="users" />
+              </Card>
+            ) : classes.length === 1 ? (
+              <ClassWorkspace key={classes[0].sectionId} section={classes[0]} showName />
             ) : (
-              d.classTeacherOf.map((section) => {
-                const ms = mySections.data?.sections.find((s) => s.sectionId === section.sectionId);
-                // Prefer the per-section answer; fall back to the dashboard's own flag when there is a single section.
-                const markedToday = ms ? ms.markedToday : d.classTeacherOf.length === 1 ? !d.notMarkedYet : undefined;
-                const label = classLabel(section.className, section.sectionName) ?? 'Your class';
-                return (
-                  <Card key={section.sectionId} style={{ gap: 10 }}>
-                    <View style={styles.rowBetween}>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="label" color={colors.muted}>
-                          Class teacher
-                        </Text>
-                        <Text variant="title">{label}</Text>
-                        {ms ? <Text variant="small">{ms.rosterCount} {ms.rosterCount === 1 ? 'student' : 'students'}</Text> : null}
-                      </View>
-                      {!open('ATTENDANCE') || markedToday === undefined ? null : markedToday ? (
-                        <Chip label="Marked today" tone="success" icon="check" />
-                      ) : (
-                        <Chip label="Not marked today" tone="warning" icon="alert-circle" />
-                      )}
-                    </View>
-                    {open('ATTENDANCE') && markedToday && d.classTeacherOf.length === 1 && d.presentToday !== null && d.absentToday !== null ? (
-                      <Text variant="small">
-                        Today: {d.presentToday} present · {d.absentToday} absent
-                      </Text>
-                    ) : null}
-                    {open('ATTENDANCE') ? (
-                      <Button
-                        title={markedToday ? "Update today's attendance" : "Mark today's attendance"}
-                        icon="check-square"
-                        onPress={() => go(`/(teacher)/mark-attendance/${section.sectionId}`)}
-                      />
-                    ) : null}
-                  </Card>
-                );
-              })
+              <View style={{ gap: 10 }}>
+                <SectionHeader title="My Classes" />
+                {classes.map((section) => {
+                  const ms = mySections.data?.sections.find((s) => s.sectionId === section.sectionId);
+                  const pending = open('LEAVE') && leave.data ? pendingCount(leave.data, section.sectionId) : 0;
+                  const label = classLabel(section.className, section.sectionName) ?? 'Your class';
+                  const students = ms ? `${ms.rosterCount} ${ms.rosterCount === 1 ? 'student' : 'students'}` : null;
+                  const marked = open('ATTENDANCE') && ms ? ms.markedToday : null;
+                  return (
+                    <Pressable
+                      key={section.sectionId}
+                      onPress={() => go(`/(teacher)/class/${section.sectionId}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={[label, students, marked === null ? null : marked ? 'marked today' : 'not marked today', pending ? `${pending} leave pending` : null].filter(Boolean).join(', ')}
+                    >
+                      <Card style={styles.classRow}>
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text variant="heading">{label}</Text>
+                          {students ? <Text variant="small">{students}</Text> : null}
+                          <View style={styles.chips}>
+                            {marked === null ? null : marked ? <Chip label="Marked today" tone="success" icon="check" /> : <Chip label="Not marked today" tone="warning" icon="alert-circle" />}
+                            {pending ? <Chip label={`${pending} leave pending`} tone="warning" icon="clock" /> : null}
+                          </View>
+                        </View>
+                        <Icon name="chevron-right" size={20} color={colors.muted} />
+                      </Card>
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
 
             {/* Tiles: a tile whose part the server could not load (or that does not apply) is hidden, never shown as 0 */}
             {(() => {
               const tiles: React.ReactNode[] = [];
-              if (!unavailable.has(PART_STUDENTS) && d.totalStudents !== null) tiles.push(<Tile key="students" icon="users" label="Students in your class" value={d.totalStudents} />);
+              if (!unavailable.has(PART_STUDENTS) && d.totalStudents !== null) tiles.push(<Tile key="students" icon="users" label={labels.students} value={d.totalStudents} />);
               if (sectionCount !== null) tiles.push(<Tile key="sections" icon="layers" label="Sections you teach" value={sectionCount} />);
-              if (open('FEES') && !unavailable.has(PART_FEES) && d.feePending !== null) tiles.push(<Tile key="fees" icon="credit-card" label="Students with fees pending" value={d.feePending} />);
+              if (open('FEES') && !unavailable.has(PART_FEES) && d.feePending !== null) tiles.push(<Tile key="fees" icon="credit-card" label={labels.fees} value={d.feePending} />);
               return tiles.length ? <View style={styles.tiles}>{tiles}</View> : null;
             })()}
 
@@ -160,24 +161,6 @@ export function TeacherHome() {
               </Card>
             ) : null}
 
-            {/* Pending student leave (class teachers only) */}
-            {showsLeave ? (
-              <Pressable onPress={() => go('/(teacher)/(tabs)/leave')} accessibilityRole="button" accessibilityLabel={pendingLeave === null ? 'Student leave' : `Student leave, ${pendingLeave} pending`}>
-                <Card style={styles.leaveRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="heading" style={{ fontSize: 15 }}>
-                      Student leave
-                    </Text>
-                    <Text variant="small">
-                      {leave.isPending ? 'Checking…' : leave.isError ? 'Could not load. Open to retry.' : pendingLeave === 0 ? 'No requests waiting' : `${pendingLeave} request${pendingLeave === 1 ? '' : 's'} waiting for you`}
-                    </Text>
-                  </View>
-                  {pendingLeave ? <Chip label={`${pendingLeave} pending`} tone="warning" icon="clock" /> : null}
-                  <Icon name="chevron-right" size={20} color={colors.muted} />
-                </Card>
-              </Pressable>
-            ) : null}
-
             {allLocked(open, TEACHER_HOME_FEATURES) ? <PlanNote title="Your home screen is ready" message="The other modules are not part of your school's current plan." /> : null}
           </>
         ) : null}
@@ -187,10 +170,10 @@ export function TeacherHome() {
 }
 
 const styles = StyleSheet.create({
-  rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { flexGrow: 1, flexBasis: '30%', minWidth: 100, gap: 4, padding: 12, borderRadius: radii.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH + 8 },
   num: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
-  leaveRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  classRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

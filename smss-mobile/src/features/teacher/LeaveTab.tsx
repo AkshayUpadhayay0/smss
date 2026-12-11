@@ -16,8 +16,9 @@ import { formatShort } from '../../lib/dates';
 import { classLabel } from '../../lib/format';
 import { colors, radii } from '../../theme/tokens';
 import { LeaveStatusChip } from '../student/parts';
+import { NO_CLASS } from './copy';
 import { splitLeave } from './derive';
-import { teacherKeys, useStudentLeave } from './queries';
+import { teacherKeys, useClassLeave, useStudentLeave, useTeacherDashboard } from './queries';
 import { LEAVE_REASON_MAX } from './rules';
 
 function dates(l: StudentLeaveRequest): string {
@@ -124,14 +125,22 @@ function LeaveCard({ leave }: { leave: StudentLeaveRequest }) {
 
 type Tab = 'pending' | 'decided';
 
-/** Student leave for the sections this teacher is class teacher of. ONE request without a status filter, split into Pending / Decided here. */
-export function TeacherLeave() {
+interface LeaveListProps {
+  query: ReturnType<typeof useStudentLeave>;
+  subtitle?: string;
+  /** Set on the one-class screen (it sits above the tabs). */
+  onBack?: () => void;
+  /** Shown instead of the usual empty text when there is nothing at all (a teacher with no class). */
+  nothing?: { title: string; message: string } | null;
+}
+
+/** The Pending / Decided list, for the tab (every class) and for one class. ONE request without a status filter, split here. */
+function LeaveList({ query: leave, subtitle, onBack, nothing }: LeaveListProps) {
   const [tab, setTab] = useState<Tab>('pending');
-  const leave = useStudentLeave();
   const { pending, decided } = splitLeave(leave.data ?? []);
   const list = tab === 'pending' ? pending : decided;
   return (
-    <Screen title="Student leave" onRefresh={() => void leave.refetch()} refreshing={leave.isRefetching}>
+    <Screen title="Student leave" subtitle={subtitle} onBack={onBack} edges={onBack ? ['top', 'left', 'right', 'bottom'] : undefined} onRefresh={() => void leave.refetch()} refreshing={leave.isRefetching}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -146,9 +155,11 @@ export function TeacherLeave() {
         onRetry={() => void leave.refetch()}
         empty={
           list.length === 0
-            ? tab === 'pending'
-              ? { title: 'No requests waiting', message: 'Leave requests from the students of your own class show up here.', icon: 'check-circle' }
-              : { title: 'Nothing decided yet', icon: 'archive' }
+            ? nothing && pending.length === 0 && decided.length === 0
+              ? { ...nothing, icon: 'users' }
+              : tab === 'pending'
+                ? { title: 'No requests waiting', message: onBack ? 'Leave requests from the students of this class show up here.' : 'Leave requests from the students of your own classes show up here.', icon: 'check-circle' }
+                : { title: 'Nothing decided yet', icon: 'archive' }
             : null
         }
       >
@@ -158,6 +169,21 @@ export function TeacherLeave() {
       </QueryState>
     </Screen>
   );
+}
+
+/** The Leave tab: every class this teacher is class teacher of. */
+export function TeacherLeave() {
+  const leave = useStudentLeave();
+  const dashboard = useTeacherDashboard();
+  const d = dashboard.data;
+  const noClass = !!d && d.classTeacherOf.length === 0 && !d.partsUnavailable.includes('classTeacherOf');
+  return <LeaveList query={leave} nothing={noClass ? NO_CLASS : null} />;
+}
+
+/** One class's leave requests, opened from inside the class. */
+export function ClassLeave({ sectionId, label, onBack }: { sectionId: number; label: string; onBack: () => void }) {
+  const leave = useClassLeave(sectionId);
+  return <LeaveList query={leave} subtitle={label} onBack={onBack} />;
 }
 
 const styles = StyleSheet.create({

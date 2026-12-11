@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
+import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { YearContextService } from '../../../../core/services/year-context.service';
 import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
 import { SectionListComponent } from './section-list.component';
@@ -132,10 +133,39 @@ describe('SectionListComponent: class teachers', () => {
     expect(el().textContent).toContain('2 active sections have no class teacher yet');
   });
 
-  it('a failed save puts the dropdown back (it is re-created) and does not change the saved teacher', () => {
+  it('a teacher who already has a section: asks first, then assigns with the confirmation flag', async () => {
+    open();
+    const dialog = TestBed.inject(ConfirmDialogService);
+    cmp()['onTeacherChange'](row(2), 'S001EM001');
+    http.expectNone(`${API}/api/ClassTeacher/assign`);               // nothing is sent before the answer
+    expect(dialog.state()?.message).toContain('Anita Verma is already the class teacher of Class 1 – A');
+    expect(dialog.state()?.message).toContain('Also make them class teacher of this section, Class 1 – B?');
+    dialog.resolve(true);
+    await Promise.resolve();
+    const req = http.expectOne(`${API}/api/ClassTeacher/assign`);
+    expect(req.request.body).toEqual({ academicYearId: 6, classId: 10, sectionId: 2, employeeId: 'S001EM001', confirmMultipleSections: true });
+    req.flush(env({ assignmentId: 9, employeeName: 'Anita Verma' }));
+    answer(LIST(ct(1, 10, 'S001EM001', 'Anita Verma'), ct(2, 10, 'S001EM001', 'Anita Verma', 'B')));
+    expect(row(2).classTeacher).toBe('Anita Verma');
+    expect(row(1).classTeacher).toBe('Anita Verma');
+  });
+
+  it('cancelling that question sends nothing and puts the dropdown back', async () => {
     open();
     const before = cmp()['dropdownVersion']();
     cmp()['onTeacherChange'](row(2), 'S001EM001');
+    TestBed.inject(ConfirmDialogService).resolve(false);
+    await Promise.resolve();
+    http.expectNone(`${API}/api/ClassTeacher/assign`);
+    expect(cmp()['dropdownVersion']()).toBeGreaterThan(before);
+    expect(cmp()['teacherSavingId']()).toBeNull();
+    expect(row(2).classTeacherId).toBe('');
+  });
+
+  it('a failed save puts the dropdown back (it is re-created) and does not change the saved teacher', () => {
+    open();
+    const before = cmp()['dropdownVersion']();
+    cmp()['onTeacherChange'](row(2), 'S001EM002');
     http.expectOne(`${API}/api/ClassTeacher/assign`).flush({ status: false, statusCode: 400, message: 'no', data: null }, { status: 400, statusText: 'Bad Request' });
     expect(cmp()['dropdownVersion']()).toBeGreaterThan(before);
     expect(row(2).classTeacherId).toBe('');

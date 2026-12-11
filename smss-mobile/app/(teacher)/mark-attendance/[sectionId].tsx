@@ -7,7 +7,8 @@ export default function MarkAttendance() {
   const { sectionId } = useLocalSearchParams<{ sectionId: string }>();
   return (
     <OnlyOpen feature="ATTENDANCE" home="/(teacher)/(tabs)">
-      <MarkAttendanceScreen sectionId={Number(sectionId)} />
+      {/* keyed: nothing typed or shown for one class survives into another */}
+      <MarkAttendanceScreen key={sectionId} sectionId={Number(sectionId)} />
     </OnlyOpen>
   );
 }

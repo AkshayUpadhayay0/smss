@@ -14,6 +14,8 @@ export interface TeacherSection {
 export interface TeacherDashboard {
   today: string;
   profile: { employeeId: string; fullName: string; designationName: string; departmentName: string };
+  /** The year in session, the one classTeacherOf belongs to; null when none covers today. */
+  academicYearId: number | null;
   classTeacherOf: TeacherSection[];
   subjectsTaught: string[];
   totalStudents: number | null;
@@ -194,10 +196,55 @@ export interface StudentLeaveRequest {
   decisionReason: string | null;
   studentId: string;
   studentName: string;
+  /** The student's section in the year in session; null when not enrolled in it. */
+  sectionId: number | null;
   className: string | null;
   sectionName: string | null;
 }
 // No status filter: Pending vs Decided is split client-side (one request, and both tabs stay consistent).
-export const getStudentLeave = () => api.request<StudentLeaveRequest[]>('/api/StudentLeave');
+// With a sectionId the server answers for that one class (and refuses a teacher who is not its class teacher).
+export const getStudentLeave = (sectionId?: number) => api.request<StudentLeaveRequest[]>('/api/StudentLeave', { query: { sectionId } });
 export const decideLeave = (id: number, body: { decision: 'Approve' | 'Reject'; decisionReason?: string }) =>
   api.request<StudentLeaveRequest>(`/api/StudentLeave/${id}/decide`, { method: 'PUT', body });
+
+// ---- one class: students and the monthly attendance report
+export interface ClassStudent {
+  studentId: string;
+  fullName: string;
+  rollNumber: string | null;
+  genderName: string | null;
+  statusName: string;
+}
+export interface MyClass {
+  academicYearId: number;
+  academicYearName: string;
+  /** Every section the teacher is class teacher of OR teaches in: filter by sectionId and isClassTeacher. */
+  sections: { sectionId: number; isClassTeacher: boolean; students: ClassStudent[] }[];
+}
+export const getMyClass = () => api.request<MyClass>('/api/Student/my-class');
+
+export interface ReportStudent {
+  studentId: string;
+  fullName: string;
+  rollNumber: string | null;
+  presentDays: number;
+  absentDays: number;
+  notMarkedDays: number;
+  /** null when no day is marked. */
+  percentage: number | null;
+  belowThreshold: boolean;
+}
+export interface MonthlyReport {
+  sectionId: number;
+  students: ReportStudent[];
+  summary: { studentCount: number; averagePercentage: number | null; studentsBelowThreshold: number; thresholdPercentage: number; workingDays: number; daysNotMarked: number };
+}
+export const getMonthlyReport = (sectionId: number, academicYearId: number | null, year: number, month: number) =>
+  api.request<MonthlyReport>('/api/Attendance/report/monthly', { query: { sectionId, academicYearId, year, month } });
+export const monthlyReportPdfPath = (sectionId: number, academicYearId: number | null, year: number, month: number) =>
+  `/api/Attendance/report/monthly/pdf?sectionId=${sectionId}&year=${year}&month=${month}${academicYearId === null ? '' : `&academicYearId=${academicYearId}`}`;
+
+export interface ReportOptions {
+  years: { academicYearId: number; startDate: string; endDate: string }[];
+}
+export const getReportOptions = (academicYearId: number | null) => api.request<ReportOptions>('/api/Attendance/report/options', { query: { academicYearId } });

@@ -93,6 +93,8 @@ function Form({ data, sectionId, onRefresh, refreshing }: { data: SectionAttenda
       setDone({ present: res.present, absent: res.absent });
       void client.invalidateQueries({ queryKey: teacherKeys.mySections });
       void client.invalidateQueries({ queryKey: teacherKeys.dashboard });
+      void client.invalidateQueries({ queryKey: teacherKeys.classToday(sectionId) });
+      void client.invalidateQueries({ queryKey: ['teacher', 'class-report', sectionId] });
     },
   });
 

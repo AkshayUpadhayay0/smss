@@ -1,4 +1,4 @@
 module.exports = {
   preset: 'jest-expo',
-  testMatch: ['<rootDir>/__tests__/**/*.test.ts'],
+  testMatch: ['<rootDir>/__tests__/**/*.test.ts?(x)'],
 };

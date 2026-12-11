@@ -1,5 +1,6 @@
 import type { StudentLeaveRequest, TeacherGrid } from '../src/api/teacher';
-import { distinctSectionCount, periodsForDay, splitLeave, teachingOptions } from '../src/features/teacher/derive';
+import { distinctSectionCount, periodsForDay, reportMonthRange, splitLeave, teachingOptions } from '../src/features/teacher/derive';
+import { monthKey } from '../src/lib/dates';
 import { checkMark, checkMaxMarks, tallyAttendance, validateAttachment } from '../src/features/teacher/rules';
 
 const entry = (sectionId: number, sectionName: string, className: string, subjectId: number, subjectName: string) => ({
@@ -108,5 +109,16 @@ describe('tallyAttendance', () => {
   it('counts explicit marks and the unmarked rest', () => {
     expect(tallyAttendance(['a', 'b', 'c', 'd'], { a: 'PRESENT', b: 'ABSENT', c: 'PRESENT' })).toEqual({ present: 2, absent: 1, unmarked: 1 });
     expect(tallyAttendance([], {})).toEqual({ present: 0, absent: 0, unmarked: 0 });
+  });
+});
+
+describe('reportMonthRange', () => {
+  const year = { startDate: '2026-04-01', endDate: '2027-03-31' };
+  it('runs from the academic year\'s first month to today\'s month', () => {
+    expect(reportMonthRange('2026-12-11', year)).toEqual({ min: monthKey(2026, 4), max: monthKey(2026, 12) });
+  });
+  it('stops at the year\'s last month once the year is over, and has no lower limit until the year is known', () => {
+    expect(reportMonthRange('2027-05-02', year).max).toBe(monthKey(2027, 3));
+    expect(reportMonthRange('2026-12-11', undefined)).toEqual({ min: null, max: monthKey(2026, 12) });
   });
 });

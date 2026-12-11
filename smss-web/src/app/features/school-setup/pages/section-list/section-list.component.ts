@@ -210,7 +210,31 @@ export class SectionListComponent implements OnInit {
     if (!section) return;
 
     this.teacherSavingId.set(row.sectionId);
-    const request$ = employeeId ? this.classTeachers.assign(year, section.classId, section.sectionId, employeeId) : this.classTeachers.unassign(year, section.sectionId);
+    const others = employeeId ? [...this.assignments().values()].filter((a) => a.employeeId === employeeId && a.sectionId !== row.sectionId) : [];
+    if (others.length === 0) {
+      this.saveClassTeacher(year, section, row, employeeId, false);
+      return;
+    }
+    // one teacher may take several sections, but only knowingly
+    const name = this.teachers().find((t) => t.employeeId === employeeId)?.fullName ?? 'This teacher';
+    void this.confirmDialog
+      .confirm({
+        title: 'Class teacher of more than one section',
+        message: `${name} is already the class teacher of ${others.map((o) => `${o.className} – ${o.sectionName}`).join(', ')}. Also make them class teacher of this section, ${row.className} – ${row.sectionName}?`,
+        confirmText: 'Assign as well',
+      })
+      .then((ok) => {
+        if (ok) {
+          this.saveClassTeacher(year, section, row, employeeId, true);
+          return;
+        }
+        this.teacherSavingId.set(null);
+        this.dropdownVersion.update((v) => v + 1); // put the dropdown back on the saved teacher
+      });
+  }
+
+  private saveClassTeacher(year: number, section: Section, row: SectionRow, employeeId: string, confirmMultipleSections: boolean): void {
+    const request$ = employeeId ? this.classTeachers.assign(year, section.classId, section.sectionId, employeeId, confirmMultipleSections) : this.classTeachers.unassign(year, section.sectionId);
     request$.pipe(finalize(() => this.teacherSavingId.set(null)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (saved) => {
         this.toast.success(employeeId ? `${saved.employeeName} is now the class teacher of ${row.className} – ${row.sectionName}.` : `Class teacher removed from ${row.className} – ${row.sectionName}.`);

@@ -44,6 +44,19 @@ export async function openReportCardPdf(studentId: string, publicationId: number
   await Sharing.shareAsync(file.uri, { mimeType: contentType, dialogTitle: 'Report card' });
 }
 
+/** A class's monthly attendance report as a PDF: the same authenticated download to the cache folder, then the share / open sheet. */
+export async function openAttendanceReportPdf(path: string, sectionId: number, fileName: string): Promise<void> {
+  const { bytes, contentType } = await api.download(path);
+  const dir = new Directory(Paths.cache, FOLDER);
+  if (!dir.exists) dir.create();
+  const file = new File(dir, safeName(sectionId, fileName));
+  if (file.exists) file.delete();
+  file.create();
+  file.write(new Uint8Array(bytes));
+  if (!(await Sharing.isAvailableAsync())) throw new ApiError('unknown', "This device can't open files from the app.");
+  await Sharing.shareAsync(file.uri, { mimeType: contentType, dialogTitle: 'Attendance report' });
+}
+
 /** Removes every downloaded attachment (called on sign-out: the next user must not find the previous user's files). */
 export function clearAttachmentCache(): void {
   try {

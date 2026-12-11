@@ -10,7 +10,14 @@ export const teacherKeys = {
   homework: ['teacher', 'homework'] as const,
   types: ['teacher', 'assessment-types'] as const,
   roster: (year: number, section: number, subject: number) => ['teacher', 'roster', year, section, subject] as const,
+  /** The prefix of every leave query, so a decision refreshes them all. */
   leave: ['teacher', 'student-leave'] as const,
+  // Everything about ONE class has the section id in its key, so one class can never be shown another's data.
+  classLeave: (section: number) => ['teacher', 'student-leave', section] as const,
+  classToday: (section: number) => ['teacher', 'class-today', section] as const,
+  myClass: ['teacher', 'my-class'] as const,
+  report: (section: number, academicYear: number | null, year: number, month: number) => ['teacher', 'class-report', section, academicYear, year, month] as const,
+  reportOptions: (academicYear: number | null) => ['teacher', 'class-report-options', academicYear] as const,
 };
 
 export const useTeacherDashboard = () => useQuery({ queryKey: teacherKeys.dashboard, queryFn: teacher.getTeacherDashboard });
@@ -18,7 +25,14 @@ export const useMyTimetable = (enabled = true) => useQuery({ queryKey: teacherKe
 export const useMySections = (enabled = true) => useQuery({ queryKey: teacherKeys.mySections, queryFn: teacher.getMySections, enabled });
 export const useMyHomework = () => useQuery({ queryKey: teacherKeys.homework, queryFn: teacher.getMyHomework });
 export const useAssessmentTypes = () => useQuery({ queryKey: teacherKeys.types, queryFn: teacher.getAssessmentTypes, staleTime: 5 * 60_000 });
-export const useStudentLeave = (enabled = true) => useQuery({ queryKey: teacherKeys.leave, queryFn: teacher.getStudentLeave, enabled });
+export const useStudentLeave = (enabled = true) => useQuery({ queryKey: teacherKeys.leave, queryFn: () => teacher.getStudentLeave(), enabled });
+export const useClassLeave = (sectionId: number) => useQuery({ queryKey: teacherKeys.classLeave(sectionId), queryFn: () => teacher.getStudentLeave(sectionId) });
+/** Today's counts for one class's card. A key of its own: the marking form below must not share a cache with it. */
+export const useClassToday = (sectionId: number, enabled: boolean) => useQuery({ queryKey: teacherKeys.classToday(sectionId), queryFn: () => teacher.getSectionAttendance(sectionId), enabled });
+export const useMyClass = () => useQuery({ queryKey: teacherKeys.myClass, queryFn: teacher.getMyClass });
+export const useMonthlyReport = (sectionId: number, academicYearId: number | null, year: number, month: number) =>
+  useQuery({ queryKey: teacherKeys.report(sectionId, academicYearId, year, month), queryFn: () => teacher.getMonthlyReport(sectionId, academicYearId, year, month) });
+export const useReportOptions = (academicYearId: number | null) => useQuery({ queryKey: teacherKeys.reportOptions(academicYearId), queryFn: () => teacher.getReportOptions(academicYearId) });
 
 /**
  * The roster being marked. A form is seeded from this, so it must not silently refetch under the teacher's unsaved marks: no refetch on focus /

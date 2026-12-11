@@ -20,8 +20,9 @@ export class ClassTeacherService {
   }
 
   /** Assigns or reassigns in one server transaction (the previous teacher's row is kept as history). */
-  assign(academicYearId: number, classId: number, sectionId: number, employeeId: string): Observable<ClassTeacherAssignment> {
-    return this.api.post<ClassTeacherAssignment>(`${BASE}/assign`, { academicYearId, classId, sectionId, employeeId });
+  assign(academicYearId: number, classId: number, sectionId: number, employeeId: string, confirmMultipleSections = false): Observable<ClassTeacherAssignment> {
+    // the server refuses a teacher's second section unless the admin has said so
+    return this.api.post<ClassTeacherAssignment>(`${BASE}/assign`, { academicYearId, classId, sectionId, employeeId, ...(confirmMultipleSections ? { confirmMultipleSections } : {}) });
   }
 
   unassign(academicYearId: number, sectionId: number): Observable<ClassTeacherAssignment> {
