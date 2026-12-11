@@ -12,21 +12,7 @@ namespace smss_api_db_layer.repository
         private readonly dbContext _db;
         public PartnerSchoolRepository(dbContext db) => _db = db;
 
-        // One query, no N+1: city and state names are correlated sub-selects over the LGD lookup keys; the Active id is resolved by name in the same statement
-        public Task<List<PartnerSchoolRow>> GetListedAsync(string activeName, string statusType, int max, CancellationToken ct) =>
-            _db.Schools.AsNoTracking()
-                .Where(s => s.ShowOnWebsite
-                    && !_db.Users.Any(u => u.SchoolId == s.SchoolId && u.UserRoles.Any(ur => _db.LutRoles.Any(r => r.RoleId == ur.RoleId && r.RoleCode == SuperAdminRoleCode)))
-                    && _db.LutStatus.Any(st => st.Sid == s.SchoolStatusId && st.Sname == activeName && st.Stype == statusType))
-                .OrderBy(s => s.SchoolName).ThenBy(s => s.SchoolId)
-                .Take(max)
-                .Select(s => new PartnerSchoolRow(
-                    s.SchoolName,
-                    s.LogoUrl,
-                    _db.LutCities.Where(c => c.Cid == s.CountryId && c.Sid == s.StateId && c.Did == s.DistrictId && c.CityId == s.CityId).Select(c => c.CityName).FirstOrDefault(),
-                    _db.LutStates.Where(t => t.Cid == s.CountryId && t.Sid == s.StateId).Select(t => t.Sname).FirstOrDefault()))
-                .ToListAsync(ct);
-
+        // One query: the Active id is resolved by name, and the platform's school excluded, in the same statement
         public Task<List<SchoolMapPointRow>> GetMapPointsAsync(string activeName, string statusType, int max, CancellationToken ct) =>
             _db.Schools.AsNoTracking()
                 .Where(s => s.ShowOnWebsite && s.Latitude != null && s.Longitude != null

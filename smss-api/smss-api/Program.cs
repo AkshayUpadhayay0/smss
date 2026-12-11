@@ -344,8 +344,8 @@ builder.Services.AddSwaggerGen();
 // Public enquiry form: a fixed window per client IP (appsettings RateLimiting:PublicEnquiries). Over the limit -> 429 in the project's response shape.
 var enquiryLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicEnquiries:PermitLimit") ?? 5);
 var enquiryWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicEnquiries:WindowMinutes") ?? 10));
-var partnerLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:PermitLimit") ?? 60);
-var partnerWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:WindowMinutes") ?? 1));
+var publicSiteLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:PermitLimit") ?? 60);
+var publicSiteWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:WindowMinutes") ?? 1));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -353,11 +353,11 @@ builder.Services.AddRateLimiter(options =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
             _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = enquiryLimit, Window = enquiryWindow, QueueLimit = 0, AutoReplenishment = true }));
-    // Public partner-schools list: read-only and cached, so a more generous per-IP window than the enquiry form (appsettings RateLimiting:PublicPartnerSchools)
-    options.AddPolicy(smss_api.Controllers.PublicPartnerSchoolsController.RateLimitPolicy, httpContext =>
+    // Public school map and site settings: read-only and cached, so a more generous per-IP window than the enquiry form (appsettings RateLimiting:PublicPartnerSchools)
+    options.AddPolicy(smss_api.Controllers.PublicSiteController.RateLimitPolicy, httpContext =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
-            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = partnerLimit, Window = partnerWindow, QueueLimit = 0, AutoReplenishment = true }));
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = publicSiteLimit, Window = publicSiteWindow, QueueLimit = 0, AutoReplenishment = true }));
     // The public registration form: sending a code (which costs an email) is tighter than typing it in (appsettings RateLimiting:PublicRegistration, PublicRegistrationVerify)
     foreach (var (policy, key, defaultPermits) in new[]
     {

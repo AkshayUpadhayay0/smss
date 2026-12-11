@@ -181,7 +181,7 @@ export class SchoolFormComponent implements OnInit {
       .subscribe({
         next: (r) => {
           this.school.update((s) => (s ? { ...s, showOnWebsite: r.showOnWebsite } : s));
-          this.toast.success(r.showOnWebsite ? `${current.schoolName} will be listed on the website.` : `${current.schoolName} is hidden from the website.`);
+          this.toast.success(r.showOnWebsite ? `${current.schoolName} will be marked on the website map.` : `${current.schoolName} is hidden from the website map.`);
         },
         error: () => {
           box.checked = !show; // the interceptor already toasted; put the switch back

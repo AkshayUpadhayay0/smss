@@ -1,5 +1,5 @@
 /**
- * Map settings for the live transport map: the ONLY place the tile provider is named. To change provider edit this file (a paid or self-hosted
+ * Map settings for the live transport map and the school map on the public home page: the ONLY place the tile provider is named. To change provider edit this file (a paid or self-hosted
  * raster provider, e.g. `https://api.example.com/tiles/{z}/{x}/{y}.png?key=...`), keep the attribution text the new provider requires.
  *
  * OpenStreetMap's public tile server (tile.openstreetmap.org) is free but best-effort (https://operations.osmfoundation.org/policies/tiles/):
@@ -20,4 +20,7 @@ export const MAP_CONFIG = {
   focusZoom: 16,
   /** The live board is fetched this often while the tab is visible. */
   pollSeconds: 20,
+  /** The public home page map opens on the whole of India and does not zoom closer than this (its markers are only accurate to about 100 m). */
+  indiaBounds: [[7, 68], [35.5, 97.5]] as [[number, number], [number, number]],
+  publicMaxZoom: 11,
 } as const;

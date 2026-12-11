@@ -33,7 +33,7 @@ namespace smss_api_db_layer.@interface
         /// and all Active employees (not year-bound). Null when the given year is not this school's.
         /// </summary>
         Task<SchoolCounts?> GetSchoolCountsAsync(string schoolId, CancellationToken ct, long? academicYearId = null);
-        /// <summary>True when the school is the platform's own (the Super Admin's login belongs to it). Same rule as the partner-schools guard.</summary>
+        /// <summary>True when the school is the platform's own (the Super Admin's login belongs to it). Same rule as the public school map guard.</summary>
         Task<bool> IsPlatformSchoolAsync(string schoolId, CancellationToken ct = default);
         /// <summary>Names of the selections that cannot be used: a school type, level or board that is not Active, or a contact status that is not a general status. Empty when all are fine.</summary>
         Task<List<string>> FindUnusableSelectionsAsync(SchoolSelections selections, CancellationToken ct = default);

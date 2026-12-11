@@ -134,7 +134,7 @@ Environment-variable form: `WhatsApp__Enabled=true`, `WhatsApp__Sender=Cloud`, `
 
 **Tokens in URLs:** the one-time links carry their token in the query of a WEBSITE page (`/parent/set-password?t=…`); that page posts the token in a request BODY to the API and removes it from the address bar. The API itself never receives a token in a URL, and the committed log levels (`Microsoft.AspNetCore` at Warning) do not log request paths or queries. If a reverse proxy in front of the site logs full URLs, configure it to drop the query string for `/parent/*`.
 
-The tuning settings (rate limits, `LoginThrottle__*`, `PartnerSchools__*`, `TransportLive__*`) have safe defaults in the committed file; see `Docs/DEPLOY-CHECKLIST.md` section 2.
+The tuning settings (rate limits, `LoginThrottle__*`, `PartnerSchools__CacheSeconds`, `TransportLive__*`) have safe defaults in the committed file; see `Docs/DEPLOY-CHECKLIST.md` section 2.
 
 **Deploy order:**
 1. Set / rotate the environment variables on the server FIRST (at least the secret ones above). Do not deploy the blanked config before this: with `Production` and a blank secret the API refuses to start.

@@ -63,7 +63,7 @@ export class SchoolService {
     return this.api.post<SchoolsListModel>(`${BASE}/schools/${encodeURIComponent(schoolId)}/toggle-status`);
   }
 
-  /** Super Admin: show or hide the school in the public "Our Partner Schools" section (a POST, not a PATCH; the school id travels in the route only). */
+  /** Super Admin: show or hide the school on the public website map (a POST, not a PATCH; the school id travels in the route only). */
   setWebsiteVisibility(schoolId: string, show: boolean): Observable<WebsiteVisibility> {
     return this.api.post<WebsiteVisibility>(`/api/superadmin/schools/${encodeURIComponent(schoolId)}/website-visibility`, { show });
   }

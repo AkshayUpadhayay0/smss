@@ -19,7 +19,7 @@ These are the only scripts newer than the 14Nov dump. Each was run twice on a sc
 | 4 | `smss-fee-concession-at-payment-RUN-ME.sql` | Concession snapshot columns on fee payments. |
 | 5 | `smss-inventory-stage1.sql` | Inventory and stock tables, lookups and the Store Keeper role. Follow `Docs/inventory-stage1-apply.md` (pre-check with `smss-inventory-stage1-verify.sql -v mode=pre`, run with `--single-transaction`, post-check with `-v mode=post`). |
 | 6 | `smss-push-notifications.sql` | Push-notification tables (`tb_user_devices`, `tb_school_notification_settings`, `tb_push_notification_log`). |
-| 7 | `smss-partner-schools.sql` | `tb_schools.show_on_website` (default FALSE) and its index, for the Partner Schools section. |
+| 7 | `smss-partner-schools.sql` | `tb_schools.show_on_website` (default FALSE) and its index, for the public school map. |
 
 **Stage scripts since then** (`smss-yc-*`, `smss-acad-*`, `smss-st-*`, each a self-contained idempotent RUN-ME with its own header) are run in stage order on any database that lacks them. The newest, **`smss-st-6a-RUN-ME.sql`** (parent accounts and messaging foundations: one-time link tokens, the delivery log, the guardian login counter, consent columns), changes no existing row and creates no account or message. Its API build also reads the new `WhatsApp` / `ParentAccounts` settings: all optional and off by default (see `Docs/configuration.md`, "WhatsApp and parent accounts"); nothing is sent to Meta until `WhatsApp__Enabled=true` and `WhatsApp__Sender=Cloud` are set with a token and phone number id, and the templates in `Docs/whatsapp-templates.md` are approved.
 
@@ -44,16 +44,16 @@ Set these on the server. Never put real values in git.
 | `Jwt__Key` | a new random string of 32+ characters (**secret**); `Jwt__Issuer` `smss-api`, `Jwt__Audience` `smss-web`; `Jwt__ExpiryMinutes` 15, `Jwt__RefreshTokenDays` 1, `Jwt__RememberMeRefreshTokenDays` 14 (the mobile app signs in with remember-me, so its refresh token lasts 14 days). |
 | `Email__SenderAppPassword`, `Email__SenderEmail`, `Email__SenderName`, `Email__SmtpHost`, `Email__SmtpPort` | SMTP account that sends school login emails (**password is a secret**). |
 | `Email__LoginUrl` | the web app's sign-in page, e.g. `https://<site>/login`. |
-| `Cors__AllowedOrigins__0` (`__1`, ...) | the website origin(s): `https://smss-erp.digital` and the `www` form if used. Scheme + host only. The API refuses to start without one outside Development, and `*` is rejected. The partner-schools list and the enquiry form fail in the browser without it. |
+| `Cors__AllowedOrigins__0` (`__1`, ...) | the website origin(s): `https://smss-erp.digital` and the `www` form if used. Scheme + host only. The API refuses to start without one outside Development, and `*` is rejected. The school map and the public forms fail in the browser without it. |
 | `ForwardedHeaders__KnownProxies__0` (or `KnownNetworks__0`) | the address of the reverse proxy / load balancer in front of the API. Without it every visitor shares one rate-limit bucket and the stored IP is the proxy's. `ForwardedHeaders__ForwardLimit` stays 1. |
 | `Bootstrap__Enabled` | `false` (a Super Admin already exists). Leave `Bootstrap__SuperAdminSetupKey` empty. |
 | `RateLimiting__PublicEnquiries__PermitLimit` / `__WindowMinutes` | default 5 per 10 minutes per address (enquiry form). |
-| `RateLimiting__PublicPartnerSchools__PermitLimit` / `__WindowMinutes` | default 60 per minute per address (partner list). |
+| `RateLimiting__PublicPartnerSchools__PermitLimit` / `__WindowMinutes` | default 60 per minute per address (school map and site settings). |
 | `RateLimiting__PublicRegistration__PermitLimit` / `__WindowMinutes` | default 5 per 10 minutes per address (registration form: sending a code). |
 | `RateLimiting__PublicRegistrationVerify__PermitLimit` / `__WindowMinutes` | default 20 per 10 minutes per address (typing the code). |
 | `SchoolRegistration__MaxCodeEmailsPerDay` / `__MaxCodesPerEmailPerDay` | defaults 100 for the whole site and 5 per email address in 24 hours. The site-wide cap protects the mailbox that sends the login emails. |
 | `RateLimiting__DriverLocation__PermitLimit` / `__WindowSeconds` | default 12 per 60 seconds (driver location pings). |
-| `PartnerSchools__MaxItems` / `__CacheSeconds` | defaults 60 schools, 300 seconds. |
+| `PartnerSchools__CacheSeconds` | default 300 seconds (school map and site settings). |
 | `LoginThrottle__*` | defaults in the file (5 failures per login id, 30 per address, 15 minutes). |
 | `TransportLive__RejectMockLocations` | `true` in production (the committed default; only the Development file turns it off). |
 | `FileStorage__RootPath`, `FileStorage__PrivateRootPath` | folders on **persistent storage** that survive deploys: public logos (`uploads`) and private files (`uploads-private`: student photos, documents, attachments). Back up both. |
@@ -83,7 +83,7 @@ Restart the API after changing settings.
 
 ## 6. After deploying
 - **Production schools start hidden:** `show_on_website` is FALSE for every school. Switch a school on only after it has agreed, through Registered Schools, Edit school, "Website listing" (do not edit the column with SQL: the toggle also refreshes the API's 5-minute cache). The dev database has one school (Little Angels School) switched on for testing; the production database does not.
-- `GET https://<api>/api/public/partner-schools` returns `{"status":true,...,"data":[]}` with CORS for your site origin. The home page shows the Partner Schools section only after a Super Admin switches a school on (Registered Schools, Edit school, "Website listing") and that school is Active.
+- `GET https://<api>/api/public/school-map` returns `{"status":true,...,"data":[]}` with CORS for your site origin. A red marker appears on the home page map for each Active school that has latitude and longitude and that a Super Admin has switched on (Registered Schools, Edit school, "Website map").
 - Submit a test enquiry; sign in as the Super Admin and open Enquiries.
 - Open the driver app, accept the disclosure, start and end a duty with a throwaway driver (never a real driver).
 - Confirm `Bootstrap__Enabled` is `false` and the committed secrets are NOT the ones in use.

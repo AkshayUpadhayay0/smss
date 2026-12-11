@@ -28,6 +28,9 @@ namespace smss_api_db_layer.repository
         public Task<int> DeleteUnverifiedBeforeAsync(DateTime cutoffUtc, CancellationToken ct) =>
             All.Where(r => r.Status == S.AwaitingCode && r.CreatedAt < cutoffUtc).ExecuteDeleteAsync(ct);
 
+        public Task<int> DeleteRejectedBeforeAsync(DateTime cutoffUtc, CancellationToken ct) =>
+            All.Where(r => r.Status == S.Rejected && r.DecidedAt < cutoffUtc).ExecuteDeleteAsync(ct);
+
         public Task<int> CodeSendsForEmailSinceAsync(string email, DateTime sinceUtc, CancellationToken ct) =>
             All.Where(r => r.ContactEmail == email && r.LastCodeSentAt >= sinceUtc).SumAsync(r => r.CodeSends, ct);
 

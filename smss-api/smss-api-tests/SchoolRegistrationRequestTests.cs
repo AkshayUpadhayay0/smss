@@ -276,6 +276,29 @@ namespace smss_api_tests
             Assert.Equal("owner@newschool.example", db.Scalar<string>("select string_agg(contact_email, ',') from tb_school_registration_requests"));
         }
 
+        [DbFact]
+        public async Task A_rejected_request_is_removed_90_days_after_the_decision_and_an_approved_one_is_kept()
+        {
+            using var db = new TaxDb();
+            var email = new FakeEmail();
+            var old = await Pending(db, email, "07000000011", "old@newschool.example");
+            var recent = await Pending(db, email, "07000000012", "recent@newschool.example");
+            var approved = await Pending(db, email, "07000000013", "approved@newschool.example");
+            var admin = Admin(db);
+            Assert.Equal(200, (await Svc(db, email).RejectAsync(old, admin, new RejectRegistrationRequest(), default)).StatusCode);
+            Assert.Equal(200, (await Svc(db, email).RejectAsync(recent, admin, new RejectRegistrationRequest(), default)).StatusCode);
+            Assert.Equal(201, (await Svc(db, email).ApproveAsync(approved, admin, default)).StatusCode);
+            // created long ago all three: only the DECISION date counts
+            db.Exec("update tb_school_registration_requests set created_at = now() - interval '400 days', decided_at = now() - interval '91 days'");
+            db.Exec($"update tb_school_registration_requests set decided_at = now() - interval '89 days' where request_id = {recent}");
+
+            await Submit(db, email, Form("07000000014", "next@newschool.example"));
+
+            Assert.Equal(0, db.Scalar<long>($"select count(*) from tb_school_registration_requests where request_id = {old}"));
+            Assert.Equal("REJECTED", Status(db, recent));
+            Assert.Equal("APPROVED", Status(db, approved));
+        }
+
         // ------------------------------------------------------------ decisions
         [DbFact]
         public async Task Approval_creates_the_school_through_the_registration_service_once()

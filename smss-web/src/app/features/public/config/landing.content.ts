@@ -1,60 +1,113 @@
 import { IconName } from '../../../shared/components/icon/icons';
 
+/**
+ * The words of the home page. There are deliberately NO prices. A paid feature (one that is locked for a school until SMSS switches it on) is marked:
+ * keep the marks and OTHER_PAID in step with the locked-by-default list in the API.
+ */
 export interface NavLink {
   label: string;
-  /** In-page anchor on the landing page ("/#features") or a page route. */
+  /** In-page anchor on the home page ("/#features") or a page route. */
   route: string;
   fragment?: string;
 }
 
-/** Header navigation (also reused by the footer). There is deliberately no Pricing entry. */
+/** Header navigation (also reused by the footer). */
 export const PUBLIC_NAV: NavLink[] = [
   { label: 'Features', route: '/', fragment: 'features' },
   { label: 'Modules', route: '/', fragment: 'modules' },
   { label: 'How it works', route: '/', fragment: 'how-it-works' },
+  { label: 'Our schools', route: '/', fragment: 'schools' },
+  { label: 'Why SMSS', route: '/', fragment: 'about' },
   { label: 'Contact', route: '/contact' },
 ];
 
+export const AUDIENCES = ['School administrators', 'Teachers', 'Accountants', 'Students & guardians'];
+
 export interface Feature {
   icon: IconName;
+  tone: 'purple' | 'orange' | 'green';
+  kicker: string;
   title: string;
   text: string;
+  chips: string[];
 }
 
 export const FEATURES: Feature[] = [
-  { icon: 'building-2', title: 'Multi-school ready', text: 'Every school gets its own private space, branding and data. One platform, many schools, nothing mixed.' },
-  { icon: 'users', title: 'Role-based access', text: 'School Admin, Principal, Teacher, Accountant, Admission Staff, Student and Guardian each see only what they need.' },
-  { icon: 'shield', title: 'Secure by design', text: 'Strict tenant isolation, protected records and private student photos and documents.' },
-  { icon: 'smartphone', title: 'Mobile friendly', text: 'Works on the phone in the staffroom or at the gate, with the same screens as on a computer.' },
-  { icon: 'graduation-cap', title: 'Student and parent portal', text: 'Students follow homework, results, fees and notices from their own login.' },
-  { icon: 'bar-chart', title: 'Reports that help', text: 'Attendance, fee collection and examination reports, ready when the Principal asks.' },
+  { icon: 'home', tone: 'purple', kicker: '01 / CONTROL', title: 'One view of your school', text: 'Keep school information organised with dedicated workspaces and role-based access for the people who need it.', chips: ['Admin', 'Teacher', 'Family'] },
+  { icon: 'smartphone', tone: 'orange', kicker: '02 / ACCESS', title: 'Work from anywhere', text: 'A mobile-friendly experience for the office, classroom or school gate.', chips: ['Desktop', 'Tablet', 'Mobile'] },
+  { icon: 'shield', tone: 'green', kicker: '03 / PROTECTION', title: 'Access with confidence', text: 'Keep school records private with role-based permissions and separated school data.', chips: ['Protected records', 'Access by role'] },
+];
+
+export type ModuleCategory = 'academics' | 'administration' | 'communication';
+
+export const MODULE_FILTERS: { value: ModuleCategory | 'all'; label: string }[] = [
+  { value: 'all', label: 'All modules' },
+  { value: 'academics', label: 'Academics' },
+  { value: 'administration', label: 'Administration' },
+  { value: 'communication', label: 'Communication' },
 ];
 
 export interface ModuleInfo {
+  category: ModuleCategory;
   icon: IconName;
   title: string;
   text: string;
-  comingSoon?: boolean;
+  /** The words of the "Paid" mark, when something in the module is paid. */
+  paid?: string;
+  highlight?: boolean;
 }
 
 export const MODULES: ModuleInfo[] = [
-  { icon: 'inbox', title: 'Admissions', text: 'Take applications, track documents and approve or reject in one pipeline.' },
-  { icon: 'user', title: 'Student and Guardian Management', text: 'Complete student records, guardians, ID cards and bulk import.' },
-  { icon: 'circle-check', title: 'Attendance', text: 'Class teachers mark daily attendance; monthly reports for the school.' },
-  { icon: 'file-text', title: 'Examination and Report Cards', text: 'Grade scales, report schemes, marks entry, results and printable report cards.' },
-  { icon: 'wallet', title: 'Fees and Finance', text: 'Fee structures, concessions, receipts and a live collection dashboard.' },
-  { icon: 'calendar', title: 'Timetable', text: 'Bell schedule and a weekly grid for every section; teachers see their own.' },
-  { icon: 'megaphone', title: 'Notices and Communication', text: 'Publish notices to everyone, staff, or students and guardians, with read tracking.' },
-  { icon: 'book-open', title: 'Library', text: 'Catalogue, issue and return of books.', comingSoon: true },
+  { category: 'administration', icon: 'inbox', title: 'Admissions', text: 'Track applications, documents and admission decisions in one pipeline.' },
+  { category: 'administration', icon: 'users', title: 'Students & guardians', text: 'Maintain student profiles, guardian details, ID cards and bulk imports.' },
+  { category: 'academics', icon: 'calendar-check', title: 'Attendance', text: 'Record daily class attendance and review attendance reports.' },
+  { category: 'academics', icon: 'file-text', title: 'Examinations', text: 'Manage grading, marks entry, results and printable report cards.', paid: 'Paid' },
+  { category: 'administration', icon: 'indian-rupee', title: 'Fees & finance', text: 'Fee structures, concessions, receipts and collection reports are included. School finance (salaries, expenses, income, cash book) is paid.', paid: 'Finance is paid' },
+  { category: 'academics', icon: 'clock', title: 'Timetable', text: 'Set bell schedules and weekly timetables for classes and teachers.' },
+  { category: 'communication', icon: 'megaphone', title: 'Notices & communication', text: 'Share updates with staff, students and guardians, with read tracking.' },
+  { category: 'communication', icon: 'layers', title: 'Connected by design', text: 'School information flows across modules, helping your team work from one consistent source.', highlight: true },
 ];
 
-export interface Step {
-  title: string;
-  text: string;
-}
+/** Paid features that have no card of their own. */
+export const OTHER_PAID = 'Inventory, Transfer certificates and Section change';
 
-export const STEPS: Step[] = [
-  { title: 'Register', text: 'We register your school and send the School Admin login. No installation, nothing to host.' },
-  { title: 'Set up', text: 'Add the academic year, classes, sections, subjects and staff, or import them from a spreadsheet.' },
-  { title: 'Go live', text: 'Admit students, mark attendance, collect fees and publish results from day one.' },
+export const STEPS: { title: string; text: string }[] = [
+  { title: 'Register your school', text: 'Fill in a short form and confirm your email. We review it and send you the School Admin login.' },
+  { title: 'Set up your workspace', text: 'Add classes, sections, subjects and staff, or import your data.' },
+  { title: 'Start managing daily work', text: 'Handle admissions, attendance and fee collection from one place, and results with Examinations (paid).' },
+];
+
+export const WHY: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'building-2', title: 'Designed for multiple schools', text: 'Each school has its own private workspace, branding and data.' },
+  { icon: 'lock', title: 'Clear role-based access', text: 'Admins, principals, teachers, accountants, students and guardians see what they need.' },
+  { icon: 'bar-chart', title: 'Useful reports', text: 'Bring attendance and fee collection into view, and examination results with Examinations (paid).' },
+  { icon: 'graduation-cap', title: 'Student and parent portal', text: 'Give families access to homework, fees and school notices, and results with Examinations (paid).' },
+];
+
+export const IMPACT: { title: string; text: string; paid?: string }[] = [
+  { title: 'Admissions', text: 'From application to enrolment' },
+  { title: 'Student records', text: 'One organised student profile' },
+  { title: 'Attendance', text: 'Daily classroom visibility' },
+  { title: 'Examinations', text: 'Marks, grades and results', paid: 'Paid' },
+  { title: 'Fees', text: 'Collections and receipts' },
+  { title: 'Communication', text: 'Keep families in the loop' },
+];
+
+export const PILLS: { title: string; paid?: string }[] = [
+  { title: 'Admissions' },
+  { title: 'Student records' },
+  { title: 'Attendance' },
+  { title: 'Examinations', paid: 'Paid' },
+  { title: 'Fees & receipts' },
+  { title: 'Timetable' },
+  { title: 'Notices' },
+  { title: 'Parent portal' },
+  { title: 'Reports' },
+];
+
+export const FAQ: { question: string; answer: string }[] = [
+  { question: 'Can SMSS manage more than one school?', answer: 'Yes. SMSS is designed for a multi-school setup, with separate school workspaces and role-based access.' },
+  { question: 'Can we import our existing student data?', answer: 'SMSS supports data import workflows. The exact format and migration steps can be confirmed during your onboarding discussion.' },
+  { question: 'Can teachers and parents use the platform?', answer: 'Yes. Access can be organised by role, so staff, students and guardians can use the areas relevant to them.' },
+  { question: 'How do we get started?', answer: 'Register your school free on this website: we confirm your email, review the request and send you the School Admin login. Or request a demo first.' },
 ];

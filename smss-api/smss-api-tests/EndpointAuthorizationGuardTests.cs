@@ -27,7 +27,6 @@ namespace smss_api_tests
             ["ParentAuthController.SetPassword"] = "Public parent set-password AND reset-password page (one endpoint, the token's purpose decides): sets the password with the one-time link token. Single use, expires, per-address rate limit.",
             ["ParentAuthController.Forgot"] = "Public forgot-ID-or-password: the parent has no login. Same answer for any contact (no account is revealed); sending is queued after the answer; per-address and per-contact limits.",
             ["PublicEnquiriesController.Submit"] = "The public Contact Us / Request a Demo form on the marketing site. Honeypot, validation and a per-address rate limit; stores nothing but the enquiry.",
-            ["PublicPartnerSchoolsController.List"] = "The public landing page's partner-schools strip: only Active schools the Super Admin switched on, only name, logo, city and state. Cached, rate limited.",
             ["PublicSchoolRegistrationsController.Submit"] = "The public Register free form: stores a request and emails a code. Creates no school. Honeypot, validation, per-address, per-email and site-wide limits.",
             ["PublicSchoolRegistrationsController.Verify"] = "Confirms the email with the code: needs the request's random token, limited attempts, per-address rate limit.",
             ["PublicSchoolRegistrationsController.Resend"] = "Sends a new code for the same request: needs its random token; cooldown, send limits and per-address rate limit.",

@@ -10,7 +10,6 @@ namespace smss_api_service_layer.service
 {
     public class PartnerSchoolService : IPartnerSchoolService
     {
-        public const int DefaultMaxItems = 60;
         public const int DefaultCacheSeconds = 300;
         public const int MaxMapPoints = 1000;
         /// <summary>Three decimals is about 100 metres: enough for a marker on the map, not a surveyed position.</summary>
@@ -20,7 +19,6 @@ namespace smss_api_service_layer.service
         private readonly IMemoryCache _cache;
         private readonly IPartnerSchoolCache _listCache;
         private readonly ILogger<PartnerSchoolService> _logger;
-        private readonly int _max;
         private readonly TimeSpan _ttl;
 
         public PartnerSchoolService(IPartnerSchoolRepository repo, IMemoryCache cache, IPartnerSchoolCache listCache, IConfiguration config, ILogger<PartnerSchoolService> logger)
@@ -29,34 +27,14 @@ namespace smss_api_service_layer.service
             _cache = cache;
             _listCache = listCache;
             _logger = logger;
-            _max = Math.Clamp(IntOf(config, "PartnerSchools:MaxItems", DefaultMaxItems), 1, 200);
             _ttl = TimeSpan.FromSeconds(CacheSecondsOf(config));
         }
 
-        /// <summary>How long the server keeps the list; the controller also sends it as the browser's Cache-Control max-age.</summary>
+        /// <summary>How long the server keeps the map points; the controller also sends it as the browser's Cache-Control max-age.</summary>
         public static int CacheSecondsOf(IConfiguration config) => Math.Clamp(IntOf(config, "PartnerSchools:CacheSeconds", DefaultCacheSeconds), 0, 3600);
 
         private static int IntOf(IConfiguration config, string key, int fallback) =>
             int.TryParse(config[key], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
-
-        public async Task<ApiResponse<List<PartnerSchoolDto>>> GetPublicListAsync(CancellationToken ct)
-        {
-            try
-            {
-                if (_ttl > TimeSpan.Zero && _cache.TryGetValue(PartnerSchoolCache.CacheKey, out List<PartnerSchoolDto>? cached) && cached != null)
-                    return Result(200, "Successfully fetched", cached);
-
-                var rows = await _repo.GetListedAsync(StatusNames.Active, StatusNames.GeneralType, _max, ct);
-                var list = rows.Select(r => new PartnerSchoolDto { Name = r.Name, LogoUrl = r.LogoUrl, City = r.City, State = r.State }).ToList();
-                if (_ttl > TimeSpan.Zero) _cache.Set(PartnerSchoolCache.CacheKey, list, _ttl);
-                return Result(200, "Successfully fetched", list);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "Error while listing partner schools");
-                return Result<List<PartnerSchoolDto>>(500, "Something went wrong. Please try again later.", null);
-            }
-        }
 
         public async Task<ApiResponse<List<SchoolMapPointDto>>> GetPublicMapAsync(CancellationToken ct)
         {
@@ -95,7 +73,7 @@ namespace smss_api_service_layer.service
                 if (!found) return Result<WebsiteVisibilityDto>(404, "School not found", null);
 
                 _listCache.Invalidate();
-                return Result(200, request.Show.Value ? "School will be shown on the website" : "School is hidden from the website",
+                return Result(200, request.Show.Value ? "School will be shown on the website map" : "School is hidden from the website map",
                     new WebsiteVisibilityDto { SchoolId = schoolId, ShowOnWebsite = request.Show.Value });
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

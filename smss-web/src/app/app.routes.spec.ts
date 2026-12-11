@@ -96,7 +96,7 @@ describe('app routes', () => {
     it('/ shows the public landing page, not the login page', async () => {
       const { harness, url } = await go('/');
       expect(url).toBe('/');
-      expect(heading(harness)).toBe('Run your whole school from one secure platform');
+      expect(heading(harness)).toBe('Give your school the clarity to grow.');
     });
 
     it.each([

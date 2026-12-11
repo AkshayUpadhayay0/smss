@@ -1,35 +1,40 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { SITE_CONFIG } from '../../../core/config/site.config';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { PUBLIC_NAV } from '../config/landing.content';
 
-/** Header + footer around every public page. Separate from the signed-in app's layout. */
+/** Announcement bar, header and footer around every public page. Separate from the signed-in app's layout. */
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, RouterLink, IconComponent, LogoComponent],
+  imports: [RouterOutlet, RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './public-layout.component.scss',
+  styleUrls: ['./public-layout.component.scss', './public-footer.scss'],
   template: `
     <a class="skip" href="#main">Skip to main content</a>
 
+    <p class="announcement">
+      One connected platform for your school community <a routerLink="/" fragment="features">Explore SMSS <span aria-hidden="true">↗</span></a>
+    </p>
+
     <header class="header">
-      <div class="pub-container bar">
-        <a class="brand" routerLink="/" aria-label="SMSS home"><app-logo /></a>
+      <div class="lp-wrap bar">
+        <a class="brand" routerLink="/" aria-label="SMSS home">
+          <span class="mark" aria-hidden="true">S</span>
+          <span>smss<span class="dot">.</span><small>SCHOOL MANAGEMENT</small></span>
+        </a>
 
         <nav class="nav" aria-label="Main navigation" [class.open]="menuOpen()" id="primary-nav">
           @for (link of nav; track link.label) {
             <a [routerLink]="link.route" [fragment]="link.fragment" (click)="menuOpen.set(false)">{{ link.label }}</a>
           }
-          <div class="actions">
-            <a class="pub-btn pub-btn-secondary pub-btn-sm" routerLink="/login" (click)="menuOpen.set(false)">Sign in</a>
-            <a class="pub-btn pub-btn-primary pub-btn-sm" routerLink="/request-demo" (click)="menuOpen.set(false)">Request a Demo</a>
-          </div>
+          <a class="sign-in" routerLink="/login" (click)="menuOpen.set(false)">Sign in</a>
+          <a class="lp-btn lp-btn-line" routerLink="/request-demo" (click)="menuOpen.set(false)">Request a demo</a>
         </nav>
+
+        <a class="lp-btn lp-btn-dark register" routerLink="/register" (click)="menuOpen.set(false)">Register free</a>
 
         <button type="button" class="burger" aria-controls="primary-nav" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
           <app-icon [name]="menuOpen() ? 'x' : 'menu'" [size]="24" />
@@ -43,9 +48,12 @@ import { PUBLIC_NAV } from '../config/landing.content';
     </main>
 
     <footer class="footer">
-      <div class="pub-container grid">
-        <div class="about">
-          <app-logo />
+      <div class="lp-wrap grid">
+        <div>
+          <a class="brand" routerLink="/" aria-label="SMSS home">
+            <span class="mark" aria-hidden="true">S</span>
+            <span>smss<span class="dot">.</span><small>SCHOOL MANAGEMENT</small></span>
+          </a>
           <p>{{ site.description }}</p>
         </div>
 
@@ -55,30 +63,25 @@ import { PUBLIC_NAV } from '../config/landing.content';
             @for (link of nav; track link.label) {
               <li><a [routerLink]="link.route" [fragment]="link.fragment">{{ link.label }}</a></li>
             }
-            <li><a routerLink="/request-demo">Request a Demo</a></li>
+            <li><a routerLink="/register">Register free</a></li>
+            <li><a routerLink="/request-demo">Request a demo</a></li>
             <li><a routerLink="/login">Sign in</a></li>
           </ul>
         </nav>
 
         <div>
           <h2>Contact</h2>
-          <ul class="contact">
+          <ul>
             <li><app-icon name="mail" [size]="16" /><a [href]="'mailto:' + site.email">{{ site.email }}</a></li>
             <li><app-icon name="phone" [size]="16" /><a [href]="'tel:' + site.phoneHref">{{ site.phone }}</a></li>
             <li><app-icon name="map-pin" [size]="16" /><span>{{ site.address }}</span></li>
           </ul>
         </div>
-
-        <nav aria-label="Legal">
-          <h2>Legal</h2>
-          <ul>
-            <li><a routerLink="/privacy-policy">Privacy Policy</a></li>
-            <li><a routerLink="/terms">Terms of Use</a></li>
-          </ul>
-        </nav>
       </div>
-      <div class="pub-container legal">
-        <p>&copy; {{ site.year }} {{ site.legalName }}. All rights reserved.</p>
+      <div class="lp-wrap legal">
+        <span>&copy; {{ site.year }} {{ site.legalName }}. All rights reserved.</span>
+        <span>Made for better-run schools.</span>
+        <nav aria-label="Legal"><a routerLink="/privacy-policy">Privacy Policy</a> · <a routerLink="/terms">Terms of Use</a></nav>
       </div>
     </footer>
   `,

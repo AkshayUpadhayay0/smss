@@ -74,7 +74,8 @@ export const PRIVACY_TOC: TocEntry[] = [
         <p>
           If you ask us to register a school, we collect the school's name, UDISE code, academic year, mobile and WhatsApp numbers, and the contact person's name, role, email address and mobile number,
           with the same consent, time, IP address and user agent details. We email a code to that address to confirm it. A request whose address is never confirmed is deleted after 24 hours,
-          the next time the form is used. If we approve a request, those details become the school's account; if we do not, we tell you by email, with the reason when we give one.
+          the next time the form is used. If we approve a request, we keep it and its details become the school's account. If we do not, we tell you by email, with the reason when we give one,
+          and delete the request 90 days after that decision, the next time the form is used.
         </p>
         <h3>In the app and on the platform</h3>
         <ul>
@@ -154,7 +155,7 @@ export const PRIVACY_TOC: TocEntry[] = [
         <p>The service providers and third-party services involved are:</p>
         <ul>
           <li><strong>Google Firebase Cloud Messaging</strong>, which delivers push notifications. Google receives your device's notification token and the notification text.</li>
-          <li><strong>OpenStreetMap</strong>, which supplies the map pictures for the student's "Where is my bus" screen. Your device requests map tiles from the OpenStreetMap servers, which therefore receive its IP address and the map area being viewed. The bus's exact position is not sent to OpenStreetMap; it is drawn on the map inside the app.</li>
+          <li><strong>OpenStreetMap</strong>, which supplies the map pictures for the map of schools on our website's home page and for the student's "Where is my bus" screen. Your browser or device requests map tiles from the OpenStreetMap servers, which therefore receive its IP address and the map area being viewed. The bus's exact position is not sent to OpenStreetMap; it is drawn on the map inside the app.</li>
           <li><strong>Google Fonts</strong>, which supplies the website's typeface. Your browser fetches it from Google, which receives its IP address.</li>
           <li><strong>Hosting and email providers</strong>, which store the data and send the emails the platform sends, such as sign-in details to a school.</li>
         </ul>
@@ -187,7 +188,7 @@ export const PRIVACY_TOC: TocEntry[] = [
         <ul>
           <li><strong>App and platform users:</strong> please contact your school first. The school holds your records and can correct or delete them. We will help the school carry out your request.</li>
           <li><strong>Directly to us:</strong> we also handle requests sent to us. Write to <a class="pub-link" [href]="'mailto:' + site.email">{{ site.email }}</a> and tell us who you are and what you want. We may need to confirm your identity before we act.</li>
-          <li><strong>Website enquiries and registration requests:</strong> write to the same address and we will delete your enquiry or request. We otherwise keep approved and rejected requests as a record of the decision.</li>
+          <li><strong>Website enquiries and registration requests:</strong> write to the same address and we will delete your enquiry or request. Otherwise approved registration requests are kept, and rejected ones are deleted 90 days after the decision.</li>
         </ul>
         <p>If you are not happy with our answer, tell us at the same address and we will look into it.</p>
       </section>

@@ -51,12 +51,12 @@
     </app-card>
 
     @if (!isAdd() && school(); as s) {
-      <app-card title="Website listing">
+      <app-card title="Website map">
         <label class="website-toggle">
           <input type="checkbox" [checked]="!!s.showOnWebsite" [disabled]="isView() || visibilitySaving()" (change)="onWebsiteToggle($event)" />
-          <span>Show this school under "Our Partner Schools" on the public website</span>
+          <span>Show this school's location on the public website map</span>
         </label>
-        <p class="status-note">Only the school's name, logo and city are shown, and only while the school is Active. Saved immediately; you do not need to press Save.</p>
+        <p class="status-note">Visitors see only a red marker, with no name. It appears only while the school is Active and has a latitude and longitude below. Saved immediately; you do not need to press Save.</p>
       </app-card>
     }
 

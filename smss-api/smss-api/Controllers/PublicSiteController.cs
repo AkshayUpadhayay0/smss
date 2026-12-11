@@ -7,12 +7,15 @@ using smss_api_service_layer.service;
 namespace smss_api.Controllers
 {
     // Read-only facts for the public website. ANONYMOUS and takes NO input: a visitor cannot pick or probe a school.
-    // Same per-address limit as the other public read (RateLimiting:PublicPartnerSchools).
+    // Rate limited per address (RateLimiting:PublicPartnerSchools) and cached on the server and in the browser (PartnerSchools:CacheSeconds). The two setting names
+    // are from the partner-schools list these replaced; they are kept so a server's settings stay valid.
     [ApiController]
     [Route("api/public")]
     [AllowAnonymous]
     public class PublicSiteController : ControllerBase
     {
+        public const string RateLimitPolicy = "PublicSite";
+
         private readonly IPartnerSchoolService _schools;
         private readonly ISchoolRegistrationRequestService _registrations;
         private readonly IConfiguration _config;
@@ -29,7 +32,7 @@ namespace smss_api.Controllers
 
         // GET api/public/school-map   (latitude and longitude only)
         [HttpGet("school-map")]
-        [EnableRateLimiting(PublicPartnerSchoolsController.RateLimitPolicy)]
+        [EnableRateLimiting(RateLimitPolicy)]
         public async Task<IActionResult> SchoolMap(CancellationToken ct)
         {
             var response = await _schools.GetPublicMapAsync(ct);
@@ -39,7 +42,7 @@ namespace smss_api.Controllers
 
         // GET api/public/site-settings   (the free trial's length)
         [HttpGet("site-settings")]
-        [EnableRateLimiting(PublicPartnerSchoolsController.RateLimitPolicy)]
+        [EnableRateLimiting(RateLimitPolicy)]
         public async Task<IActionResult> Settings(CancellationToken ct)
         {
             var response = await _registrations.GetPublicSettingsAsync(ct);

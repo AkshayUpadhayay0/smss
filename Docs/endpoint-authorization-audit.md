@@ -20,7 +20,7 @@ There is no `[Authorize(Roles = ...)]` attribute on any action any more (the old
 | `AuthController.Logout` | ends a session with the refresh token in the body; it can revoke only its own session |
 | `ParentAuthController.CheckLink`, `SetPassword` (covers reset too), `Forgot` | the public parent pages: the hashed single-use link token is the credential; per-address and per-contact limits; `Forgot` answers the same for any contact |
 | `PublicEnquiriesController.Submit` | the marketing site's Contact / Demo form: honeypot, validation, rate limit |
-| `PublicPartnerSchoolsController.List` | only schools the Super Admin switched on, only name, logo, city and state; cached; rate limited |
+| `PublicSiteController.SchoolMap` | only latitude and longitude of Active schools the Super Admin switched on, never the platform school; cached; rate limited |
 | `WhatsAppWebhookController.Verify`, `Receive` | Meta calls them: verify token / `X-Hub-Signature-256`; 404 unless configured |
 | `DriverDutyController.Location`, `End` | the driver phone's background task uses the duty TRACKING TOKEN, never the JWT |
 | `HomeController.Get` | a one-line greeting, no data |

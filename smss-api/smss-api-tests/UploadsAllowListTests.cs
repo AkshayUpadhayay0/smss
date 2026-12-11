@@ -90,7 +90,7 @@ namespace smss_api_tests
         }
 
         [Theory]
-        [InlineData("/api/public/partner-schools")]
+        [InlineData("/api/public/school-map")]
         [InlineData("/api/Auth/login")]
         [InlineData("/uploadsX/file.png")]
         [InlineData("/")]

@@ -43,6 +43,9 @@ namespace smss_api_service_layer.service
         }
 
         // appsettings SchoolRegistration:*
+        /// <summary>The Privacy Policy states this number, so it is not a setting.</summary>
+        public const int RejectedKeepDays = 90;
+
         private int Setting(string name, int fallback) => int.TryParse(_config[$"SchoolRegistration:{name}"], out var v) && v >= 0 ? v : fallback;
         private int CodeMinutes => Math.Max(1, Setting("CodeExpiryMinutes", 10));
         private int MaxAttempts => Math.Max(1, Setting("MaxCodeAttempts", 5));
@@ -71,6 +74,7 @@ namespace smss_api_service_layer.service
                 // Nothing here says whether the school or the email is already known: that is only told to someone who has proved the email address.
                 var now = DateTime.UtcNow;
                 await _repo.DeleteUnverifiedBeforeAsync(now.AddHours(-UnverifiedKeepHours), ct);
+                await _repo.DeleteRejectedBeforeAsync(now.AddDays(-RejectedKeepDays), ct);
                 var limit = await SendLimitAsync(request.ContactEmail!, now, ct);
                 if (limit != null) return limit;
 

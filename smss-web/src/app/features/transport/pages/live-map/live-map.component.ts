@@ -4,7 +4,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  InjectionToken,
   PLATFORM_ID,
   afterNextRender,
   computed,
@@ -15,19 +14,12 @@ import {
 import type * as Leaflet from 'leaflet';
 import { MAP_CONFIG } from '../../../../core/config/map.config';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
+import { LEAFLET_LOADER, LeafletLib } from '../../../../core/utils/leaflet-loader';
 import { DutyStatus, LiveBoard, LiveDriver, escapeHtml, formatAge, liveLabel } from '../../models/transport.model';
 import { TransportService } from '../../services/transport.service';
 
-export type LeafletLib = typeof Leaflet;
-
-/** Leaflet touches `window` when it is imported, so it is loaded in the browser only, on demand. Tests provide a stand-in through this token. */
-export const LEAFLET_LOADER = new InjectionToken<() => Promise<LeafletLib>>('LEAFLET_LOADER', {
-  providedIn: 'root',
-  factory: () => async () => {
-    const mod = (await import('leaflet')) as unknown as { default?: LeafletLib } & LeafletLib;
-    return mod.default ?? mod;
-  },
-});
+export { LEAFLET_LOADER };
+export type { LeafletLib };
 
 const STATUS_TEXT: Record<DutyStatus, string> = { LIVE: 'Live', STALE: 'Stale', OFFLINE: 'Offline' };
 

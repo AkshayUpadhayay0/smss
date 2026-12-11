@@ -281,7 +281,7 @@ namespace smss_api_service_layer.service
                         other.IsPrimary = false;
 
                 await _repo.SaveChangesAsync();
-                _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
+                _partnerCache.Invalidate();   // the public school map shows the location of Active schools
                 return Ok(200, "School updated successfully", SchoolMapper.ToResponse(school));
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -378,7 +378,7 @@ namespace smss_api_service_layer.service
                 school.UpdatedAt = DateTime.UtcNow;
 
                 await _repo.SaveChangesAsync();
-                _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
+                _partnerCache.Invalidate();   // the public school map shows the location of Active schools
                 return Ok(200, "School profile updated successfully", SchoolMapper.ToResponse(school));
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
@@ -425,7 +425,7 @@ namespace smss_api_service_layer.service
                 // never touches the admin login's status, in either direction.
 
                 await _repo.SaveChangesAsync();
-                _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
+                _partnerCache.Invalidate();   // the public school map shows the location of Active schools
 
                 var message = newStatusId == activeId ? "School activated successfully" : "School deactivated successfully";
                 return Ok(200, message, SchoolMapper.ToResponse(school));
@@ -457,7 +457,7 @@ namespace smss_api_service_layer.service
                 school.LogoUrl = savedUrl;
                 school.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync();
-                _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
+                _partnerCache.Invalidate();   // the public school map shows the location of Active schools
                 committed = true;
 
                 if (!string.IsNullOrEmpty(oldUrl)) _storage.Delete(oldUrl);   // replaced: remove the previous file
@@ -486,7 +486,7 @@ namespace smss_api_service_layer.service
                 school.LogoUrl = null;
                 school.UpdatedAt = DateTime.UtcNow;
                 await _repo.SaveChangesAsync();
-                _partnerCache.Invalidate();   // the public Partner Schools list shows name / logo / city / state of Active schools
+                _partnerCache.Invalidate();   // the public school map shows the location of Active schools
 
                 _storage.Delete(oldUrl);
                 return Ok(200, "Logo removed successfully", SchoolMapper.ToResponse(school));

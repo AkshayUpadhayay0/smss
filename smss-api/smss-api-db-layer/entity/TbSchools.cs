@@ -57,7 +57,7 @@ namespace smss_api_db_layer.entity
 
         [Column("school_status_id")] public int? SchoolStatusId { get; set; }
 
-        // Super Admin opt-in for the public "Our Partner Schools" section (also needs an Active school)
+        // Super Admin opt-in for the public website map (also needs an Active school with latitude and longitude)
         [Column("show_on_website")] public bool ShowOnWebsite { get; set; }
 
         [Column("created_at")] public DateTime CreatedAt { get; set; }

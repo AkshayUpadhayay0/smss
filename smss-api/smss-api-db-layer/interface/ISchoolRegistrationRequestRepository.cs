@@ -13,6 +13,8 @@ namespace smss_api_db_layer.@interface
         Task DeleteAsync(long requestId, CancellationToken ct);
         /// <summary>Removes requests whose email was never verified and that are older than the cutoff.</summary>
         Task<int> DeleteUnverifiedBeforeAsync(DateTime cutoffUtc, CancellationToken ct);
+        /// <summary>Removes REJECTED requests decided before the cutoff. Approved requests are kept.</summary>
+        Task<int> DeleteRejectedBeforeAsync(DateTime cutoffUtc, CancellationToken ct);
         Task<int> CodeSendsForEmailSinceAsync(string email, DateTime sinceUtc, CancellationToken ct);
         Task<int> CodeSendsSinceAsync(DateTime sinceUtc, CancellationToken ct);
         Task<TbSchoolRegistrationRequest?> FindByTokenHashAsync(string tokenHash, CancellationToken ct);
