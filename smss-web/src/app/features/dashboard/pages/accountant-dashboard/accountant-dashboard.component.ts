@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { formatInr } from '../../../../core/utils/currency';
 import { followViewingYear } from '../../../../core/utils/follow-viewing-year';
-import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, TableColumn, TableComponent } from '../../../../shared/components';
+import { ButtonComponent, CardComponent, PageHeaderComponent, TableColumn, TableComponent } from '../../../../shared/components';
 import { FinanceTilesComponent } from '../../../finance/components/finance-tiles/finance-tiles.component';
 import { publishedLabel } from '../../../notices/utils/notice-format';
 import { ChartHostComponent } from '../../components/chart/chart.component';
@@ -32,7 +32,7 @@ interface PaymentRow {
  */
 @Component({
   selector: 'app-accountant-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, PageHeaderComponent, TableComponent, ChartHostComponent, DashboardYearBarComponent, FinanceTilesComponent, PlanNoteComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, PageHeaderComponent, TableComponent, ChartHostComponent, DashboardYearBarComponent, FinanceTilesComponent, PlanNoteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../role-dashboard.scss',
   templateUrl: './accountant-dashboard.component.html',

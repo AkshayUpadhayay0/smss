@@ -6,7 +6,7 @@ import { Observable, catchError, distinctUntilChanged, finalize, map, of, switch
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { Breadcrumb, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent, WhatsAppFieldComponent } from '../../../../shared/components';
+import { Breadcrumb, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
 import { GUARDIAN_RELATIONSHIPS } from '../../../admissions/models/admission.model';
 import { BackdatingSummary, FeeConfigurationComponent } from '../../../students/components/fee-charges/fee-charges.component';
 import { FeeItemSelection } from '../../../students/models/student-billing.model';
@@ -41,7 +41,7 @@ function pastDate(c: AbstractControl): ValidationErrors | null {
 /** Direct entry of a student the school already has: no application, review or approval stage. */
 @Component({
   selector: 'app-existing-student-form',
-  imports: [ViewingYearBannerComponent, ReactiveFormsModule, ButtonComponent, CardComponent, FeeConfigurationComponent, IconComponent, InputComponent, LogoUploadComponent, PageHeaderComponent, SelectComponent, TextareaComponent, WhatsAppFieldComponent, GuardianFieldsComponent],
+  imports: [ViewingYearBannerComponent, ReactiveFormsModule, ButtonComponent, CardComponent, FeeConfigurationComponent, IconComponent, InputComponent, LogoUploadComponent, PageHeaderComponent, SelectComponent, TextareaComponent, GuardianFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './existing-student-form.component.scss',
   templateUrl: './existing-student-form.component.html',

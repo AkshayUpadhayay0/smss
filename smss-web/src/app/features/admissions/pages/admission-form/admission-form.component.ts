@@ -15,7 +15,6 @@ import {
   PageHeaderComponent,
   SelectComponent,
   SelectOption,
-  WhatsAppFieldComponent,
 } from '../../../../shared/components';
 import { AcademicYearService } from '../../../school-setup/services/academic-year.service';
 import { ClassService } from '../../../school-setup/services/class.service';
@@ -38,7 +37,7 @@ const num = (v: string): number | null => (v.trim() === '' ? null : Number(v));
 
 @Component({
   selector: 'app-admission-form',
-  imports: [ViewingYearBannerComponent, ReactiveFormsModule, ButtonComponent, CardComponent, GuardianFieldsComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent, WhatsAppFieldComponent],
+  imports: [ViewingYearBannerComponent, ReactiveFormsModule, ButtonComponent, CardComponent, GuardianFieldsComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admission-form.component.scss',
   templateUrl: './admission-form.component.html',
