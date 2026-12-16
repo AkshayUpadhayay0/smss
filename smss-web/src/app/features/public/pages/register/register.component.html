@@ -3,11 +3,11 @@
     <div class="intro">
       <span class="pub-eyebrow">Register your school</span>
       <h1>Set up your school on {{ siteName }}</h1>
-      <p class="pub-lead">Tell us about your school. We confirm your email address, check the request, and email you the sign-in details.</p>
+      <p class="pub-lead">Tell us about your school. Confirm your email address and your school is ready to use.</p>
       <ol class="steps">
         <li [class.active]="step() === 'form'" [attr.aria-current]="step() === 'form' ? 'step' : null">Fill in the form</li>
         <li [class.active]="step() === 'code'" [attr.aria-current]="step() === 'code' ? 'step' : null">Enter the code we email you</li>
-        <li [class.active]="step() === 'done'" [attr.aria-current]="step() === 'done' ? 'step' : null">We review it and email the result</li>
+        <li [class.active]="step() === 'done'" [attr.aria-current]="step() === 'done' ? 'step' : null">Sign in and start</li>
       </ol>
       <p class="switch">Already registered? <a class="pub-link" routerLink="/login">Sign in</a>.</p>
     </div>
@@ -104,9 +104,27 @@
         @case ('done') {
           <div class="success" role="status">
             <span class="tick"><app-icon name="circle-check" [size]="30" /></span>
-            <h2>Request received</h2>
-            <p>Your email is confirmed. We will review your request and email you the result. Your school is not set up until we approve it.</p>
-            <a class="pub-btn pub-btn-primary" routerLink="/">Back to home</a>
+            @if (result()?.schoolCreated) {
+              <h2>Your school is ready</h2>
+              @if (result()?.temporaryPassword) {
+                <dl class="login">
+                  <div><dt>Login ID</dt><dd>{{ result()!.loginId }}</dd></div>
+                  <div><dt>Temporary password</dt><dd>{{ result()!.temporaryPassword }}</dd></div>
+                </dl>
+                @if (result()!.emailSent) {
+                  <p>We have also emailed these to you. You will be asked to change the password.</p>
+                } @else {
+                  <p><strong>Note these down now.</strong> We could not email them, and they are not shown again. You will be asked to change the password.</p>
+                }
+              } @else {
+                <p>Sign in with the details we emailed you.</p>
+              }
+              <a class="pub-btn pub-btn-primary" routerLink="/login">Sign in</a>
+            } @else {
+              <h2>Request received</h2>
+              <p>Your email is confirmed. We will review your request and email you the result. Your school is not set up until we approve it.</p>
+              <a class="pub-btn pub-btn-primary" routerLink="/">Back to home</a>
+            }
           </div>
         }
       }

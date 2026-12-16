@@ -88,5 +88,8 @@ h2 { font-size: var(--text-lg, 1.125rem); }
   padding: var(--space-8) var(--space-4);
   text-align: center;
   p { max-width: 44ch; color: var(--color-text-muted); }
+  .login { display: grid; gap: var(--space-3); margin: 0; }
+  dt { font-size: var(--text-sm); color: var(--color-text-muted); }
+  dd { margin: 0; font-family: monospace; font-size: 1.25rem; user-select: all; overflow-wrap: anywhere; }
   .tick { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-success-soft); color: #15803d; }
 }

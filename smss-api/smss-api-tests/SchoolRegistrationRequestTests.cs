@@ -49,7 +49,7 @@ namespace smss_api_tests
         private static SchoolRegistrationRequestService Svc(TaxDb db, FakeEmail email, IConfiguration? config = null)
         {
             var ctx = db.Ctx();
-            config ??= Config();
+            config ??= Config(("SchoolRegistration:AutoApprove", "false"));
             var schools = new SchoolRegistrationRepository(ctx);
             var registration = new SchoolRegistrationService(schools, null!, email, config, new PartnerSchoolCache(new MemoryCache(new MemoryCacheOptions())), NullLogger<SchoolRegistrationService>.Instance);
             return new SchoolRegistrationRequestService(new SchoolRegistrationRequestRepository(ctx), schools, registration, email, config, NullLogger<SchoolRegistrationRequestService>.Instance);
@@ -68,8 +68,8 @@ namespace smss_api_tests
             return ((RegistrationCodeSentDto)r.Data!).RequestToken;
         }
 
-        private static Task<ApiResponse<object>> Verify(TaxDb db, FakeEmail email, string token, string code) =>
-            Svc(db, email).VerifyAsync(new VerifyRegistrationCodeRequest { RequestToken = token, Code = code }, default);
+        private static Task<ApiResponse<object>> Verify(TaxDb db, FakeEmail email, string token, string code, IConfiguration? config = null) =>
+            Svc(db, email, config).VerifyAsync(new VerifyRegistrationCodeRequest { RequestToken = token, Code = code }, default);
 
         private static async Task<long> Pending(TaxDb db, FakeEmail email, string code = "09123456789", string address = "owner@newschool.example")
         {
@@ -297,6 +297,28 @@ namespace smss_api_tests
             Assert.Equal(0, db.Scalar<long>($"select count(*) from tb_school_registration_requests where request_id = {old}"));
             Assert.Equal("REJECTED", Status(db, recent));
             Assert.Equal("APPROVED", Status(db, approved));
+        }
+
+        [DbFact]
+        public async Task A_right_code_creates_the_school_at_once()
+        {
+            using var db = new TaxDb();
+            var email = new FakeEmail();
+            var token = await Submit(db, email, Form());
+            var r = await Verify(db, email, token, email.LastCode, Config());
+
+            Assert.True(r.StatusCode == 200, r.Message);
+            var made = Assert.IsType<RegistrationVerifiedDto>(r.Data);
+            Assert.True(made.SchoolCreated);
+            Assert.True(made.EmailSent);
+            Assert.NotEmpty(made.TemporaryPassword!);
+            Assert.Equal(1, SchoolsWithCode(db, "09123456789"));
+            Assert.Equal("APPROVED", db.Scalar<string>("select status from tb_school_registration_requests"));
+
+            var again = Assert.IsType<RegistrationVerifiedDto>((await Verify(db, email, token, "000000", Config())).Data);
+            Assert.True(again.SchoolCreated);
+            Assert.Null(again.TemporaryPassword);   // only the call that created the school gets it
+            Assert.Equal(1, SchoolsWithCode(db, "09123456789"));
         }
 
         // ------------------------------------------------------------ decisions

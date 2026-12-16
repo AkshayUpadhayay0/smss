@@ -17,6 +17,15 @@ export interface CreateSchoolRegistrationRequest {
   website: string;
 }
 
+/** The answer to a right code. The login details come only from the call that created the school. */
+export interface RegistrationVerified {
+  /** False: the request waits for review. */
+  schoolCreated: boolean;
+  loginId: string | null;
+  temporaryPassword: string | null;
+  emailSent: boolean;
+}
+
 export interface RegistrationCodeSent {
   /** The key to this one request, for verify and resend. It is not a sign-in. */
   requestToken: string;

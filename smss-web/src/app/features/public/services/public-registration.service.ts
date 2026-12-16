@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { ApiService } from '../../../core/services/api.service';
-import { CreateSchoolRegistrationRequest, RegistrationCodeSent } from '../models/school-registration.model';
+import { CreateSchoolRegistrationRequest, RegistrationCodeSent, RegistrationVerified } from '../models/school-registration.model';
 
 const BASE = '/api/public/school-registrations';
 
@@ -24,8 +24,8 @@ export class PublicRegistrationService {
     return this.api.post<RegistrationCodeSent>(BASE, request, { skipErrorToast: true });
   }
 
-  verify(requestToken: string, code: string): Observable<void> {
-    return this.api.post<unknown>(`${BASE}/verify`, { requestToken, code }, { skipErrorToast: true }).pipe(map(() => undefined));
+  verify(requestToken: string, code: string): Observable<RegistrationVerified> {
+    return this.api.post<RegistrationVerified>(`${BASE}/verify`, { requestToken, code }, { skipErrorToast: true });
   }
 
   resend(requestToken: string): Observable<RegistrationCodeSent> {

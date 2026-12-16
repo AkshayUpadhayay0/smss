@@ -144,7 +144,18 @@ describe('RegisterComponent', () => {
     enterCode(f, '222222');
     const req = http.expectOne(`${URL}/verify`);
     expect(req.request.body).toEqual({ requestToken: 'tok-1', code: '222222' });
-    req.flush(ok(null));
+    req.flush(ok({ schoolCreated: true, loginId: 'SCH1', temporaryPassword: 'Temp#123', emailSent: true }));
+    f.detectChanges();
+    expect(text(f)).toContain('Your school is ready');
+    expect(text(f)).toContain('SCH1');
+    expect(text(f)).toContain('Temp#123');
+  });
+
+  it('says it will be reviewed when the server did not create the school', () => {
+    const f = open();
+    toCodeStep(f);
+    enterCode(f, '222222');
+    http.expectOne(`${URL}/verify`).flush(ok({ schoolCreated: false, loginId: null, temporaryPassword: null, emailSent: false }));
     f.detectChanges();
     expect(text(f)).toContain('Request received');
     expect(text(f)).toContain('Your school is not set up until we approve it.');

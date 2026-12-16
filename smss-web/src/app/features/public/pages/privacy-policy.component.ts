@@ -74,7 +74,7 @@ export const PRIVACY_TOC: TocEntry[] = [
         <p>
           If you ask us to register a school, we collect the school's name, UDISE code, academic year, mobile and WhatsApp numbers, and the contact person's name, role, email address and mobile number,
           with the same consent, time, IP address and user agent details. We email a code to that address to confirm it. A request whose address is never confirmed is deleted after 24 hours,
-          the next time the form is used. If we approve a request, we keep it and its details become the school's account. If we do not, we tell you by email, with the reason when we give one,
+          the next time the form is used. Once the address is confirmed, the school's account is created from these details and we keep the request. If we cannot create it automatically, we review it; if we do not approve it, we tell you by email, with the reason when we give one,
           and delete the request 90 days after that decision, the next time the form is used.
         </p>
         <h3>In the app and on the platform</h3>
@@ -100,7 +100,7 @@ export const PRIVACY_TOC: TocEntry[] = [
           <li>To send you notifications from your school, such as fee reminders and notices.</li>
           <li>For drivers: to show the school the vehicle's current position during an active duty.</li>
           <li>To reply to website enquiries and arrange demos.</li>
-          <li>To check a school registration request, set up the school when we approve it, and tell the applicant the result.</li>
+          <li>To check a school registration request, set up the school, and send the applicant the sign-in details or the result.</li>
           <li>To keep the service secure, to prevent spam and misuse, and to fix problems.</li>
         </ul>
         <p>We do not use your information for advertising and we do not sell it. For website enquiries and registration requests, our basis is your consent, which you can withdraw at any time (see section 10).</p>

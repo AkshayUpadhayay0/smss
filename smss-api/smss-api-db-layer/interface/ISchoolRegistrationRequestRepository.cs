@@ -34,7 +34,7 @@ namespace smss_api_db_layer.@interface
         /// <summary>PENDING (or a claim left behind before <paramref name="staleBeforeUtc"/>) to APPROVING, in one statement.</summary>
         Task<bool> TryClaimAsync(long requestId, DateTime nowUtc, DateTime staleBeforeUtc, CancellationToken ct);
         Task ReleaseClaimAsync(long requestId, DateTime nowUtc, CancellationToken ct);
-        Task MarkApprovedAsync(long requestId, string schoolId, long userId, DateTime nowUtc, CancellationToken ct);
+        Task MarkApprovedAsync(long requestId, string schoolId, long? userId, DateTime nowUtc, CancellationToken ct);
         Task<bool> TryRejectAsync(long requestId, string? reason, long userId, DateTime nowUtc, DateTime staleBeforeUtc, CancellationToken ct);
         /// <summary>The school that has this code AND this contact email: what an interrupted approval of the same request created.</summary>
         Task<string?> FindSchoolByCodeAndContactAsync(string schoolCode, string email, CancellationToken ct);

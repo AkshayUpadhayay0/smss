@@ -6,8 +6,8 @@ using smss_api_service_layer.@interface;
 
 namespace smss_api.Controllers
 {
-    // The public "Register free" form. ANONYMOUS and platform-level: it writes only tb_school_registration_requests; a school is created only when the
-    // Super Admin approves. Rate limited per client address (appsettings RateLimiting:PublicRegistration / PublicRegistrationVerify), on top of the
+    // The public "Register free" form. ANONYMOUS and platform-level: the form writes only tb_school_registration_requests; confirming the emailed code creates the school
+    // (or, with SchoolRegistration:AutoApprove off or if creation fails, leaves it for the Super Admin). Rate limited per client address (appsettings RateLimiting:PublicRegistration / PublicRegistrationVerify), on top of the
     // per-email and site-wide email limits in the service.
     [ApiController]
     [Route("api/public/school-registrations")]

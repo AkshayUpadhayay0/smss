@@ -108,7 +108,7 @@ namespace smss_api_db_layer.repository
             One(requestId).Where(r => r.Status == S.Approving)
                 .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, S.Pending).SetProperty(r => r.UpdatedAt, nowUtc), ct);
 
-        public Task MarkApprovedAsync(long requestId, string schoolId, long userId, DateTime nowUtc, CancellationToken ct) =>
+        public Task MarkApprovedAsync(long requestId, string schoolId, long? userId, DateTime nowUtc, CancellationToken ct) =>
             One(requestId).Where(r => r.Status == S.Approving)
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(r => r.Status, S.Approved)

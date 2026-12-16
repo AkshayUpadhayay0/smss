@@ -68,7 +68,7 @@ export const PUBLIC_ROUTES: Routes = [
   {
     path: 'register',
     loadComponent: () => import('./pages/register/register.component').then((m) => m.RegisterComponent),
-    data: { ...seo({ title: `Register Your School | ${SITE_CONFIG.name}`, description: `Ask for your school to be set up on ${SITE_CONFIG.name}. Fill in a short form, confirm your email and we review the request.`, path: '/register' }) },
+    data: { ...seo({ title: `Register Your School | ${SITE_CONFIG.name}`, description: `Set up your school on ${SITE_CONFIG.name}. Fill in a short form, confirm your email and sign in.`, path: '/register' }) },
   },
   {
     path: 'privacy-policy',

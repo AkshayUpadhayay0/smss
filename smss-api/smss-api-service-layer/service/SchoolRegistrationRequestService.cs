@@ -18,6 +18,8 @@ namespace smss_api_service_layer.service
 
         private const string CodeSentMessage = "We have emailed you a 6-digit code.";
         private const string VerifiedMessage = "Your email is confirmed. We will review your request and email you the result.";
+        private const string CreatedMessage = "Your school is set up. You can sign in now.";
+        private const string AlreadyCreatedMessage = "Your school is already set up. Sign in with the details we emailed you.";
         private const string InvalidRequestMessage = "This request is no longer valid. Please fill in the form again.";
         private const string TooManyCodesMessage = "Too many codes have been requested. Please try again tomorrow.";
         private const string NotSentMessage = "We could not send the code. Please try again in a few minutes.";
@@ -53,6 +55,8 @@ namespace smss_api_service_layer.service
         private int MaxSendsPerRequest => Math.Max(1, Setting("MaxSendsPerRequest", 3));
         private int MaxCodesPerEmailPerDay => Math.Max(1, Setting("MaxCodesPerEmailPerDay", 5));
         private int MaxCodeEmailsPerDay => Math.Max(1, Setting("MaxCodeEmailsPerDay", 100));
+        /// <summary>On: confirming the email creates the school at once. Off: every request waits for the Super Admin.</summary>
+        private bool AutoApprove => !bool.TryParse(_config["SchoolRegistration:AutoApprove"], out var on) || on;
         private int UnverifiedKeepHours => Math.Max(24, Setting("UnverifiedKeepHours", 24));   // never below the 24 h window the daily limits are counted over
 
         private string ServerKey => _config["Jwt:Key"] is { Length: > 0 } k ? k : throw new InvalidOperationException("Jwt:Key is not configured.");
@@ -125,7 +129,9 @@ namespace smss_api_service_layer.service
 
                 var row = await _repo.FindByTokenHashAsync(UserActionTokens.Hash(request.RequestToken!), ct);
                 if (row == null) return Result<object>(400, InvalidRequestMessage, null);
-                if (row.Status is S.Pending or S.Approving) return Result<object>(200, VerifiedMessage, null);   // a double click
+                // A double click, or a retry after a lost answer. The password is never repeated: it was emailed
+                if (row.Status is S.Pending or S.Approving) return Verified(VerifiedMessage, null);
+                if (row.Status == S.Approved) return Verified(AlreadyCreatedMessage, new RegistrationVerifiedDto { SchoolCreated = true });
                 if (row.Status != S.AwaitingCode || row.CodeHash == null) return Result<object>(400, InvalidRequestMessage, null);
 
                 var now = DateTime.UtcNow;
@@ -138,14 +144,62 @@ namespace smss_api_service_layer.service
                 if (await _repo.SchoolCodeRegisteredAsync(row.SchoolCode, ct)) return Result<object>(409, AlreadyRegisteredMessage, null);
                 if (await _repo.EmailHasWaitingRequestAsync(row.ContactEmail, row.RequestId, ct)) return Result<object>(409, AlreadyWaitingMessage, null);
 
-                await _repo.TryMarkVerifiedAsync(row.RequestId, now, ct);
-                return Result<object>(200, VerifiedMessage, null);
+                var marked = await _repo.TryMarkVerifiedAsync(row.RequestId, now, ct);
+                if (!marked || !AutoApprove) return Verified(VerifiedMessage, null);
+
+                var created = await TryCreateAtOnceAsync(row);
+                return created == null ? Verified(VerifiedMessage, null) : Verified(CreatedMessage, created);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
                 return Result<object>(409, AlreadyWaitingMessage, null);   // two requests of one email were confirmed at the same moment
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { return Error<object>(ex, "verifying a registration code"); }
+        }
+
+        private static ApiResponse<object> Verified(string message, RegistrationVerifiedDto? data) => Result<object>(200, message, data ?? new RegistrationVerifiedDto());
+
+        // Never fails the verification: whatever goes wrong, the request stays waiting and the Super Admin can approve it
+        private async Task<RegistrationVerifiedDto?> TryCreateAtOnceAsync(TbSchoolRegistrationRequest r)
+        {
+            try
+            {
+                if (!await _repo.TryClaimAsync(r.RequestId, DateTime.UtcNow, DateTime.UtcNow - StaleClaim, CancellationToken.None)) return null;
+                var result = await CreateClaimedSchoolAsync(r, null);
+                if (result.Data is SchoolRegistrationResponse s)
+                    return new RegistrationVerifiedDto { SchoolCreated = true, LoginId = s.LoginId, TemporaryPassword = s.TemporaryPassword, EmailSent = s.EmailSent };
+                _logger.LogWarning("Registration request {RequestId} is left for review: {Reason}", r.RequestId, result.Message);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Registration request {RequestId} is left for review: the school could not be created", r.RequestId);
+                return null;
+            }
+        }
+
+        // The caller holds the claim (APPROVING). decidedBy is null when the school is created without review
+        private async Task<ApiResponse<object>> CreateClaimedSchoolAsync(TbSchoolRegistrationRequest r, long? decidedBy)
+        {
+            var done = false;
+            try
+            {
+                var create = ToCreateRequest(r);
+                var invalid = FirstInvalid(create);
+                if (invalid != null) return Result<object>(400, invalid, null);
+
+                var result = await _registration.RegisterSchoolAsync(create, CancellationToken.None);
+                if (!result.Status || result.Data is not SchoolRegistrationResponse registered) return result;
+
+                done = true;   // the school exists: the request must never go back to waiting
+                try { await _repo.MarkApprovedAsync(r.RequestId, registered.School.SchoolId, decidedBy, DateTime.UtcNow, CancellationToken.None); }
+                catch (Exception ex) { _logger.LogError(ex, "School {SchoolId} was created but registration request {RequestId} could not be marked approved", registered.School.SchoolId, r.RequestId); }
+                return result;
+            }
+            finally
+            {
+                if (!done) await _repo.ReleaseClaimAsync(r.RequestId, DateTime.UtcNow, CancellationToken.None);
+            }
         }
 
         public async Task<ApiResponse<object>> ResendAsync(ResendRegistrationCodeRequest request, CancellationToken ct)
@@ -270,32 +324,12 @@ namespace smss_api_service_layer.service
                 if (!await _repo.TryClaimAsync(requestId, now, now - StaleClaim, ct)) return Result<object>(409, "This request is being approved or has just been decided. Reload the list.", null);
 
                 // From here on the work is finished even if the browser goes away
-                var done = false;
-                try
+                if (interrupted && await _repo.FindSchoolByCodeAndContactAsync(r.SchoolCode, r.ContactEmail, CancellationToken.None) is { } existing)
                 {
-                    if (interrupted && await _repo.FindSchoolByCodeAndContactAsync(r.SchoolCode, r.ContactEmail, CancellationToken.None) is { } existing)
-                    {
-                        await _repo.MarkApprovedAsync(requestId, existing, userId, DateTime.UtcNow, CancellationToken.None);
-                        done = true;
-                        return Result<object>(200, $"The school had already been created ({existing}). Reset its password if the login email did not arrive.", null);
-                    }
-
-                    var create = ToCreateRequest(r);
-                    var invalid = FirstInvalid(create);
-                    if (invalid != null) return Result<object>(400, invalid, null);
-
-                    var result = await _registration.RegisterSchoolAsync(create, CancellationToken.None);
-                    if (!result.Status || result.Data is not SchoolRegistrationResponse registered) return result;
-
-                    done = true;   // the school exists: the request must never go back to waiting
-                    try { await _repo.MarkApprovedAsync(requestId, registered.School.SchoolId, userId, DateTime.UtcNow, CancellationToken.None); }
-                    catch (Exception ex) { _logger.LogError(ex, "School {SchoolId} was created but registration request {RequestId} could not be marked approved", registered.School.SchoolId, requestId); }
-                    return result;
+                    await _repo.MarkApprovedAsync(requestId, existing, userId, DateTime.UtcNow, CancellationToken.None);
+                    return Result<object>(200, $"The school had already been created ({existing}). Reset its password if the login email did not arrive.", null);
                 }
-                finally
-                {
-                    if (!done) await _repo.ReleaseClaimAsync(requestId, DateTime.UtcNow, CancellationToken.None);
-                }
+                return await CreateClaimedSchoolAsync(r, userId);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { return Error<object>(ex, "approving a registration request"); }
         }

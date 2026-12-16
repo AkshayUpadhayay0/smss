@@ -13,7 +13,7 @@ import { WhatsAppFieldComponent } from '../../../../shared/components/whatsapp-f
 import { CONTACT_TYPES } from '../../../schools/models/school.model';
 import { UDISE_RE, mobileValidator, pattern, requiredTrimmed } from '../../../schools/utils/school-validators';
 import { EMAIL_PATTERN } from '../../models/enquiry.model';
-import { CreateSchoolRegistrationRequest, RegistrationCodeSent } from '../../models/school-registration.model';
+import { CreateSchoolRegistrationRequest, RegistrationCodeSent, RegistrationVerified } from '../../models/school-registration.model';
 import { PublicRegistrationService } from '../../services/public-registration.service';
 
 type Step = 'form' | 'code' | 'done';
@@ -26,8 +26,8 @@ export function currentStartYear(today: Date): number {
 }
 
 /**
- * /register: ask for a school to be set up. Three steps on one page: the form, the 6-digit code emailed to the contact, then "we will review it".
- * Nothing here creates a school; the Super Admin's approval does.
+ * /register: ask for a school to be set up. Three steps on one page: the form, the 6-digit code emailed to the contact, then the sign-in details.
+ * A right code creates the school; if the server could not (or review is switched on), the last step says it will be reviewed.
  */
 @Component({
   selector: 'app-register',
@@ -56,6 +56,7 @@ export class RegisterComponent {
   protected readonly sent = signal<RegistrationCodeSent | null>(null);
   protected readonly resendIn = signal(0);
   protected readonly codeSubmitted = signal(false);
+  protected readonly result = signal<RegistrationVerified | null>(null);
   private readonly submitted = signal(false);
   private readonly serverErrors = signal<Record<string, string>>({});
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -156,7 +157,8 @@ export class RegisterComponent {
       .verify(sent.requestToken, this.code.value.trim())
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: () => {
+        next: (result) => {
+          this.result.set(result);
           this.stopTimer();
           this.step.set('done');
         },

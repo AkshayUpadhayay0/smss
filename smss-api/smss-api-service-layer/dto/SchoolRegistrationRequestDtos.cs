@@ -39,6 +39,16 @@ namespace smss_api_service_layer.dto
         public int ResendAfterSeconds { get; set; }
     }
 
+    /// <summary>The answer to a right code. The login details are sent only by the call that created the school.</summary>
+    public class RegistrationVerifiedDto
+    {
+        /// <summary>False: the request waits for review.</summary>
+        public bool SchoolCreated { get; set; }
+        public string? LoginId { get; set; }
+        public string? TemporaryPassword { get; set; }
+        public bool EmailSent { get; set; }
+    }
+
     public class RejectRegistrationRequest
     {
         /// <summary>Optional. EMAILED TO THE APPLICANT as written.</summary>
