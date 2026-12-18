@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using smss_api_db_layer.entity;
@@ -24,6 +25,8 @@ namespace smss_api_service_layer.service
         private readonly IEmailService _emailService;
         private readonly IConfiguration _config;
         private readonly IPartnerSchoolCache _partnerCache;
+        private readonly ISchoolWelcomeNotifier? _welcome;
+        private readonly IBackgroundTaskQueue? _queue;
 
         public SchoolRegistrationService(
             ISchoolRegistrationRepository repo,
@@ -31,8 +34,12 @@ namespace smss_api_service_layer.service
             IEmailService emailService,
             IConfiguration config,
             IPartnerSchoolCache partnerCache,
-            ILogger<SchoolRegistrationService> logger)
+            ILogger<SchoolRegistrationService> logger,
+            ISchoolWelcomeNotifier? welcome = null,
+            IBackgroundTaskQueue? queue = null)
         {
+            _welcome = welcome;
+            _queue = queue;
             _repo = repo;
             _storage = storage;
             _emailService = emailService;
@@ -183,14 +190,17 @@ namespace smss_api_service_layer.service
                     }
                     catch (Exception ex)
                     {
-                        // The school is already registered successfully — email failure must not fail this response
-                        _logger.LogWarning(ex, "Failed to send credentials email to {Email} for school {SchoolId}", recipientEmail, schoolId);
+                        // The school is already registered successfully — email failure must not fail this response.
+                        // The exception TYPE only: neither the address nor the exception text (it can quote the address) is logged.
+                        _logger.LogWarning("Failed to send the credentials email for school {SchoolId} ({Error})", schoolId, ex.GetType().Name);
                     }
                 }
                 else
                 {
                     _logger.LogInformation("No contact/school email available to send credentials for school {SchoolId}", schoolId);
                 }
+
+                await StartWelcomeMessageAsync(school.SchoolId, user.UserId, school.SchoolName, school.WhatsAppNumber);
 
                 return Ok(201, "School registered successfully", new SchoolRegistrationResponse
                 {
@@ -221,6 +231,27 @@ namespace smss_api_service_layer.service
                 return Fail(400, InvalidSelectionMessage);
             }
             catch (Exception ex) { return Error(ex, "registering school"); }
+        }
+
+        /// <summary>
+        /// The "school_welcome" WhatsApp message, after the school is saved. Both registration paths (Super Admin and the self-registration approval) come through RegisterSchoolAsync, so this is the one place.
+        /// It runs after the response (the background queue) so Meta's timeout never holds up a registration; with no queue wired (unit tests) it runs inline. Only plain values are captured (no entity, no
+        /// password). It can never fail or change the registration: the notifier does not throw, and anything unexpected here is swallowed with a warning that names only the error type.
+        /// </summary>
+        private async Task StartWelcomeMessageAsync(string schoolId, long userId, string schoolName, string? whatsAppNumber)
+        {
+            if (_welcome == null) return;
+            try
+            {
+                if (_queue != null)
+                    _queue.Enqueue((sp, token) => sp.GetRequiredService<ISchoolWelcomeNotifier>().SendAsync(schoolId, userId, schoolName, whatsAppNumber, token));
+                else
+                    await _welcome.SendAsync(schoolId, userId, schoolName, whatsAppNumber, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("The welcome WhatsApp message for school {SchoolId} could not be started ({Error})", schoolId, ex.GetType().Name);
+            }
         }
 
         // ---------------- UPDATE ----------------

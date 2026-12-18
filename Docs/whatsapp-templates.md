@@ -60,7 +60,21 @@ Status: for the owner to submit. Written 26 Nov 2026 with stage 6a. Nothing is s
 - **Button:** **Call to action → Visit website → Dynamic**. Text `Set password`. URL `https://YOUR-SITE/parent/set-password?t={{1}}`.
 - **Sample values:** `Asha Rao`, `Ravi Rao`, `Green Valley School`, `GVS001ST014`, `72`; button sample as above.
 
-## 5. Fee reminder (later — not part of 6a, do not submit yet)
+## 5. `school_welcome`  (a school: not a parent)
+- **Category:** Utility  **Language:** English (en)
+- **Name:** `school_welcome`. (`school_registered` was submitted first and Meta rejected it; the code and the setting `WhatsApp:TemplateSchoolRegistered` use `school_welcome`.)
+- **Sent when:** a school is registered, by the Super Admin or by an approved / auto-approved self-registration (both go through `SchoolRegistrationService.RegisterSchoolAsync`). It goes to the school's own WhatsApp number, from the platform's number (a new school has no ACTIVE sender). Purpose in the delivery log: `SCHOOL_REGISTERED`.
+- **Resend welcome (Super Admin, Registered Schools list):** the same message is queued again through the same `SchoolWelcomeNotifier` (same purpose `SCHOOL_REGISTERED`, same delivery log), together with an email carrying a NEW temporary password. See "Resend welcome" in `CLAUDE.md`; the password never goes into this message.
+- **The temporary password is NEVER in this message.** It goes by email only; this message only says the next steps were emailed.
+- **Body:**
+  ```
+  Hello {{1}}, your school is now registered on SMSS. Your School ID is {{2}}. We have sent the next steps to your registered email address.
+  ```
+- **Variables:** `{{1}}` school name · `{{2}}` school id (also the School Admin's login id)
+- **Button:** **Call to action → Visit website → Static**. Text `Sign in`. URL `https://smss-erp.digital/login` (no variable, so the code sends no button parameter).
+- **Sample values for Meta's review:** `Green Valley School`, `GVSC261013001`
+
+## 6. Fee reminder (later — not part of 6a, do not submit yet)
 - Name will be `parent_fee_reminder`, Utility. One neutral message per guardian per day, no amount and no child name in the part shown on the lock screen. The text and variables will be written when the fee-reminder stage is designed.
 
 ---
@@ -72,11 +86,12 @@ Status: for the owner to submit. Written 26 Nov 2026 with stage 6a. Nothing is s
 | `parent_child_added` | `CHILD_ADDED` | 6b (sibling link) |
 | `parent_login_help` | `RESET_PASSWORD` | 6b (forgot id or password) |
 | `parent_student_login_ready` | `STUDENT_LOGIN` | 6b (student login by link) |
+| `school_welcome` | `SCHOOL_REGISTERED` | school registration (`SchoolWelcomeNotifier`, queued after the school is saved) |
 
-In stage 6a the sender, the templates' variable builders, the delivery log and the webhook exist and are tested; nothing calls them yet except the tests.
+In stage 6a the sender, the templates' variable builders, the delivery log and the webhook exist and are tested. Stage 6b uses the four parent templates; `school_welcome` is sent by school registration.
 
 ## After Meta approves them
-1. Set `WhatsApp:TemplateParent…` only if Meta made you use a different name (the defaults are the names above).
+1. Set `WhatsApp:TemplateParent…` and `WhatsApp:TemplateSchoolRegistered` only if Meta made you use a different name (the defaults are the names above).
 2. Set the settings listed under "WhatsApp and parent accounts" in `Docs/configuration.md` as user-secrets / environment variables on the server.
 3. Register the webhook in Meta's app dashboard: callback URL `https://YOUR-API/api/webhooks/whatsapp`, verify token = the value of `WhatsApp:WebhookVerifyToken`, subscribe to the `messages` field.
 4. Switch `WhatsApp:Enabled` to `true` and `WhatsApp:Sender` to `Cloud`. Until then the log-only sender is used and the delivery log shows `LOGGED`.

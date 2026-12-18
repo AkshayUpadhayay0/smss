@@ -29,6 +29,7 @@ namespace smss_api_service_layer.helper
         public string TemplateParentChildAdded { get; set; } = ParentTemplateCodes.ChildAdded;
         public string TemplateParentLoginHelp { get; set; } = ParentTemplateCodes.LoginHelp;
         public string TemplateParentStudentLoginReady { get; set; } = ParentTemplateCodes.StudentLoginReady;
+        public string TemplateSchoolRegistered { get; set; } = ParentTemplateCodes.SchoolWelcome;
 
         public bool IsCloudSender => Enabled && string.Equals(Sender, "Cloud", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(AccessToken) && !string.IsNullOrWhiteSpace(PhoneNumberId);
         public bool WebhookEnabled => Enabled && !string.IsNullOrWhiteSpace(AppSecret);
@@ -40,6 +41,7 @@ namespace smss_api_service_layer.helper
             ParentTemplateCodes.ChildAdded => Pick(TemplateParentChildAdded, code),
             ParentTemplateCodes.LoginHelp => Pick(TemplateParentLoginHelp, code),
             ParentTemplateCodes.StudentLoginReady => Pick(TemplateParentStudentLoginReady, code),
+            ParentTemplateCodes.SchoolWelcome => Pick(TemplateSchoolRegistered, code),
             _ => code,
         };
         private static string Pick(string? configured, string code) => string.IsNullOrWhiteSpace(configured) ? code : configured.Trim();

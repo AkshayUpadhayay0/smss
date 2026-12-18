@@ -7,7 +7,9 @@ namespace smss_api_service_layer.helper
         public const string ChildAdded = "parent_child_added";
         public const string LoginHelp = "parent_login_help";
         public const string StudentLoginReady = "parent_student_login_ready";
-        public static readonly string[] All = { AccountReady, ChildAdded, LoginHelp, StudentLoginReady };
+        /// <summary>Sent to a SCHOOL (not a guardian) when it is registered. Named school_welcome because Meta rejected school_registered.</summary>
+        public const string SchoolWelcome = "school_welcome";
+        public static readonly string[] All = { AccountReady, ChildAdded, LoginHelp, StudentLoginReady, SchoolWelcome };
     }
 
     /// <summary>What a purpose is called in the delivery log (the resend limit counts deliveries per guardian and purpose).</summary>
@@ -17,6 +19,8 @@ namespace smss_api_service_layer.helper
         public const string ResetPassword = "RESET_PASSWORD";
         public const string ChildAdded = "CHILD_ADDED";
         public const string StudentLogin = "STUDENT_LOGIN";
+        /// <summary>A school was registered: the welcome message to the school's own WhatsApp number (no guardian; the delivery row points at the school admin's user).</summary>
+        public const string SchoolRegistered = "SCHOOL_REGISTERED";
     }
 
     /// <summary>The variables of one WhatsApp template: the body variables in order, and the value of the button's URL variable (the token) when the template has one. Built by <see cref="ParentTemplates"/>.</summary>
@@ -41,6 +45,10 @@ namespace smss_api_service_layer.helper
         public static WhatsAppContent StudentLoginReady(string guardianName, string studentName, string schoolName, string studentLoginId, int linkHours, string token) =>
             new(ParentTemplateCodes.StudentLoginReady, new[] { guardianName, studentName, schoolName, studentLoginId, linkHours.ToString() }, token);
 
+        /// <summary>school_welcome: {{1}} school name, {{2}} school id; the button is a fixed link to the login page (no variable), so there is NO button parameter. It never carries a password, token or link.</summary>
+        public static WhatsAppContent SchoolWelcome(string schoolName, string schoolId) =>
+            new(ParentTemplateCodes.SchoolWelcome, new[] { schoolName, schoolId }, null);
+
         /// <summary>How many body variables each template has (the documentation must agree).</summary>
         public static int BodyVariableCount(string code) => code switch
         {
@@ -48,6 +56,7 @@ namespace smss_api_service_layer.helper
             ParentTemplateCodes.ChildAdded => 4,
             ParentTemplateCodes.LoginHelp => 4,
             ParentTemplateCodes.StudentLoginReady => 5,
+            ParentTemplateCodes.SchoolWelcome => 2,
             _ => throw new ArgumentOutOfRangeException(nameof(code)),
         };
     }

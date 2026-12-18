@@ -121,6 +121,7 @@ Everything is **off or empty in the committed file**; with the defaults nothing 
 | `WhatsApp:Language` | no | `en` | Template language code sent with every message. |
 | `WhatsApp:TimeoutSeconds` | no | `15` | How long one call to Meta may take (1 to 60). |
 | `WhatsApp:TemplateParentAccountReady`, `…ParentChildAdded`, `…ParentLoginHelp`, `…ParentStudentLoginReady` | no | `parent_account_ready`, `parent_child_added`, `parent_login_help`, `parent_student_login_ready` | The template names as approved by Meta. Change only if Meta made you use another name. Texts and variables: `Docs/whatsapp-templates.md`. |
+| `WhatsApp:TemplateSchoolRegistered` | no | `school_welcome` | The approved name of the welcome message sent to a newly registered school's WhatsApp number (purpose `SCHOOL_REGISTERED`; school name and school id only, never a password). |
 | `ParentAccounts:SetPasswordLinkHours` | no | `72` | How long a set-password link works. Single use. |
 | `ParentAccounts:ResetLinkMinutes` | no | `60` | How long a reset link works. Single use. |
 | `ParentAccounts:ResendLimitPer24Hours` | no | `3` | Resends per guardian and purpose in 24 hours (enforced in stage 6b). |
