@@ -60,6 +60,8 @@ const config: ExpoConfig = {
         locationAlwaysAndWhenInUsePermission: "SMSS shares this vehicle's location with your school only while you are on duty, including when the app is in the background.",
       },
     ],
+    "expo-splash-screen",
+    "expo-status-bar",
   ],
   experiments: { typedRoutes: true },
   extra: {

@@ -31,7 +31,7 @@ namespace smss_api_service_layer.service
             try
             {
                 await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls, ct);
-                await client.AuthenticateAsync(_settings.SenderEmail, _settings.SenderAppPassword, ct);
+                await client.AuthenticateAsync(_settings.SenderEmail.Trim(), StripSpaces(_settings.SenderAppPassword), ct);
                 await client.SendAsync(message, ct);
             }
             finally
@@ -39,5 +39,9 @@ namespace smss_api_service_layer.service
                 if (client.IsConnected) await client.DisconnectAsync(true, ct);
             }
         }
+
+        // Google shows an app password in four groups ("abcd efgh ijkl mnop"); the spaces are not part of it.
+        private static string StripSpaces(string? value) =>
+            new string((value ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray());
     }
 }

@@ -35,6 +35,11 @@ describe('SchoolFormComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-note="receipt-warning"]')).toBeNull();
     });
 
+    it('tells the Super Admin that WhatsApp and email are used to send the school its account details', () => {
+      const note = (fixture.nativeElement as HTMLElement).querySelector('[data-note="account-details-notice"]');
+      expect(note?.textContent).toContain('WhatsApp and email are used to send the school its account details');
+    });
+
     it('starts with State/District/City disabled and School Status absent from the form', () => {
       const c = cmp.form.controls;
       expect(c.stateId.disabled).toBe(true);

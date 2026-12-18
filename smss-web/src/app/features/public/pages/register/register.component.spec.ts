@@ -72,6 +72,11 @@ describe('RegisterComponent', () => {
     expect(text(f)).toContain('Please accept the privacy policy to continue.');
   });
 
+  it('tells the visitor that WhatsApp and email are used to send the school its account details', () => {
+    const f = open();
+    expect(el(f).querySelector('.consent')!.textContent).toContain('WhatsApp and email are used to send the school its account details');
+  });
+
   it('refuses a UDISE code that is not 11 digits, and "same as mobile" without a school mobile', () => {
     const f = open();
     type(f, 'UDISE code', '123');

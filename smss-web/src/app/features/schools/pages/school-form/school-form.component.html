@@ -112,6 +112,9 @@
         <app-input label="Latitude" type="text" placeholder="e.g. 26.846700" formControlName="latitude" [errorText]="err('latitude')" />
         <app-input label="Longitude" type="text" placeholder="e.g. 80.946200" formControlName="longitude" [errorText]="err('longitude')" />
       </div>
+      @if (isAdd()) {
+        <p class="hint" data-note="account-details-notice">WhatsApp and email are used to send the school its account details.</p>
+      }
       @if (form.errors?.['location'] && (form.controls.latitude.touched || form.controls.longitude.touched)) {
         <p class="field-note" role="alert" data-note="location">Enter both latitude and longitude, or leave both empty.</p>
       }
