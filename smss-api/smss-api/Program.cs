@@ -187,6 +187,8 @@ builder.Services.AddScoped<IClassTeacherService, ClassTeacherService>();
 builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<ISchoolWelcomeResendRepository, SchoolWelcomeResendRepository>();   // "Resend welcome" (Super Admin): reads the school, counts the resends in the audit rows
+builder.Services.AddScoped<ISchoolWelcomeResendService, SchoolWelcomeResendService>();
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ISchoolPayrollRepository, SchoolPayrollRepository>();
 builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
@@ -256,6 +258,7 @@ builder.Services.AddScoped<IUserActionTokenService, UserActionTokenService>();
 builder.Services.AddScoped<IGuardianLoginIdService, GuardianLoginIdService>();
 builder.Services.AddScoped<IParentMessageDispatcher, ParentMessageDispatcher>();
 builder.Services.AddScoped<IWhatsAppWebhookService, WhatsAppWebhookService>();
+builder.Services.AddScoped<ISchoolWelcomeNotifier, SchoolWelcomeNotifier>();   // the "school_welcome" WhatsApp message to a newly registered school (platform number; no password in it)
 builder.Services.AddScoped<IParentAccountRepository, ParentAccountRepository>();
 builder.Services.AddSingleton<IContactThrottle, ContactThrottle>();
 builder.Services.AddSingleton<BackgroundTaskQueue>();

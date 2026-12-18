@@ -102,6 +102,30 @@ export interface CurrentAcademicYearRequest {
   endDate: string | null; // yyyy-MM-dd, default 31 March of the next year
 }
 
+/** One channel of a resent welcome. WhatsApp: QUEUED / SKIPPED / FAILED. Email: SENT / SKIPPED / FAILED. `code` says why (NO_NUMBER, NO_EMAIL, EMAIL_FAILED, QUEUE_FAILED). */
+export interface WelcomeChannelResult {
+  status: 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED';
+  code?: string | null;
+}
+
+/** The answer to "Resend welcome". It never holds a password: that goes only to the school's email. */
+export interface SchoolWelcomeResendResult {
+  schoolId: string;
+  whatsApp: WelcomeChannelResult;
+  email: WelcomeChannelResult;
+  resendsLeftIn24Hours: number;
+}
+
+/** Where a resent welcome would go, already masked by the server (the dialog never sees a full address or number). */
+export interface SchoolWelcomePreview {
+  schoolId: string;
+  schoolName: string;
+  maskedEmail?: string | null;
+  maskedWhatsApp?: string | null;
+  resendsLeftIn24Hours: number;
+  maxResendsPer24Hours: number;
+}
+
 export interface SchoolRegistrationResponse {
   school: SchoolsListModel;
   /** The login id (org user id) the school signs in with — same value as the school id. */

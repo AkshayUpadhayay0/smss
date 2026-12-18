@@ -122,7 +122,7 @@ namespace smss_api_tests
                 "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController", "DashboardController",
                 "DeviceController", "DocumentTypeController", "EmployeeDepartmentsController", "EmployeeDesignationsController", "HomeController", "IdCardSettingsController", "MasterDataController",
                 "MasterImportController", "NotificationLogController", "NotificationSettingsController", "OnboardingController", "ParentAuthController", "PasswordResetController", "PeriodController",
-                "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicSchoolRegistrationsController", "PublicSiteController", "SchoolFeaturesController", "SchoolRegistrationController",
+                "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicSchoolRegistrationsController", "PublicSiteController", "SchoolFeaturesController", "SchoolRegistrationController", "SchoolsController",
                 "SchoolSubscriptionController", "SectionsController", "StudentDashboardController", "StudentIdCardController", "StudentSearchController", "SubjectsController",
                 "SubscriptionInvoiceController", "SubscriptionPaymentController", "SubscriptionPricingController", "SuperAdminDashboardController", "SuperAdminEnquiriesController",
                 "SuperAdminSchoolRegistrationsController", "SuperAdminSchoolsController", "SystemSetupController", "TeacherDashboardController", "WhatsAppSenderController", "WhatsAppWebhookController",

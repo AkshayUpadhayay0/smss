@@ -39,6 +39,9 @@
       <app-button variant="secondary" size="sm" aria-label="Reset School Admin password" title="Reset School Admin password" [disabled]="!isActive(row)" (click)="resetTarget.set(row)">
         <app-icon name="lock" [size]="14" />
       </app-button>
+      <app-button variant="secondary" size="sm" aria-label="Resend welcome" title="Resend welcome (new password by email + WhatsApp)" [disabled]="!isActive(row)" (click)="welcomeTarget.set(row)">
+        <app-icon name="send" [size]="14" />
+      </app-button>
       }
       @if (isPlatform(row)) {
         <span class="platform-note" title="The platform's own school: it cannot be edited or deactivated here">Platform school</span>
@@ -69,4 +72,8 @@
 
 @if (resetTarget(); as t) {
   <app-reset-password-dialog [loginId]="t.schoolId" [displayName]="t.schoolName" (done)="resetTarget.set(null)" (closed)="resetTarget.set(null)" />
+}
+
+@if (welcomeTarget(); as w) {
+  <app-resend-welcome-dialog [schoolId]="w.schoolId" [schoolName]="w.schoolName" (done)="welcomeTarget.set(null)" (closed)="welcomeTarget.set(null)" />
 }

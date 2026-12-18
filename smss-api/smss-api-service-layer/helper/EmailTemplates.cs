@@ -28,6 +28,24 @@ namespace smss_api_service_layer.helper
             return (subject, html);
         }
 
+        /// <summary>Resend welcome: a NEW temporary password for the School Admin login. Everything typed or stored is HTML-encoded; the old password no longer works.</summary>
+        public static (string Subject, string Html) SchoolWelcomeResent(string schoolName, string schoolId, string loginId, string temporaryPassword, string? loginUrl)
+        {
+            var subject = $"Your new SMSS login for {schoolName}";
+            var loginLine = string.IsNullOrEmpty(loginUrl) ? "" : $"<p>Login here: <a href=\"{Enc(loginUrl)}\">{Enc(loginUrl)}</a></p>";
+            var html = $@"
+                <p>Hello,</p>
+                <p>A new temporary password was set for <strong>{Enc(schoolName)}</strong> (School ID: {Enc(schoolId)}) on SMSS. Your earlier password no longer works.</p>
+                <p>Your login details:</p>
+                <ul>
+                    <li><strong>Login ID:</strong> {Enc(loginId)}</li>
+                    <li><strong>Temporary Password:</strong> {Enc(temporaryPassword)}</li>
+                </ul>
+                <p>You will be asked to set a new password the first time you log in. Please do not share this email.</p>
+                {loginLine}";
+            return (subject, html);
+        }
+
         private static string Enc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
 
         /// <summary>The self-service registration's email code. It deliberately contains nothing the visitor typed.</summary>

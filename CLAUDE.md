@@ -68,6 +68,12 @@ logo remove, enquiry status change) use `POST` instead, by convention, on this p
   Active/Inactive and does not change any login user's status (the
   school's status alone gates sign-in for its users).
   `GET /schools`, `GET /schools/{id}`, `PUT /schools/{id}`.
+- **Resend welcome** (Super Admin, Registered Schools list; `SchoolsController`): `POST api/Schools/{schoolId}/resend-welcome` sets a NEW temporary password through the existing `PasswordResetService`
+  (hash, `is_first_login`, sessions revoked, audit row in `tb_password_reset_audit`), emails it to the primary contact's email (else the school email) and queues the `school_welcome` WhatsApp again
+  through `SchoolWelcomeNotifier`. The School Admin login is the user whose id equals the school id, read from the database, never from the request. The response holds NO password, only per-channel
+  results (WhatsApp QUEUED / SKIPPED(NO_NUMBER) / FAILED, email SENT / SKIPPED(NO_EMAIL) / FAILED); each channel fails alone. Limit 3 per school per 24 hours, counted from the audit rows whose reason
+  starts with `Resend welcome` (that row also gets the per-channel result): there is no extra table and no migration. `GET` on the same route gives the dialog its masked email and number. Registration,
+  login and first-login enforcement are unchanged.
 - **Logo upload**: `POST /schools/{id}/logo` (multipart, field "file"),
   `POST /schools/{id}/logo/remove`. Stored at
   `uploads/{schoolCode}/logo/logo_<timestamp>.<ext>`, served at

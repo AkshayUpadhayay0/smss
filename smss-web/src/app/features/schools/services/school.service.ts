@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/services/api.service';
-import { CreateSchoolRequest, SchoolBrand, SchoolStats, SchoolRegistrationResponse, SchoolsListModel, UpdateMySchoolProfileRequest, UpdateSchoolRequest, WebsiteVisibility } from '../models/school.model';
+import { CreateSchoolRequest, SchoolBrand, SchoolStats, SchoolRegistrationResponse, SchoolsListModel, SchoolWelcomePreview, SchoolWelcomeResendResult, UpdateMySchoolProfileRequest, UpdateSchoolRequest, WebsiteVisibility } from '../models/school.model';
 
 const BASE = '/api/SchoolRegistration';
 
@@ -66,6 +66,16 @@ export class SchoolService {
   /** Super Admin: show or hide the school on the public website map (a POST, not a PATCH; the school id travels in the route only). */
   setWebsiteVisibility(schoolId: string, show: boolean): Observable<WebsiteVisibility> {
     return this.api.post<WebsiteVisibility>(`/api/superadmin/schools/${encodeURIComponent(schoolId)}/website-visibility`, { show });
+  }
+
+  /** Super Admin: where "Resend welcome" would go (masked) and how many resends are left. The dialog shows its own errors, so no global toast. */
+  getWelcomePreview(schoolId: string): Observable<SchoolWelcomePreview> {
+    return this.api.get<SchoolWelcomePreview>(`/api/Schools/${encodeURIComponent(schoolId)}/resend-welcome`, undefined, { skipErrorToast: true });
+  }
+
+  /** Super Admin: a new temporary password by email and the WhatsApp welcome again. A POST with no body: the server reads the school, its admin login and its contacts itself. */
+  resendWelcome(schoolId: string): Observable<SchoolWelcomeResendResult> {
+    return this.api.post<SchoolWelcomeResendResult>(`/api/Schools/${encodeURIComponent(schoolId)}/resend-welcome`, {}, { skipErrorToast: true });
   }
 
   /** Callers handle failure themselves (the school itself is already saved), so no global toast. */

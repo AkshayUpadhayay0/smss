@@ -104,6 +104,24 @@ describe('SchoolListComponent', () => {
     http.expectNone(`${API}/api/PasswordReset`);
   });
 
+  it('has a Resend welcome action per row, disabled for an Inactive school', () => {
+    const buttons = [...el().querySelectorAll<HTMLButtonElement>('app-button[aria-label="Resend welcome"] button')];
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((b) => b.disabled)).toEqual([false, true, false]);
+  });
+
+  it('opens the resend dialog for that school, reads the masked targets, and sends nothing until confirmed', () => {
+    el().querySelectorAll<HTMLButtonElement>('app-button[aria-label="Resend welcome"] button')[0].click();
+    fixture.detectChanges();
+    expect(el().querySelector('app-resend-welcome-dialog')).not.toBeNull();
+    const preview = http.expectOne(`${API}/api/Schools/s1/resend-welcome`);
+    expect(preview.request.method).toBe('GET');
+    preview.flush(envelope({ schoolId: 's1', schoolName: 'Alpha School', maskedEmail: 'a***@x.com', maskedWhatsApp: '+91******3210', resendsLeftIn24Hours: 3, maxResendsPer24Hours: 3 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('a***@x.com');
+    http.expectNone({ method: 'POST', url: `${API}/api/Schools/s1/resend-welcome` });
+  });
+
   it('asks for confirmation, then toggles status and updates the row', async () => {
     vi.spyOn(confirm, 'confirm').mockResolvedValue(true);
     ([...bodyRows()[0].querySelectorAll('button')].find((b) => b.textContent?.includes('Deactivate')) as HTMLButtonElement).click();
@@ -162,6 +180,7 @@ describe('SchoolListComponent: the platform school row', () => {
     const platform = rowOf('SMSS Admin');
     expect(platform.querySelector('app-button[aria-label="Edit school"]')).toBeNull();
     expect(platform.querySelector('app-button[aria-label="Reset School Admin password"]')).toBeNull();
+    expect(platform.querySelector('app-button[aria-label="Resend welcome"]')).toBeNull();
     expect(platform.textContent).not.toContain('Deactivate');
     expect(platform.textContent).not.toContain('Activate');
     expect(platform.querySelector('.platform-note')).not.toBeNull();

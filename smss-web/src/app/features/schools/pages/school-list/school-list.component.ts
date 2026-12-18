@@ -19,6 +19,7 @@ import {
   TableComponent,
 } from '../../../../shared/components';
 import { ResetPasswordDialogComponent } from '../../../password-reset/reset-password-dialog/reset-password-dialog.component';
+import { ResendWelcomeDialogComponent } from '../../components/resend-welcome-dialog/resend-welcome-dialog.component';
 import { SchoolsListModel } from '../../models/school.model';
 import { SchoolService } from '../../services/school.service';
 
@@ -31,7 +32,7 @@ interface SchoolRow extends SchoolsListModel {
 
 @Component({
   selector: 'app-school-list',
-  imports: [ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, ResetPasswordDialogComponent, TableComponent],
+  imports: [ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, PaginationComponent, ResendWelcomeDialogComponent, ResetPasswordDialogComponent, TableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './school-list.component.scss',
   templateUrl: './school-list.component.html',
@@ -58,6 +59,8 @@ export class SchoolListComponent {
   protected readonly loading = signal(true);
   /** The school whose School Admin login is being reset (the school's login id IS its school id). */
   protected readonly resetTarget = signal<SchoolRow | null>(null);
+  /** The school whose welcome (new password by email + WhatsApp) is being resent. */
+  protected readonly welcomeTarget = signal<SchoolRow | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly togglingId = signal<string | null>(null);
 
