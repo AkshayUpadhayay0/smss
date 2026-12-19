@@ -79,6 +79,11 @@ export class StudentService {
     return this.withSchool((s) => this.api.post<StudentLoginCreated>(`${BASE}/${s}/${encodeURIComponent(studentId)}/create-login`, {}));
   }
 
+  /** A new one-time set-password link for a student login whose password was never chosen (3 per 24 hours; the server decides). */
+  resendLoginLink(studentId: string): Observable<StudentLoginCreated> {
+    return this.withSchool((s) => this.api.post<StudentLoginCreated>(`${BASE}/${s}/${encodeURIComponent(studentId)}/resend-login-link`, {}));
+  }
+
   // ---- ID cards (School Admin only; the school comes from the token, so no school id is sent)
   /** One student's ID card as a PDF. A failure carries the server's reason as the Error message (the body of a failed blob request is itself a blob). */
   downloadIdCard(studentId: string): Observable<Blob> {

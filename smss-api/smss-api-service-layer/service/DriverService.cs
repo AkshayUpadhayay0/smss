@@ -353,7 +353,8 @@ namespace smss_api_service_layer.service
                 {
                     SchoolId = schoolId, UserType = UserTypes.Driver, OrgUserId = driver.DriverId, DisplayName = displayName,
                     Email = person.Email, MobileNumber = person.MobileNumber,
-                    PasswordHash = PasswordHelper.Hash(tempPassword), IsFirstLogin = true, StatusId = activeId, CreatedAt = now, UpdatedAt = now
+                    PasswordHash = PasswordHelper.Hash(tempPassword), IsFirstLogin = true, StatusId = activeId, CreatedAt = now, UpdatedAt = now,
+                    TempPasswordEnc = TempPasswordVault.Protect(tempPassword)   // the Staff Login screen
                 };
                 user.UserRoles.Add(new TbUserRoles { RoleId = role.RoleId, CreatedAt = now });
                 await _repo.AddUserAsync(user, ct);

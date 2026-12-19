@@ -79,6 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'All Employees', route: '/employees' },
       { label: 'Add Employee', route: '/employees/new' },
+      { label: 'Staff Login', route: '/employees/staff-logins' },
     ],
   },
   {
@@ -126,6 +127,8 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Admissions', route: '/admissions' },
       { label: 'Add Existing Student', route: '/students/onboard-existing' },
       { label: 'Import Students', route: '/students/import' },
+      { label: 'Student Login', route: '/students/student-logins' },
+      { label: 'Guardian Login', route: '/students/guardian-logins' },
       { label: 'Student Leave', route: '/leave/students' },
       { label: 'Fee Status', route: '/fee-status' },
     ],

@@ -37,6 +37,8 @@ export const FEATURE_LOCKED_MESSAGE = 'This feature is only available in the pai
 const ROUTE_FEATURES: readonly (readonly [string, FeatureCode])[] = [
   ['/students/onboard-existing', FEATURES.STUDENTS],
   ['/students/import', FEATURES.STUDENTS],
+  ['/students/student-logins', FEATURES.STUDENTS],
+  ['/students/guardian-logins', FEATURES.STUDENTS],
   ['/admissions', FEATURES.STUDENTS],
   ['/my-students', FEATURES.STUDENTS],
   ['/student-documents', FEATURES.STUDENTS],

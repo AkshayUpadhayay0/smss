@@ -1,0 +1,28 @@
+<app-page-header title="Guardian Login" subtitle="Which parents can sign in, and whether they have chosen their password" icon="lock" [breadcrumbs]="breadcrumbs" />
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    <div class="search"><app-input placeholder="Search by guardian name or mobile…" prefixIcon="search" [formControl]="searchControl" /></div>
+    <span class="count">
+      {{ count() }} {{ count() === 1 ? 'guardian' : 'guardians' }}
+      <app-button variant="secondary" size="sm" (click)="load()">Reload</app-button>
+      <app-button variant="secondary" size="sm" (click)="clear()"><app-icon name="x" [size]="14" />Clear</app-button>
+    </span>
+  </div>
+
+  <p class="note">
+    A parent's password is chosen through a one-time link, so it is never stored or shown here. A guardian with no login gets one when a login is created for their child (Student Login page).
+  </p>
+
+  <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [hasActions]="true" [emptyMessage]="loadFailed() ? 'Could not load guardian logins.' : 'No guardians found.'">
+    <ng-template #rowActions let-row>
+      @if (!row.hasLogin) {
+        <span class="muted">Create the child's login first</span>
+      } @else if (!row.passwordSet) {
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
+      } @else {
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" [title]="row.isActive ? '' : 'This login is inactive'" (click)="reset(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+      }
+    </ng-template>
+  </app-table>
+</app-card>

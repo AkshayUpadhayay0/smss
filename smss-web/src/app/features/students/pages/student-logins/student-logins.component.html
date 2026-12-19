@@ -1,0 +1,33 @@
+<app-page-header title="Student Login" subtitle="Which students can sign in, and whether the parent has chosen the password" icon="lock" [breadcrumbs]="breadcrumbs" />
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    <div class="search"><app-input placeholder="Search by student name or ID…" prefixIcon="search" [formControl]="searchControl" /></div>
+    <div class="filter"><app-select [options]="classOptions()" [formControl]="classControl" /></div>
+    <span class="count">
+      {{ count() }} {{ count() === 1 ? 'student' : 'students' }}
+      <app-button variant="secondary" size="sm" (click)="load()">Reload</app-button>
+      <app-button variant="secondary" size="sm" (click)="clear()"><app-icon name="x" [size]="14" />Clear</app-button>
+    </span>
+  </div>
+
+  <p class="note">
+    A student's password is chosen by the parent through a one-time link, so it is never stored or shown here. If the parent did not get the link, send it again. For a forgotten password use <strong>Reset Password</strong>.
+  </p>
+
+  <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [hasActions]="true" [emptyMessage]="loadFailed() ? 'Could not load student logins.' : 'No students found.'">
+    <ng-template #rowActions let-row>
+      @if (!row.hasLogin) {
+        <app-button variant="primary" size="sm" [disabled]="busyId() === row.studentId" (click)="create(row)"><app-icon name="plus" [size]="14" />Create Login</app-button>
+      } @else if (!row.passwordSet) {
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.studentId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
+      } @else {
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+      }
+    </ng-template>
+  </app-table>
+</app-card>
+
+@if (resetTarget(); as t) {
+  <app-reset-password-dialog [loginId]="t.studentId" [displayName]="t.studentName" (done)="closeReset()" (closed)="resetTarget.set(null)" />
+}

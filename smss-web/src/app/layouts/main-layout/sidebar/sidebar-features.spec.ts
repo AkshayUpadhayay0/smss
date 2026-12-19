@@ -67,6 +67,6 @@ describe('SidebarComponent: locked features', () => {
 
   it('with everything locked, a student keeps only the dashboard, the profiles and their fees', () => {
     const el = open(['Student'], []);
-    expect(Array.from(el.querySelectorAll('.link .label'), (l) => l.textContent?.trim())).toEqual(['Dashboard', 'School Profile', 'My Profile', 'My Fees']);
+    expect(Array.from(el.querySelectorAll('.link .label'), (l) => l.textContent?.trim())).toEqual(['Dashboard', 'My Profile', 'My Fees']);
   });
 });

@@ -13,6 +13,11 @@ export const EMPLOYEES_ROUTES: Routes = [
     loadComponent: () => import('./pages/employee-list/employee-list.component').then((m) => m.EmployeeListComponent),
   },
   {
+    // listed before ':employeeId' so it isn't read as an employee id
+    path: 'employees/staff-logins',
+    loadComponent: () => import('./pages/staff-logins/staff-logins.component').then((m) => m.StaffLoginsComponent),
+  },
+  {
     path: 'employees/new',
     loadComponent: () => import('./pages/employee-form/employee-form.component').then((m) => m.EmployeeFormComponent),
   },

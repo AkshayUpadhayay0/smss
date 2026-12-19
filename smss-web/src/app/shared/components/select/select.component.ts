@@ -23,23 +23,41 @@ let nextId = 0;
       @if (label()) {
         <label [for]="id">{{ label() }}@if (required()) {<span class="required">*</span>}</label>
       }
-      <div class="control" [class.invalid]="!!errorText()" [class.disabled]="isDisabled()">
-        <select
-          [id]="id"
-          [multiple]="multiple()"
-          [disabled]="isDisabled()"
-          [attr.aria-invalid]="!!errorText()"
-          (change)="onSelect($event)"
-          (blur)="onTouched()"
-        >
-          @if (!multiple()) {
+      <div class="control" [class.multi]="multiple()" [class.invalid]="!!errorText()" [class.disabled]="isDisabled()">
+        @if (multiple()) {
+          <!-- a plain list of tick boxes: no Ctrl+click needed, every choice and every tick is visible -->
+          <div class="checklist" role="group" [attr.aria-label]="label()" [attr.aria-invalid]="!!errorText()">
+            @for (opt of options(); track opt.value) {
+              <label class="check" [class.disabled]="isDisabled() || !!opt.disabled">
+                <input
+                  type="checkbox"
+                  [checked]="selected().includes(opt.value)"
+                  [disabled]="isDisabled() || !!opt.disabled"
+                  (change)="toggle(opt.value, $any($event.target).checked)"
+                  (blur)="onTouched()"
+                />
+                <span>{{ opt.label }}</span>
+              </label>
+            } @empty {
+              <span class="none">Nothing to choose from yet.</span>
+            }
+          </div>
+          @if (selected().length > 0) {
+            <span class="picked">{{ selected().length }} selected</span>
+          }
+        } @else {
+          <select
+            [id]="id"
+            [disabled]="isDisabled()"
+            [attr.aria-invalid]="!!errorText()"
+            (change)="onSelect($event)"
+            (blur)="onTouched()"
+          >
             <option value="" [selected]="selected().length === 0">{{ placeholder() }}</option>
-          }
-          @for (opt of options(); track opt.value) {
-            <option [value]="opt.value" [disabled]="!!opt.disabled" [selected]="selected().includes(opt.value)">{{ opt.label }}</option>
-          }
-        </select>
-        @if (!multiple()) {
+            @for (opt of options(); track opt.value) {
+              <option [value]="opt.value" [disabled]="!!opt.disabled" [selected]="selected().includes(opt.value)">{{ opt.label }}</option>
+            }
+          </select>
           <app-icon name="chevron-down" [size]="16" />
         }
       </div>
@@ -71,14 +89,20 @@ export class SelectComponent implements ControlValueAccessor {
 
   protected onSelect(event: Event): void {
     const el = event.target as HTMLSelectElement;
-    if (this.multiple()) {
-      const values = Array.from(el.selectedOptions).map((o) => o.value);
-      this.selected.set(values);
-      this.onChange(values);
-    } else {
-      this.selected.set(el.value ? [el.value] : []);
-      this.onChange(el.value);
-    }
+    this.selected.set(el.value ? [el.value] : []);
+    this.onChange(el.value);
+  }
+
+  /** Multiple mode: tick / untick one option; keeps the order of the options list. */
+  protected toggle(value: string, on: boolean): void {
+    const next = new Set(this.selected());
+    if (on) next.add(value);
+    else next.delete(value);
+    const values = this.options().map((o) => o.value).filter((v) => next.has(v));
+    // a value that is selected but no longer offered (e.g. an inactive area) stays selected
+    for (const v of next) if (!values.includes(v)) values.push(v);
+    this.selected.set(values);
+    this.onChange(values);
   }
 
   writeValue(v: string | string[] | null): void {

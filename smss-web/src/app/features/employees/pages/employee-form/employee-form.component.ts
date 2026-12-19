@@ -19,6 +19,15 @@ function pastDate(c: AbstractControl): ValidationErrors | null {
   return c.value && c.value >= today() ? { custom: 'Date of birth must be in the past' } : null;
 }
 
+/** An employee must be at least 18 years old (mirrors the API rule). */
+export const MIN_EMPLOYEE_AGE = 18;
+function adult(c: AbstractControl): ValidationErrors | null {
+  if (!c.value || c.value >= today()) return null;   // empty / future is reported by the other validators
+  const d = new Date();
+  const cutoff = `${d.getFullYear() - MIN_EMPLOYEE_AGE}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return c.value > cutoff ? { custom: `Employee must be at least ${MIN_EMPLOYEE_AGE} years old` } : null;
+}
+
 /** Add (no id) or edit (route /employees/:employeeId/edit) one employee. */
 @Component({
   selector: 'app-employee-form',
@@ -55,7 +64,7 @@ export class EmployeeFormComponent implements OnInit {
     firstName: new FormControl('', { nonNullable: true, validators: [requiredTrimmed, Validators.maxLength(100)] }),
     middleName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
     lastName: new FormControl('', { nonNullable: true, validators: [requiredTrimmed, Validators.maxLength(100)] }),
-    dateOfBirth: new FormControl('', { nonNullable: true, validators: [Validators.required, pastDate] }),
+    dateOfBirth: new FormControl('', { nonNullable: true, validators: [Validators.required, pastDate, adult] }),
     genderId: new FormControl('', { nonNullable: true }),
     bloodGroupId: new FormControl('', { nonNullable: true }),
     employeeType: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

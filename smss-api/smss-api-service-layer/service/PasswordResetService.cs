@@ -70,6 +70,7 @@ namespace smss_api_service_layer.service
                 var temporaryPassword = PasswordHelper.GenerateTemporaryPassword();
                 user.PasswordHash = PasswordHelper.Hash(temporaryPassword);
                 user.IsFirstLogin = true;
+                user.TempPasswordEnc = (string.Equals(user.UserType, UserTypes.Employee, StringComparison.Ordinal) || string.Equals(user.UserType, UserTypes.Driver, StringComparison.Ordinal)) ? TempPasswordVault.Protect(temporaryPassword) : null;   // employees and drivers only: the Staff Login screen
                 user.UpdatedAt = now;
 
                 await _repo.SaveResetAsync(new TbPasswordResetAudit

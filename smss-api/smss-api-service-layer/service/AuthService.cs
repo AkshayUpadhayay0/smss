@@ -219,6 +219,7 @@ namespace smss_api_service_layer.service
                 var now = DateTime.UtcNow;
                 user.PasswordHash = PasswordHelper.Hash(req.NewPassword);
                 user.IsFirstLogin = false;
+                user.TempPasswordEnc = null;   // their own password now: nothing readable is kept
                 user.UpdatedAt = now;
 
                 await _repo.RevokeAllRefreshTokensAsync(userId, now);

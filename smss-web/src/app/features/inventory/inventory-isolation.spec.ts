@@ -13,13 +13,18 @@ const ROLE_SETS: Record<string, string[]> = {
 const INVENTORY_ROUTES = ['/inventory', '/inventory/items', '/inventory/add-stock', '/inventory/adjustments', '/inventory/issues', '/inventory/suppliers', '/inventory/guide'];
 const isInventory = (route: string) => route === '/inventory' || route.startsWith('/inventory/');
 /** Pages added after Inventory, on purpose, by other modules. The frozen golden predates them, so they are set aside here (never added to the golden). */
-const ADDED_AFTER_INVENTORY = ['/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book', '/feature-locked', '/school-registrations'];
+const ADDED_AFTER_INVENTORY = ['/employees/staff-logins', '/students/student-logins', '/students/guardian-logins', '/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book', '/feature-locked', '/school-registrations'];
 /** Top-level menu items that are not part of the frozen golden: Inventory itself and the later flat Promotion item (School Admin and Principal). */
 const AFTER_INVENTORY_ITEMS = ['Inventory', 'Promotion', 'Student Leaving', 'Change Section', 'Transfer Certificates', 'Finance', 'Registration Requests'];
 /** Stage 7a, on purpose: a parent no longer opens the staff Calendar, My Notices and School Profile pages (they have the parent shell: /family/calendar, /family/notices); the frozen golden for the Guardian is read without them. */
 const PARENT_MOVED_ROUTES = ['/calendar', '/notices/my', '/school-profile'];
 const PARENT_MOVED_LABELS = ['Calendar', 'My Notices', 'School Profile', 'School profile'];
-const forGuardian = <T extends { route: string | null; label: string }>(name: string, items: T[]) => (name === ROLES.GUARDIAN ? items.filter((i) => !PARENT_MOVED_ROUTES.includes(i.route ?? '') && !PARENT_MOVED_LABELS.includes(i.label)) : items);
+/** On purpose, later: School Profile is open to the School Admin and the Principal only (it was open to every school role), so the frozen golden of every other role is read without it. */
+const KEEPS_SCHOOL_PROFILE = [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, 'Principal+Teacher'];
+const lostProfile = (name: string) => !KEEPS_SCHOOL_PROFILE.includes(name);
+const movedRoutes = (name: string) => [...(name === ROLES.GUARDIAN ? PARENT_MOVED_ROUTES : []), ...(lostProfile(name) ? ['/school-profile'] : [])];
+const movedLabels = (name: string) => [...(name === ROLES.GUARDIAN ? PARENT_MOVED_LABELS : []), ...(lostProfile(name) ? ['School Profile', 'School profile'] : [])];
+const forGuardian = <T extends { route: string | null; label: string }>(name: string, items: T[]) => items.filter((i) => !movedRoutes(name).includes(i.route ?? '') && !movedLabels(name).includes(i.label));
 /** A group that exists for a role only because of a later page (the Accountant's Fee Setup holds just the read-only Late Fee): set aside like the page itself. */
 const onlyLater = (i: ReturnType<typeof visibleNav>[number]) => !!i.children?.length && i.children.every((c) => ADDED_AFTER_INVENTORY.includes(c.route ?? ''));
 const shape = (items: ReturnType<typeof visibleNav>) => items.map((i) => ({ label: i.label, route: i.route ?? null, children: i.children?.filter((c) => !ADDED_AFTER_INVENTORY.includes(c.route ?? '')).map((c) => `${c.label}|${c.route}`) ?? null }));
@@ -36,12 +41,12 @@ describe('Inventory leaves every other role exactly as it was', () => {
 
       it('sees the same menu, apart from the new Inventory group', () => {
         expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
-        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(name === ROLES.GUARDIAN ? golden.menuNoEmployeeRecord.filter((l: string) => !PARENT_MOVED_LABELS.includes(l)) : golden.menuNoEmployeeRecord);
+        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)));
       });
 
       it('can open exactly the same routes, apart from the /inventory ones', () => {
         const now = Object.keys(ROUTE_ROLES).filter((p) => !isInventory(p) && !ADDED_AFTER_INVENTORY.includes(p) && canAccess(p, roles)).sort();
-        expect(now).toEqual(name === ROLES.GUARDIAN ? golden.routes.filter((r: string) => !PARENT_MOVED_ROUTES.includes(r)) : golden.routes);
+        expect(now).toEqual(golden.routes.filter((r: string) => !movedRoutes(name).includes(r)));
       });
 
       it('gets Inventory only if it is School Admin, Principal (read-only) or Store Keeper', () => {

@@ -25,6 +25,8 @@ namespace smss_api_db_layer.entity
         [Column("password_hash")] public string? PasswordHash { get; set; }
 
         [Column("is_first_login")] public bool IsFirstLogin { get; set; } = true;
+        /// <summary>The temporary password, ENCRYPTED, kept only so a School Admin can re-read it until the person changes it (null otherwise). Never exposed by a DTO other than Staff Login.</summary>
+        [Column("temp_password_enc")] public string? TempPasswordEnc { get; set; }
         [Column("is_email_verified")] public bool IsEmailVerified { get; set; }
         [Column("is_mobile_verified")] public bool IsMobileVerified { get; set; }
 

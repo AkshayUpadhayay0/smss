@@ -1,0 +1,45 @@
+<app-page-header title="Staff Login" subtitle="Employees and drivers who have a login" icon="lock" [breadcrumbs]="breadcrumbs" />
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    <div class="search"><app-input placeholder="Search by employee name or ID…" prefixIcon="search" [formControl]="searchControl" /></div>
+    <div class="role"><app-select [options]="roleOptions()" [formControl]="roleControl" /></div>
+    <span class="count">
+      {{ count() }} {{ count() === 1 ? 'login' : 'logins' }}
+      <app-button variant="secondary" size="sm" (click)="load()">Reload</app-button>
+      <app-button variant="secondary" size="sm" (click)="clear()"><app-icon name="x" [size]="14" />Clear</app-button>
+    </span>
+  </div>
+
+  <p class="note">
+    A temporary password can be viewed until the person signs in and sets their own. After that it cannot be shown: use <strong>Reset Password</strong> to give them a new one.
+  </p>
+
+  <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [hasActions]="true" [emptyMessage]="loadFailed() ? 'Could not load staff logins.' : 'No staff logins yet. Create one from an employee\'s page.'">
+    <ng-template #cell let-row>
+      @if (row.canViewPassword) {
+        <span class="pw">
+          <code>{{ isShown(row) ? passwordOf(row) : '••••••••••••' }}</code>
+          <app-button variant="secondary" size="sm" [attr.aria-label]="isShown(row) ? 'Hide password' : 'Show password'" [disabled]="fetching() === row.loginId" (click)="toggle(row)">
+            <app-icon [name]="isShown(row) ? 'eye-off' : 'eye'" [size]="14" />
+          </app-button>
+          @if (isShown(row)) {
+            <app-button variant="secondary" size="sm" aria-label="Copy password" (click)="copy(row, 'password')"><app-icon name="copy" [size]="14" />Copy</app-button>
+          }
+        </span>
+      } @else if (row.onTemporaryPassword) {
+        <span class="muted">Not available. Reset the password to get a new one.</span>
+      } @else {
+        <span class="muted">Set by the user</span>
+      }
+    </ng-template>
+    <ng-template #rowActions let-row>
+      <app-button variant="secondary" size="sm" aria-label="Copy login ID" (click)="copy(row, 'id')"><app-icon name="copy" [size]="14" />Copy ID</app-button>
+      <app-button variant="secondary" size="sm" [disabled]="!row.isActive" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+    </ng-template>
+  </app-table>
+</app-card>
+
+@if (resetTarget(); as t) {
+  <app-reset-password-dialog [loginId]="t.loginId" [displayName]="t.displayName" (done)="closeReset()" (closed)="resetTarget.set(null)" />
+}

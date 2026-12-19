@@ -49,10 +49,12 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
 
   // School-side page: the API resolves the school from the token (400 for accounts without one, e.g. Super Admin).
   // Every school role may OPEN it (the API hands non-admins a limited, read-only profile); only the School Admin sees Edit (the API enforces it too).
-  '/school-profile': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.ACCOUNTANT, ROLES.STUDENT, ROLES.ADMISSION_STAFF],
+  '/school-profile': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/students': [ROLES.SCHOOL_ADMIN],
   '/students/onboard-existing': [ROLES.SCHOOL_ADMIN],
   '/students/import': [ROLES.SCHOOL_ADMIN],
+  '/students/student-logins': [ROLES.SCHOOL_ADMIN],
+  '/students/guardian-logins': [ROLES.SCHOOL_ADMIN],
   // A Teacher's own students (read-only; the API scopes them to the sections they are class teacher of or teach in)
   '/my-students': [ROLES.TEACHER],
   '/my-students/:studentId': [ROLES.TEACHER],
@@ -161,6 +163,7 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
 
   '/employees': [ROLES.SCHOOL_ADMIN],
   '/employees/new': [ROLES.SCHOOL_ADMIN],
+  '/employees/staff-logins': [ROLES.SCHOOL_ADMIN],
   '/employees/:employeeId': [ROLES.SCHOOL_ADMIN],
   '/employees/:employeeId/edit': [ROLES.SCHOOL_ADMIN],
   // Transport (areas, vehicles, drivers): the School Admin manages; the Principal reads (the screens hide every write button; the API enforces the same).

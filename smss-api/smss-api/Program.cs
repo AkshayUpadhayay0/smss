@@ -190,6 +190,10 @@ builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<ISchoolWelcomeResendRepository, SchoolWelcomeResendRepository>();   // "Resend welcome" (Super Admin): reads the school, counts the resends in the audit rows
 builder.Services.AddScoped<ISchoolWelcomeResendService, SchoolWelcomeResendService>();
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
+builder.Services.AddScoped<IStaffLoginRepository, StaffLoginRepository>();   // Staff Login screen: temporary passwords, encrypted, until the person sets their own
+builder.Services.AddScoped<IStaffLoginService, StaffLoginService>();
+builder.Services.AddScoped<ILoginDirectoryRepository, LoginDirectoryRepository>();   // Student Login / Guardian Login screens (read-only)
+builder.Services.AddScoped<ILoginDirectoryService, LoginDirectoryService>();
 builder.Services.AddScoped<ISchoolPayrollRepository, SchoolPayrollRepository>();
 builder.Services.AddScoped<IEmployeeSalaryService, EmployeeSalaryService>();
 builder.Services.AddScoped<IPayrollService, PayrollService>();
@@ -420,6 +424,7 @@ builder.Services.AddCors(options =>
     });
 });
 
+TempPasswordVault.Configure(builder.Configuration["TempPasswords:EncryptionKey"]);   // no key = the vault is off (nothing stored, nothing shown)
 var app = builder.Build();
 
 // A failure on a background thread or an unobserved task is not tied to any request and cannot be turned into a 500,

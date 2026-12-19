@@ -449,7 +449,8 @@ namespace smss_api_service_layer.service
                 {
                     SchoolId = schoolId, UserType = UserTypes.Employee, OrgUserId = employee.EmployeeId, DisplayName = displayName,
                     Email = employee.Email, MobileNumber = employee.MobileNumber,
-                    PasswordHash = PasswordHelper.Hash(tempPassword), IsFirstLogin = true, StatusId = activeId, CreatedAt = now, UpdatedAt = now
+                    PasswordHash = PasswordHelper.Hash(tempPassword), IsFirstLogin = true, StatusId = activeId, CreatedAt = now, UpdatedAt = now,
+                    TempPasswordEnc = TempPasswordVault.Protect(tempPassword)
                 };
                 foreach (var role in roles) user.UserRoles.Add(new TbUserRoles { RoleId = role.RoleId, CreatedAt = now });
                 await _repo.AddUserAsync(user, ct);
@@ -525,6 +526,7 @@ namespace smss_api_service_layer.service
             return null;
         }
 
+        private const int MinEmployeeAge = 18;
         private Task<int?> ActiveStatusIdAsync(CancellationToken ct) => _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
 
         private async Task<ApiResponse<EmployeeDto>> GetCreatedAsync(string schoolId, string employeeId, int code, string message, CancellationToken ct)
@@ -538,6 +540,7 @@ namespace smss_api_service_layer.service
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
             if (req.DateOfBirth!.Value >= today) return (400, "Date of birth must be in the past.");
+            if (req.DateOfBirth.Value > today.AddYears(-MinEmployeeAge)) return (400, $"An employee must be at least {MinEmployeeAge} years old.");
             if (req.DateOfJoining!.Value < req.DateOfBirth.Value) return (400, "Date of joining cannot be before the date of birth.");
             if (req.DateOfLeaving != null && req.DateOfLeaving < req.DateOfJoining) return (400, "Date of leaving cannot be before the date of joining.");
 

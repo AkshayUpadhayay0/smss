@@ -24,6 +24,15 @@ export const STUDENTS_ROUTES: Routes = [
     path: 'my-fees',
     loadComponent: () => import('./pages/my-fees/my-fees-page.component').then((m) => m.MyFeesPageComponent),
   },
+  // School Admin: who can sign in (before ':studentId' so these are not read as a student id)
+  {
+    path: 'students/student-logins',
+    loadComponent: () => import('./pages/student-logins/student-logins.component').then((m) => m.StudentLoginsComponent),
+  },
+  {
+    path: 'students/guardian-logins',
+    loadComponent: () => import('./pages/guardian-logins/guardian-logins.component').then((m) => m.GuardianLoginsComponent),
+  },
   {
     path: 'students',
     loadComponent: () => import('./pages/student-list/student-list.component').then((m) => m.StudentListComponent),
