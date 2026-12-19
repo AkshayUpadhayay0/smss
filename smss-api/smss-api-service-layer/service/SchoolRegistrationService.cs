@@ -79,9 +79,17 @@ namespace smss_api_service_layer.service
                 var gstin = Clean(req.SchoolGstin)?.ToUpperInvariant();
                 var pan = Clean(req.SchoolPan)?.ToUpperInvariant();
 
-                var duplicates = await _repo.GetDuplicateFieldsAsync(code, gstin, pan);
+                var duplicates = await _repo.GetDuplicateFieldsAsync(code, gstin, pan, null, Clean(req.Email), Clean(req.MobileNumber));
                 if (duplicates.Count > 0)
-                    return Fail(409, $"Already exists: {string.Join(", ", duplicates)}");
+                {
+                    var contactDups = duplicates.Where(d => d == "Email" || d == "Mobile number").ToList();
+                    var others = duplicates.Except(contactDups).ToList();
+                    var parts = new List<string>();
+                    if (others.Count > 0) parts.Add($"Already exists: {string.Join(", ", others)}");
+                    if (contactDups.Count == 2) parts.Add("This email and phone number already exist");
+                    else if (contactDups.Count == 1) parts.Add(contactDups[0] == "Email" ? "This email already exists" : "This phone number already exists");
+                    return Fail(409, string.Join(". ", parts));
+                }
 
                 var unusable = await UnusableSelectionsAsync(req.SchoolTypeId, req.SchoolLevelId, req.BoardTypeId, req.Contacts.Select(c => c.StatusId), ct);
                 if (unusable != null) return unusable;

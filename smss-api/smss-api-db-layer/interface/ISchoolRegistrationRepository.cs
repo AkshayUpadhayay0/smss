@@ -20,7 +20,7 @@ namespace smss_api_db_layer.@interface
         /// <summary>How many schools already have a short code of the form {prefix}{digits} (not scoped by date).</summary>
         Task<int> GetSchoolCountForShortCodePrefixAsync(string prefix, CancellationToken ct);
         Task<long?> GetRoleIdByNameAsync(string roleName);
-        Task<List<string>> GetDuplicateFieldsAsync(string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null);
+        Task<List<string>> GetDuplicateFieldsAsync(string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null, string? email = null, string? mobile = null);
         /// <summary>Saves the school, its contacts, its admin login, its trial subscription and its current academic year in ONE transaction (all or nothing).</summary>
         Task AddSchoolWithAdminUserAsync(TbSchools school, TbUsers user, TbSchoolSubscription subscription, TbAcademicYears currentYear, IReadOnlyList<TbFinanceCategory> financeCategories);
         /// <summary>trial_days of the Active subscription pricing row, or null when there is none.</summary>

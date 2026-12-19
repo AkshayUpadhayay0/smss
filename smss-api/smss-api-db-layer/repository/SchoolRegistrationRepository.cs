@@ -69,7 +69,7 @@ namespace smss_api_db_layer.repository
         }
 
         public async Task<List<string>> GetDuplicateFieldsAsync(
-            string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null)
+            string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null, string? email = null, string? mobile = null)
         {
             var duplicates = new List<string>();
             var q = _dbContext.Schools.AsNoTracking()
@@ -78,6 +78,9 @@ namespace smss_api_db_layer.repository
             if (schoolCode != null && await q.AnyAsync(s => s.SchoolCode == schoolCode)) duplicates.Add("School code");
             if (gstin != null && await q.AnyAsync(s => s.SchoolGstin == gstin)) duplicates.Add("GSTIN");
             if (pan != null && await q.AnyAsync(s => s.SchoolPan == pan)) duplicates.Add("PAN");
+            // the school's own email (case-insensitive) and mobile number; contacts are NOT compared (one owner may run several schools)
+            if (email != null && await q.AnyAsync(s => s.Email != null && s.Email.ToLower() == email.ToLower())) duplicates.Add("Email");
+            if (mobile != null && await q.AnyAsync(s => s.MobileNumber == mobile)) duplicates.Add("Mobile number");
 
             return duplicates;
         }

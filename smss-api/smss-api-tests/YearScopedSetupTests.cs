@@ -145,7 +145,7 @@ namespace smss_api_tests
             public Task<int> GetSchoolCountForDateAsync(DateOnly date, CancellationToken ct) => Task.FromResult(0);
             public Task<int> GetSchoolCountForShortCodePrefixAsync(string prefix, CancellationToken ct) => Task.FromResult(0);
             public Task<long?> GetRoleIdByNameAsync(string roleName) => Task.FromResult<long?>(2);
-            public Task<List<string>> GetDuplicateFieldsAsync(string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null) => Task.FromResult(new List<string>());
+            public Task<List<string>> GetDuplicateFieldsAsync(string? schoolCode, string? gstin, string? pan, string? excludeSchoolId = null, string? email = null, string? mobile = null) => Task.FromResult(new List<string>());
             public Task AddSchoolWithAdminUserAsync(TbSchools school, TbUsers user, TbSchoolSubscription subscription, TbAcademicYears currentYear, IReadOnlyList<TbFinanceCategory> financeCategories)
             {
                 if (ThrowOnAdd) throw new InvalidOperationException("the year insert failed");

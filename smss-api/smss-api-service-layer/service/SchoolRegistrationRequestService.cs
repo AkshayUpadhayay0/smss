@@ -24,6 +24,7 @@ namespace smss_api_service_layer.service
         private const string TooManyCodesMessage = "Too many codes have been requested. Please try again tomorrow.";
         private const string NotSentMessage = "We could not send the code. Please try again in a few minutes.";
         private const string AlreadyRegisteredMessage = "A school with this UDISE code is already registered. Sign in, or contact us if this is a mistake.";
+        private const string SchoolContactTakenMessage = "A school with this email or phone number already exists. Sign in, or contact us if this is a mistake.";
         private const string AlreadyWaitingMessage = "A request from this email address is already waiting for review.";
 
         private readonly ISchoolRegistrationRequestRepository _repo;
@@ -143,6 +144,8 @@ namespace smss_api_service_layer.service
                 // The email is proved: now the duplicates may be told
                 if (await _repo.SchoolCodeRegisteredAsync(row.SchoolCode, ct)) return Result<object>(409, AlreadyRegisteredMessage, null);
                 if (await _repo.EmailHasWaitingRequestAsync(row.ContactEmail, row.RequestId, ct)) return Result<object>(409, AlreadyWaitingMessage, null);
+                var taken = await _schools.GetDuplicateFieldsAsync(null, null, null, null, row.ContactEmail?.Trim(), row.SchoolMobile?.Trim());
+                if (taken.Count > 0) return Result<object>(409, SchoolContactTakenMessage, null);
 
                 var marked = await _repo.TryMarkVerifiedAsync(row.RequestId, now, ct);
                 if (!marked || !AutoApprove) return Verified(VerifiedMessage, null);
