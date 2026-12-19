@@ -209,6 +209,7 @@ namespace smss_api_tests
             [nameof(IEmployeeRepository.EmploymentStatusBlocksLoginAsync)] = (Func<object?[], object?>)(a => (long)a[0]! == TransportStore.Resigned),
             [nameof(IEmployeeRepository.GetForUpdateAsync)] = (Func<object?[], object?>)(a => s.People.FirstOrDefault(p => p.SchoolId == (string)a[0]! && p.EmployeeId == (string)a[1]!)),
             [nameof(IEmployeeRepository.AddAsync)] = (Func<object?[], object?>)(a => { s.People.Add((TbEmployee)a[0]!); return null; }),
+            [nameof(IEmployeeRepository.MobileTakenAsync)] = (Func<object?[], object?>)(a => s.People.Any(p => p.SchoolId == (string)a[0]! && p.MobileNumber == (string)a[1]! && p.EmployeeId != (string?)a[2])),
             [nameof(IEmployeeRepository.EmailTakenAsync)] = (Func<object?[], object?>)(a => s.People.Any(p => p.SchoolId == (string)a[0]! && p.Email != null && string.Equals(p.Email, (string)a[1]!, StringComparison.OrdinalIgnoreCase) && p.EmployeeId != (string?)a[2])),
             [nameof(IEmployeeRepository.GetActiveSalariesAsync)] = (Func<object?[], object?>)(a => s.Salaries.Where(x => x.SchoolId == (string)a[0]! && x.EmployeeId == (string)a[1]!).ToList()),
             [nameof(IEmployeeRepository.AddSalaryAsync)] = (Func<object?[], object?>)(a => { s.Salaries.Add((TbEmployeeSalary)a[0]!); return null; }),

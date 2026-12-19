@@ -105,14 +105,14 @@
 
       <h4 class="subsection">Identity (optional)</h4>
       <div class="grid">
-        <app-input label="Aadhaar number" placeholder="12 digits" formControlName="aadharNumber" [errorText]="err('aadharNumber')" helpText="Shown masked everywhere after saving." />
+        <app-input label="Aadhaar number" [digitsOnly]="true" [maxLength]="12" placeholder="12 digits" formControlName="aadharNumber" [errorText]="err('aadharNumber')" helpText="Shown masked everywhere after saving." />
       </div>
     </app-card>
 
     <app-card title="Contact">
       <div class="grid">
         <app-input label="Email" type="email" prefixIcon="mail" formControlName="email" [errorText]="err('email')" />
-        <app-input label="Mobile number" type="tel" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
+        <app-input label="Mobile number" [digitsOnly]="true" [maxLength]="10" type="tel" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
       </div>
     </app-card>
 

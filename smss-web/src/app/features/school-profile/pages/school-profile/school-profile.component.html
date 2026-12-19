@@ -122,7 +122,7 @@
           <app-select label="City" placeholder="Select city…" [options]="cityOptions()" formControlName="cityId" />
           <app-input label="Address line 1" placeholder="Street, building" prefixIcon="home" formControlName="addressLine1" [errorText]="err('addressLine1')" />
           <app-input label="Address line 2" placeholder="Area, landmark" prefixIcon="home" formControlName="addressLine2" [errorText]="err('addressLine2')" />
-          <app-input label="Pincode" placeholder="6-digit pincode" prefixIcon="map-pin" formControlName="pincode" [errorText]="err('pincode')" />
+          <app-input label="Pincode" [digitsOnly]="true" [maxLength]="6" placeholder="6-digit pincode" prefixIcon="map-pin" formControlName="pincode" [errorText]="err('pincode')" />
         </div>
       </section>
     </div>
@@ -132,7 +132,7 @@
       <header><app-icon name="phone" [size]="22" /><h3>Contact Details</h3></header>
       <div class="fields three">
         <app-input label="Email" type="email" placeholder="school@example.com" prefixIcon="mail" formControlName="email" [errorText]="err('email')" />
-        <app-input label="Mobile number" type="tel" placeholder="10-digit mobile" prefixIcon="phone" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
+        <app-input label="Mobile number" [digitsOnly]="true" [maxLength]="10" type="tel" placeholder="10-digit mobile" prefixIcon="phone" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
         <app-input label="Website" type="url" placeholder="https://example.com" prefixIcon="globe" formControlName="website" [errorText]="err('website')" />
       </div>
       <div class="fields three">

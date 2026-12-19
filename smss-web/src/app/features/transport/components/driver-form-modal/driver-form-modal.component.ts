@@ -32,7 +32,7 @@ const DL = /^[A-Z0-9/-]{5,30}$/;
             <app-input label="Last name" [required]="true" formControlName="lastName" [errorText]="error('lastName')" />
             <app-input label="Date of birth" type="date" [required]="true" formControlName="dateOfBirth" [errorText]="error('dateOfBirth')" />
             <app-input label="Date of joining" type="date" [required]="true" formControlName="dateOfJoining" [errorText]="error('dateOfJoining')" />
-            <app-input label="Mobile number" type="tel" [required]="true" placeholder="10 digits" formControlName="mobileNumber" [errorText]="error('mobileNumber')" />
+            <app-input label="Mobile number" [digitsOnly]="true" [maxLength]="10" type="tel" [required]="true" placeholder="10 digits" formControlName="mobileNumber" [errorText]="error('mobileNumber')" />
             <app-input label="Email" type="email" placeholder="Optional" helpText="Login details are emailed here when you create a login." formControlName="email" [errorText]="error('email')" />
             <app-input
               label="Driving licence number"

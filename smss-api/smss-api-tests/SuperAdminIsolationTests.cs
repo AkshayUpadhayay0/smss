@@ -290,7 +290,7 @@ namespace smss_api_tests
 
         private static IEmployeeRepository EmpRepo() => Fake.Of<IEmployeeRepository>(new()   // gender 1 and blood group 1 are DEACTIVATED, 2 are active
         {
-            ["DesignationUsableAsync"] = true, ["DepartmentUsableAsync"] = true, ["EmploymentStatusUsableAsync"] = true, ["EmailTakenAsync"] = false,
+            ["DesignationUsableAsync"] = true, ["DepartmentUsableAsync"] = true, ["EmploymentStatusUsableAsync"] = true, ["EmailTakenAsync"] = false, ["MobileTakenAsync"] = false,
             ["GenderUsableAsync"] = (Func<object?[], object?>)(a => (long)a[0]! == 2L),
             ["BloodGroupUsableAsync"] = (Func<object?[], object?>)(a => (long)a[0]! == 2L),
         });

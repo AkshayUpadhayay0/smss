@@ -17,7 +17,7 @@
 
     <h4 class="subsection">Identity (optional)</h4>
     <div class="grid">
-      <app-input label="Aadhaar number" [placeholder]="storedAadhaarMasked() ? storedAadhaarMasked()! : '12 digits'" formControlName="aadharNumber" [errorText]="err('aadharNumber')" [helpText]="editing() && storedAadhaarMasked() ? 'Leave blank to keep the saved number.' : 'Shown masked everywhere after saving.'" />
+      <app-input label="Aadhaar number" [digitsOnly]="true" [maxLength]="12" [placeholder]="storedAadhaarMasked() ? storedAadhaarMasked()! : '12 digits'" formControlName="aadharNumber" [errorText]="err('aadharNumber')" [helpText]="editing() && storedAadhaarMasked() ? 'Leave blank to keep the saved number.' : 'Shown masked everywhere after saving.'" />
       <app-input label="Student nation ID" formControlName="studentNationId" [errorText]="err('studentNationId')" />
     </div>
   </app-card>
@@ -42,14 +42,14 @@
   <app-card title="Contact &amp; Address">
     <div class="grid">
       <app-input label="Email" type="email" prefixIcon="mail" formControlName="email" [errorText]="err('email')" />
-      <app-input label="Mobile number" type="tel" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
+      <app-input label="Mobile number" [digitsOnly]="true" [maxLength]="10" type="tel" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
       <app-input label="Address line 1" formControlName="addressLine1" [errorText]="err('addressLine1')" />
       <app-input label="Address line 2" formControlName="addressLine2" [errorText]="err('addressLine2')" />
       <app-select label="Country" placeholder="Select country…" [options]="countryOptions()" formControlName="countryId" />
       <app-select label="State" placeholder="Select state…" [options]="stateOptions()" formControlName="stateId" />
       <app-select label="District" placeholder="Select district…" [options]="districtOptions()" formControlName="districtId" />
       <app-select label="City" placeholder="Select city…" [options]="cityOptions()" formControlName="cityId" />
-      <app-input label="Pincode" placeholder="6-digit pincode" formControlName="pincode" [errorText]="err('pincode')" />
+      <app-input label="Pincode" [digitsOnly]="true" [maxLength]="6" placeholder="6-digit pincode" formControlName="pincode" [errorText]="err('pincode')" />
     </div>
   </app-card>
 

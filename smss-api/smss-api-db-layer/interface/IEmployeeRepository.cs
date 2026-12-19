@@ -33,6 +33,8 @@ namespace smss_api_db_layer.@interface
         Task<List<TbEmployeeSalary>> GetActiveSalariesAsync(string schoolId, string employeeId, CancellationToken ct);
         Task AddSalaryAsync(TbEmployeeSalary salary, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);
+        /// <summary>True when another employee or driver of this school (not the one named) already has this mobile number.</summary>
+        Task<bool> MobileTakenAsync(string schoolId, string mobile, string? exceptEmployeeId, CancellationToken ct);
         Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptEmployeeId, CancellationToken ct);
 
         // checks that a referenced row exists, belongs to the school (where school-owned) and is active

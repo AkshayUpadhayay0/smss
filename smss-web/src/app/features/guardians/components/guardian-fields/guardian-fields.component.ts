@@ -82,7 +82,7 @@ export type GuardianFormGroup = FormGroup;
       }
       <app-select label="Relationship" [required]="true" placeholder="Select…" [options]="relationshipOptions" [formControl]="c('guardianRelationship')" [errorText]="err('guardianRelationship')" />
       @if (!primary()) {
-        <app-input label="Guardian mobile" type="tel" [required]="true" placeholder="10-digit mobile" [formControl]="c('guardianMobileNumber')" [errorText]="err('guardianMobileNumber')" />
+        <app-input label="Guardian mobile" [digitsOnly]="true" [maxLength]="10" type="tel" [required]="true" placeholder="10-digit mobile" [formControl]="c('guardianMobileNumber')" [errorText]="err('guardianMobileNumber')" />
       }
       @if (!primary() || !primary()!.hasWhatsApp) {
         <app-whatsapp-field label="Guardian WhatsApp" [number]="c('guardianWhatsAppNumber')" [same]="c('guardianWhatsAppSameAsMobile')" [error]="err('guardianWhatsAppNumber')" />

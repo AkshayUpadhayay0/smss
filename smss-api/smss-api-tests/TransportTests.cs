@@ -469,7 +469,7 @@ namespace smss_api_tests
         }
         private static DriverRequest Req(string name = "Ramesh Kumar", string dl = "DL-0420110149646", string? email = null, long? vehicle = null, params long[] areas) => new()
         {
-            FirstName = name.Split(' ')[0], LastName = name.Split(' ')[^1], DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2020, 4, 1), MobileNumber = "9876543210", Email = email, Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), VehicleId = vehicle, Areas = areas.Select(id => new DriverAreaRequest { AreaId = id }).ToList()
+            FirstName = name.Split(' ')[0], LastName = name.Split(' ')[^1], DateOfBirth = new DateOnly(1990, 1, 1), DateOfJoining = new DateOnly(2020, 4, 1), MobileNumber = "9" + (Math.Abs((name + dl).GetHashCode()) % 1000000000).ToString("D9"), Email = email, Address = "12 Main Road", DlNumber = dl, DlValidUpto = new DateOnly(2035, 5, 1), VehicleId = vehicle, Areas = areas.Select(id => new DriverAreaRequest { AreaId = id }).ToList()
         };
 
         [Fact]
@@ -507,6 +507,19 @@ namespace smss_api_tests
             Assert.Equal(201, (await svc.CreateAsync(A, Req("Morning", "DL-0001", vehicle: bus.VehicleId), default)).StatusCode);
             Assert.Equal(201, (await svc.CreateAsync(A, Req("Evening", "DL-0002", vehicle: bus.VehicleId), default)).StatusCode);
             Assert.Equal(2, s.Drivers.Count(d => d.VehicleId == bus.VehicleId));
+        }
+
+        [Fact]
+        public async Task MobileNumber_IsUniquePerSchool_ForEmployeesAndDrivers()
+        {
+            var (svc, _, _) = Make();
+            var first = Req("One", "DL-0001"); var second = Req("Two", "DL-0002");
+            Assert.Equal(201, (await svc.CreateAsync(A, first, default)).StatusCode);
+            second.MobileNumber = first.MobileNumber;
+            var clash = await svc.CreateAsync(A, second, default);
+            Assert.Equal(409, clash.StatusCode);
+            Assert.Contains("mobile number", clash.Message);
+            Assert.Equal(201, (await svc.CreateAsync(B, second, default)).StatusCode);   // another school may reuse it
         }
 
         [Fact]

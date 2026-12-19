@@ -26,6 +26,7 @@ let nextId = 0;
           [value]="value()"
           [placeholder]="placeholder()"
           [attr.maxlength]="maxLength()"
+          [attr.inputmode]="digitsOnly() ? 'numeric' : null"
           [readOnly]="readonly()"
           [disabled]="isDisabled()"
           [attr.aria-invalid]="!!errorText()"
@@ -49,6 +50,8 @@ export class InputComponent implements ControlValueAccessor {
   readonly required = input(false);
   readonly placeholder = input('');
   readonly maxLength = input<number>();
+  /** Only the digits 0-9 can be typed or pasted (phone, Aadhaar, pincode, UDISE). Anything else is dropped before it reaches the form. */
+  readonly digitsOnly = input(false);
   readonly prefixIcon = input<IconName>();
   readonly helpText = input<string>();
   readonly errorText = input<string>();
@@ -66,7 +69,14 @@ export class InputComponent implements ControlValueAccessor {
   protected onTouched: () => void = () => {};
 
   protected onInput(event: Event): void {
-    const v = (event.target as HTMLInputElement).value;
+    const el = event.target as HTMLInputElement;
+    let v = el.value;
+    if (this.digitsOnly()) {
+      v = v.replace(/\D/g, '');
+      const max = this.maxLength();
+      if (max != null) v = v.slice(0, max);
+      if (v !== el.value) el.value = v; // the browser keeps what was typed unless it is rewritten here
+    }
     this.value.set(v);
     this.onChange(v);
   }

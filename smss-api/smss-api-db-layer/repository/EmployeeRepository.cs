@@ -128,6 +128,9 @@ namespace smss_api_db_layer.repository
         public async Task AddAsync(TbEmployee employee, CancellationToken ct) => await _db.Employees.AddAsync(employee, ct);
         public Task<int> SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
 
+        public Task<bool> MobileTakenAsync(string schoolId, string mobile, string? exceptEmployeeId, CancellationToken ct) =>
+            _db.Employees.AnyAsync(e => e.SchoolId == schoolId && e.MobileNumber == mobile && e.EmployeeId != exceptEmployeeId, ct);
+
         public Task<bool> EmailTakenAsync(string schoolId, string email, string? exceptEmployeeId, CancellationToken ct)
         {
             var lower = email.ToLower();

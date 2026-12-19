@@ -555,6 +555,8 @@ namespace smss_api_service_layer.service
 
             var email = Clean(req.Email);
             if (email != null && await _repo.EmailTakenAsync(schoolId, email, existing?.EmployeeId, ct)) return (409, "Another employee in this school already uses this email.");
+            var mobile = req.MobileNumber?.Trim();
+            if (!string.IsNullOrEmpty(mobile) && await _repo.MobileTakenAsync(schoolId, mobile, existing?.EmployeeId, ct)) return (409, "Another employee in this school already uses this mobile number.");
             return null;
         }
 

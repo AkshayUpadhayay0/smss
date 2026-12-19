@@ -481,6 +481,7 @@ namespace smss_api_service_layer.service
         private async Task<string?> CheckUniqueAsync(string schoolId, Input i, int activeId, string? exceptDriverId, bool driverIsActive, CancellationToken ct)
         {
             if (i.Email != null && await _people.EmailTakenAsync(schoolId, i.Email, exceptDriverId, ct)) return ConstraintMessage(EmailIndex);
+            if (!string.IsNullOrEmpty(i.Mobile) && await _people.MobileTakenAsync(schoolId, i.Mobile, exceptDriverId, ct)) return "Another employee in this school already uses this mobile number.";
             if (driverIsActive && await _repo.ActiveDlTakenAsync(schoolId, i.Dl, activeId, exceptDriverId, ct)) return ConstraintMessage(DlIndex);
             return null;
         }

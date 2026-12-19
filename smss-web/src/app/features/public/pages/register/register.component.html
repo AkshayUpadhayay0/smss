@@ -23,9 +23,9 @@
             <h2>Your school</h2>
             <div class="grid">
               <app-input class="wide" label="School name" [required]="true" [maxLength]="250" formControlName="schoolName" [errorText]="fieldError('schoolName')" />
-              <app-input label="UDISE code" [required]="true" [maxLength]="11" formControlName="schoolCode" helpText="The school's 11-digit UDISE+ code." [errorText]="fieldError('schoolCode')" />
+              <app-input label="UDISE code" [digitsOnly]="true" [required]="true" [maxLength]="11" formControlName="schoolCode" helpText="The school's 11-digit UDISE+ code." [errorText]="fieldError('schoolCode')" />
               <app-select label="Current academic year" [required]="true" formControlName="academicStartYear" [options]="yearOptions" [errorText]="fieldError('academicStartYear')" />
-              <app-input label="School mobile number" type="tel" [maxLength]="10" formControlName="schoolMobile" [required]="form.controls.whatsAppSameAsMobile.value" [errorText]="fieldError('schoolMobile')" />
+              <app-input label="School mobile number" [digitsOnly]="true" type="tel" [maxLength]="10" formControlName="schoolMobile" [required]="form.controls.whatsAppSameAsMobile.value" [errorText]="fieldError('schoolMobile')" />
               <app-whatsapp-field label="School WhatsApp number" [number]="form.controls.whatsAppNumber" [same]="form.controls.whatsAppSameAsMobile" [error]="fieldError('whatsAppNumber')" />
             </div>
 
@@ -34,7 +34,7 @@
               <app-input label="Name" [required]="true" [maxLength]="200" formControlName="contactName" [errorText]="fieldError('contactName')" />
               <app-select label="Role" [required]="true" formControlName="contactType" placeholder="Select a role" [options]="contactTypes" [errorText]="fieldError('contactType')" />
               <app-input label="Email" type="email" [required]="true" formControlName="contactEmail" helpText="The code and the result are sent here." [errorText]="fieldError('contactEmail')" />
-              <app-input label="Mobile number" type="tel" [required]="true" [maxLength]="10" formControlName="contactMobile" [errorText]="fieldError('contactMobile')" />
+              <app-input label="Mobile number" [digitsOnly]="true" type="tel" [required]="true" [maxLength]="10" formControlName="contactMobile" [errorText]="fieldError('contactMobile')" />
             </div>
 
             <!-- Honeypot: invisible to people and assistive tech, bots fill it in -->
