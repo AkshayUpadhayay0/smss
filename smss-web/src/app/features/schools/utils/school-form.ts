@@ -215,6 +215,8 @@ export function toCreateRequest(form: SchoolForm): CreateSchoolRequest {
   return {
     ...toBase(v),
     schoolCode: v.schoolCode.trim(),
+    // the school code IS the UDISE code: the separate UDISE field was removed from the form
+    udiseCode: v.schoolCode.trim(),
     contacts: toContacts(v, false),
     currentAcademicYear: { startYear: Number(y.startYear), startDate: str(y.startDate), endDate: str(y.endDate) },
   };

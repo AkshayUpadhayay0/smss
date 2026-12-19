@@ -67,6 +67,7 @@
           [required]="isAdd()"
           placeholder="11-digit UDISE code"
           prefixIcon="lock"
+          [maxLength]="11"
           formControlName="schoolCode"
           [readonly]="!isAdd()"
           [helpText]="isAdd() ? '11-digit UDISE+ code issued by the Ministry of Education. Cannot be changed later.' : 'The UDISE code cannot be changed.'"
@@ -83,10 +84,9 @@
 
     <app-card title="Tax &amp; Legal">
       <div class="grid">
-        <app-input label="GSTIN" placeholder="15-character GSTIN" formControlName="schoolGstin" [errorText]="err('schoolGstin')" helpText="Optional. Saved in uppercase." />
-        <app-input label="PAN" placeholder="10-character PAN" formControlName="schoolPan" [errorText]="err('schoolPan')" helpText="Optional. Saved in uppercase." />
+        <app-input label="GSTIN" placeholder="15-character GSTIN" [maxLength]="15" formControlName="schoolGstin" [errorText]="err('schoolGstin')" helpText="Optional. Saved in uppercase." />
+        <app-input label="PAN" placeholder="10-character PAN" [maxLength]="10" formControlName="schoolPan" [errorText]="err('schoolPan')" helpText="Optional. Saved in uppercase." />
         <app-input label="Affiliation number" placeholder="Board affiliation number" formControlName="affiliationNumber" helpText="Optional." />
-        <app-input label="UDISE code" placeholder="UDISE code" formControlName="udiseCode" helpText="Optional." />
         <app-input label="Board school code" placeholder="The board's school code" formControlName="boardSchoolCode" helpText="Optional." />
       </div>
     </app-card>
@@ -99,14 +99,14 @@
         <app-select label="City" placeholder="Select city…" [options]="cityOptions()" formControlName="cityId" />
         <app-input label="Address line 1" placeholder="Street, building" formControlName="addressLine1" [errorText]="err('addressLine1')" />
         <app-input label="Address line 2" placeholder="Area, landmark" formControlName="addressLine2" [errorText]="err('addressLine2')" />
-        <app-input label="Pincode" placeholder="6-digit pincode" formControlName="pincode" [errorText]="err('pincode')" />
+        <app-input label="Pincode" placeholder="6-digit pincode" [maxLength]="6" formControlName="pincode" [errorText]="err('pincode')" />
       </div>
     </app-card>
 
     <app-card title="Contact Details">
       <div class="grid">
         <app-input label="Email" type="email" placeholder="school@example.com" prefixIcon="mail" formControlName="email" [errorText]="err('email')" />
-        <app-input label="Mobile number" type="tel" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
+        <app-input label="Mobile number" type="tel" placeholder="10-digit mobile" [maxLength]="10" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
         <app-input label="Website" type="url" placeholder="https://example.com" formControlName="website" [errorText]="err('website')" />
         <app-whatsapp-field label="School WhatsApp number" [number]="form.controls.whatsAppNumber" [same]="form.controls.whatsAppSameAsMobile" [error]="err('whatsAppNumber')" />
         <app-input label="Latitude" type="text" placeholder="e.g. 26.846700" formControlName="latitude" [errorText]="err('latitude')" />
@@ -144,8 +144,8 @@
             <app-input label="Name" [required]="true" formControlName="contactName" [errorText]="cerr(group, 'contactName')" />
             <app-input label="Designation" formControlName="designation" [errorText]="cerr(group, 'designation')" />
             <app-input label="Email" type="email" [required]="true" formControlName="email" [errorText]="cerr(group, 'email')" />
-            <app-input label="Mobile number" type="tel" [required]="true" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="cerr(group, 'mobileNumber')" />
-            <app-input label="Alternate mobile" type="tel" formControlName="alternateMobileNumber" [errorText]="cerr(group, 'alternateMobileNumber')" />
+            <app-input label="Mobile number" type="tel" [required]="true" placeholder="10-digit mobile" [maxLength]="10" formControlName="mobileNumber" [errorText]="cerr(group, 'mobileNumber')" />
+            <app-input label="Alternate mobile" type="tel" [maxLength]="10" formControlName="alternateMobileNumber" [errorText]="cerr(group, 'alternateMobileNumber')" />
           </div>
         </fieldset>
       }
