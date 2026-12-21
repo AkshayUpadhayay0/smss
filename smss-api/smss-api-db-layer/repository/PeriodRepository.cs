@@ -18,14 +18,14 @@ namespace smss_api_db_layer.repository
             join st in _db.LutStatus.AsNoTracking() on p.StatusId equals st.Sid
             select new PeriodListRow(p, st.Sname, _db.TimetableEntries.Count(e => e.PeriodId == p.PeriodId && e.StatusId == activeStatusId));
 
-        // The classic Periods screen and API work on the DEFAULT schedule's numbered periods (breaks and other schedules are managed under Academic Setup).
+        // The classic Periods screen and API work on the DEFAULT schedule's periods and breaks (other schedules are managed under Academic Setup).
         private IQueryable<long> DefaultScheduleId(string schoolId) => _db.PeriodSchedules.AsNoTracking().Where(d => d.SchoolId == schoolId && d.IsDefault).Select(d => d.ScheduleId);
 
         public async Task<List<PeriodListRow>> ListAsync(string schoolId, bool includeInactive, int activeStatusId, CancellationToken ct)
         {
-            var rows = await Rows(_db.Periods.AsNoTracking().Where(p => p.SchoolId == schoolId && p.SlotType == SlotTypes.Period && DefaultScheduleId(schoolId).Contains(p.ScheduleId)
+            var rows = await Rows(_db.Periods.AsNoTracking().Where(p => p.SchoolId == schoolId && DefaultScheduleId(schoolId).Contains(p.ScheduleId)
                                                                    && (includeInactive || p.StatusId == activeStatusId)), activeStatusId).ToListAsync(ct);
-            return rows.OrderBy(r => r.Period.PeriodNumber).ToList();
+            return rows.OrderBy(r => r.Period.StartTime).ThenBy(r => r.Period.SlotOrder).ToList();   // clock order: breaks sit between the periods
         }
 
         public Task<TbPeriod?> GetForUpdateAsync(string schoolId, long periodId, CancellationToken ct) =>
@@ -37,10 +37,10 @@ namespace smss_api_db_layer.repository
         public Task<bool> NumberTakenAsync(string schoolId, short number, long? exceptPeriodId, CancellationToken ct) =>
             _db.Periods.AnyAsync(p => p.SchoolId == schoolId && p.PeriodNumber == number && p.PeriodId != exceptPeriodId && DefaultScheduleId(schoolId).Contains(p.ScheduleId), ct);
 
-        public Task<short?> FindOverlapAsync(string schoolId, TimeOnly start, TimeOnly end, long? exceptPeriodId, int activeStatusId, CancellationToken ct) =>
+        public Task<TbPeriod?> FindOverlapAsync(string schoolId, TimeOnly start, TimeOnly end, long? exceptPeriodId, int activeStatusId, CancellationToken ct) =>
             _db.Periods.AsNoTracking().Where(p => p.SchoolId == schoolId && p.StatusId == activeStatusId && p.PeriodId != exceptPeriodId && p.StartTime < end && p.EndTime > start
                                                   && DefaultScheduleId(schoolId).Contains(p.ScheduleId))
-                .OrderBy(p => p.SlotOrder).Select(p => p.PeriodNumber).FirstOrDefaultAsync(ct);
+                .OrderBy(p => p.SlotOrder).FirstOrDefaultAsync(ct);
 
         public Task<int> ActiveEntryCountAsync(string schoolId, long periodId, int activeStatusId, CancellationToken ct) =>
             _db.TimetableEntries.CountAsync(e => e.SchoolId == schoolId && e.PeriodId == periodId && e.StatusId == activeStatusId, ct);

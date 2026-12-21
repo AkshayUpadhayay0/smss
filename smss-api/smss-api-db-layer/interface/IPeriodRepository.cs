@@ -20,8 +20,8 @@ namespace smss_api_db_layer.@interface
         Task<PeriodListRow?> GetRowAsync(string schoolId, long periodId, int activeStatusId, CancellationToken ct);
         /// <summary>Any period of the school (Active or not) already has this number? (the unique rule covers inactive ones too)</summary>
         Task<bool> NumberTakenAsync(string schoolId, short number, long? exceptPeriodId, CancellationToken ct);
-        /// <summary>The number of an ACTIVE period whose times overlap [start, end), or null.</summary>
-        Task<short?> FindOverlapAsync(string schoolId, TimeOnly start, TimeOnly end, long? exceptPeriodId, int activeStatusId, CancellationToken ct);
+        /// <summary>An ACTIVE slot (period or break) of the default schedule whose times overlap [start, end), or null.</summary>
+        Task<TbPeriod?> FindOverlapAsync(string schoolId, TimeOnly start, TimeOnly end, long? exceptPeriodId, int activeStatusId, CancellationToken ct);
         Task<int> ActiveEntryCountAsync(string schoolId, long periodId, int activeStatusId, CancellationToken ct);
         Task AddAsync(TbPeriod period, CancellationToken ct);
         Task<int> SaveChangesAsync(CancellationToken ct);

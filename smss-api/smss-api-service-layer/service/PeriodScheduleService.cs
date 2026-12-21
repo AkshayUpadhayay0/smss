@@ -204,6 +204,11 @@ namespace smss_api_service_layer.service
                 {
                     var clash = slots.FirstOrDefault(x => x.StatusId == s.Value.Active && x.PeriodId != periodId && x.StartTime < req.EndTime && x.EndTime > req.StartTime);
                     if (clash != null) return Result<ScheduleDto>(409, $"These times overlap {Name(clash)} ({clash.StartTime:HH\\:mm} to {clash.EndTime:HH\\:mm}).", null);
+                    if (number != null)
+                    {
+                        var wrongOrder = PeriodOrderRule.Check(ActivePeriods(slots, s.Value.Active, periodId), number.Value, req.StartTime!.Value);
+                        if (wrongOrder != null) return Result<ScheduleDto>(400, wrongOrder, null);
+                    }
                 }
 
                 var now = DateTime.UtcNow;
@@ -245,6 +250,11 @@ namespace smss_api_service_layer.service
                 {
                     var clash = slots.FirstOrDefault(x => x.StatusId == s.Value.Active && x.PeriodId != periodId && x.StartTime < slot.EndTime && x.EndTime > slot.StartTime);
                     if (clash != null) return Result<ScheduleDto>(409, $"Its times overlap {Name(clash)}, so it can't be activated.", null);
+                    if (slot.PeriodNumber != null)
+                    {
+                        var wrongOrder = PeriodOrderRule.Check(ActivePeriods(slots, s.Value.Active, periodId), slot.PeriodNumber.Value, slot.StartTime);
+                        if (wrongOrder != null) return Result<ScheduleDto>(409, $"It can't be activated. {wrongOrder}", null);
+                    }
                     slot.StatusId = s.Value.Active;
                 }
                 slot.UpdatedAt = DateTime.UtcNow;
@@ -427,6 +437,10 @@ namespace smss_api_service_layer.service
             if (u.Entries > 0) return $"{u.Entries} timetable entr{(u.Entries == 1 ? "y sits" : "ies sit")} on its periods.";
             return null;
         }
+
+        private static IEnumerable<(short Number, TimeOnly Start, TimeOnly End)> ActivePeriods(IEnumerable<TbPeriod> slots, int activeId, long? exceptPeriodId) =>
+            slots.Where(x => x.StatusId == activeId && x.SlotType == SlotTypes.Period && x.PeriodNumber != null && x.PeriodId != exceptPeriodId)
+                 .Select(x => (x.PeriodNumber!.Value, x.StartTime, x.EndTime));
 
         private static string Name(TbPeriod p) => p.SlotType == SlotTypes.Break ? $"the break \"{p.SlotLabel}\"" : $"period {p.PeriodNumber}";
 

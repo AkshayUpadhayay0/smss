@@ -10,7 +10,10 @@ import { TimetableService } from '../../services/timetable.service';
 
 interface PeriodRow extends Record<string, unknown> {
   periodId: number;
-  periodNumber: number;
+  periodNumber: number | null;
+  /** "1", or the break's name. */
+  name: string;
+  isBreak: boolean;
   time: string;
   usage: string;
   statusName: string;
@@ -18,7 +21,7 @@ interface PeriodRow extends Record<string, unknown> {
 }
 
 const COLUMNS: TableColumn<PeriodRow>[] = [
-  { key: 'periodNumber', label: 'Period' },
+  { key: 'name', label: 'Period' },
   { key: 'time', label: 'Time' },
   { key: 'usage', label: 'Used in timetables' },
   { key: 'statusName', label: 'Status', type: 'status' },
@@ -31,7 +34,8 @@ const COLUMNS: TableColumn<PeriodRow>[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Periods" subtitle="The school's bell schedule: every timetable is laid out in these periods" icon="calendar" [breadcrumbs]="breadcrumbs">
-      <app-button (click)="modal.set({ period: null })"><app-icon name="plus" [size]="16" />Add Period</app-button>
+      <app-button variant="secondary" (click)="modal.set({ period: null, kind: 'BREAK' })"><app-icon name="plus" [size]="16" />Add Break</app-button>
+      <app-button (click)="modal.set({ period: null, kind: 'PERIOD' })"><app-icon name="plus" [size]="16" />Add Period</app-button>
     </app-page-header>
 
     <app-card [noPadding]="true">
@@ -54,7 +58,7 @@ const COLUMNS: TableColumn<PeriodRow>[] = [
     </app-card>
 
     @if (modal(); as m) {
-      <app-period-form-modal [period]="m.period" [nextNumber]="nextNumber()" (saved)="onSaved($event)" (closed)="modal.set(null)" />
+      <app-period-form-modal [period]="m.period" [kind]="m.kind" [allSlots]="periods()" [nextNumber]="nextNumber()" (saved)="onSaved($event)" (closed)="modal.set(null)" />
     }
   `,
 })
@@ -70,22 +74,24 @@ export class PeriodListComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
-  /** null = closed; { period: null } = create; { period } = edit */
-  protected readonly modal = signal<{ period: Period | null } | null>(null);
+  /** null = closed; { period: null, kind } = create a period or a break; { period } = edit */
+  protected readonly modal = signal<{ period: Period | null; kind: 'PERIOD' | 'BREAK' } | null>(null);
 
   protected readonly rows = computed<PeriodRow[]>(() =>
     [...this.periods()]
-      .sort((a, b) => a.periodNumber - b.periodNumber)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime)) // clock order: breaks sit between the periods ("HH:mm:ss" strings compare correctly)
       .map((p) => ({
         periodId: p.periodId,
         periodNumber: p.periodNumber,
+        name: p.slotType === 'BREAK' ? `${p.label ?? 'Break'} (break)` : String(p.periodNumber),
+        isBreak: p.slotType === 'BREAK',
         time: `${shortTime(p.startTime)} – ${shortTime(p.endTime)}`,
-        usage: p.activeEntryCount === 0 ? '—' : `${p.activeEntryCount} ${p.activeEntryCount === 1 ? 'slot' : 'slots'}`,
+        usage: p.slotType === 'BREAK' ? 'No lessons' : p.activeEntryCount === 0 ? '—' : `${p.activeEntryCount} ${p.activeEntryCount === 1 ? 'slot' : 'slots'}`,
         statusName: p.statusName,
         isActive: p.statusName === 'Active',
       })),
   );
-  protected readonly nextNumber = computed(() => this.periods().reduce((max, p) => Math.max(max, p.periodNumber), 0) + 1);
+  protected readonly nextNumber = computed(() => this.periods().reduce((max, p) => Math.max(max, p.periodNumber ?? 0), 0) + 1);
 
   ngOnInit(): void {
     this.load();
@@ -104,7 +110,7 @@ export class PeriodListComponent implements OnInit {
   }
 
   protected openEdit(row: PeriodRow): void {
-    this.modal.set({ period: this.periods().find((p) => p.periodId === row.periodId) ?? null });
+    this.modal.set({ period: this.periods().find((p) => p.periodId === row.periodId) ?? null, kind: row.isBreak ? 'BREAK' : 'PERIOD' });
   }
 
   protected onSaved(saved: Period): void {
@@ -114,11 +120,13 @@ export class PeriodListComponent implements OnInit {
 
   protected async toggle(row: PeriodRow): Promise<void> {
     const deactivating = row.isActive;
+    const breakName = this.periods().find((p) => p.periodId === row.periodId)?.label;
+    const label = row.isBreak ? `The break "${breakName}"` : `Period ${row.periodNumber}`;
     const confirmed = await this.confirmDialog.confirm({
-      title: `${deactivating ? 'Deactivate' : 'Activate'} period?`,
+      title: `${deactivating ? 'Deactivate' : 'Activate'} ${row.isBreak ? 'break' : 'period'}?`,
       message: deactivating
-        ? `Period ${row.periodNumber} will be hidden from every timetable. Nothing is deleted and you can activate it again later.`
-        : `Period ${row.periodNumber} will appear in timetables again.`,
+        ? `${label} will be hidden from every timetable. Nothing is deleted and you can activate it again later.`
+        : `${label} will appear in timetables again.`,
       confirmText: deactivating ? 'Deactivate' : 'Activate',
       variant: deactivating ? 'danger' : 'primary',
     });
@@ -131,7 +139,7 @@ export class PeriodListComponent implements OnInit {
       .subscribe({
         next: (updated) => {
           this.periods.update((list) => list.map((p) => (p.periodId === updated.periodId ? updated : p)));
-          this.toast.success(`Period ${row.periodNumber} is now ${updated.statusName}.`);
+          this.toast.success(`${label} is now ${updated.statusName}.`);
         },
         error: () => undefined, // already toasted (e.g. the period is still used by a timetable)
       });

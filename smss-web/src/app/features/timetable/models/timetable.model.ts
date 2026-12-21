@@ -2,7 +2,12 @@
 
 export interface Period {
   periodId: number;
-  periodNumber: number;
+  /** PERIOD (numbered, can hold lessons) or BREAK (a named gap such as Lunch). */
+  slotType: 'PERIOD' | 'BREAK';
+  /** Null for a break. */
+  periodNumber: number | null;
+  /** The break's name; null for a period. */
+  label: string | null;
   startTime: string;
   endTime: string;
   statusName: string;
@@ -11,7 +16,12 @@ export interface Period {
 }
 
 export interface PeriodRequest {
-  periodNumber: number;
+  /** Omitted = PERIOD. */
+  slotType?: 'PERIOD' | 'BREAK';
+  /** Required for a period. */
+  periodNumber?: number;
+  /** Required for a break. */
+  label?: string;
   startTime: string;
   endTime: string;
 }

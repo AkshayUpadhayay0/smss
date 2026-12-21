@@ -165,8 +165,12 @@ namespace smss_api_tests
             Assert.Equal(new[] { 1, 2, 3, 4 }, regular.Slots.Select(s => s.SlotOrder));
             Assert.Equal("BREAK", regular.Slots[2].SlotType);
             // a new, EARLIER slot lands first
-            var early = (await svc.AddSlotAsync(w.School, w.Regular, Slot("PERIOD", 9, "08:00", "08:45"), default)).Data!;
-            Assert.Equal(9, early.Slots[0].PeriodNumber);
+            var early = (await svc.AddSlotAsync(w.School, w.Regular, Slot("BREAK", null, "08:00", "08:45", "Assembly"), default)).Data!;
+            Assert.Equal("Assembly", early.Slots[0].Label);
+            // period numbers must follow the clock: 9 can't start before 1..4, a gap in the numbers is fine while the order holds
+            var wrongOrder = await svc.AddSlotAsync(w.School, w.Regular, Slot("PERIOD", 9, "07:00", "07:45"), default);
+            Assert.Equal(400, wrongOrder.StatusCode);
+            Assert.Contains("Period 9 must start after period", wrongOrder.Message);
 
             // validation
             Assert.Equal(400, (await svc.AddSlotAsync(w.School, w.Regular, Slot("PERIOD", 5, "15:00", "14:00"), default)).StatusCode);       // end before start
@@ -245,7 +249,7 @@ namespace smss_api_tests
             Assert.Equal("Regular", db.Scalar<string>("select schedule_name from tb_period_schedules where school_id='ZZS4000004' and is_default"));
             Assert.Equal(409, (await Periods(db).CreateAsync("ZZS4000004", new PeriodRequest { PeriodNumber = 2, StartTime = T("09:30"), EndTime = T("10:00") }, default)).StatusCode);   // overlap, as before
             Assert.True((await Periods(db).CreateAsync("ZZS4000004", new PeriodRequest { PeriodNumber = 2, StartTime = T("09:45"), EndTime = T("10:30") }, default)).Status);
-            Assert.Equal(new[] { 1, 2 }, (await Periods(db).ListAsync("ZZS4000004", true, default)).Data!.Select(p => p.PeriodNumber));
+            Assert.Equal(new[] { 1, 2 }, (await Periods(db).ListAsync("ZZS4000004", true, default)).Data!.Select(p => p.PeriodNumber ?? 0));
         }
 
         // ---------------------------------------------------------------- resolution and assignments

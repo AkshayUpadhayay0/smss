@@ -5,7 +5,12 @@ namespace smss_api_service_layer.dto
     // ---- periods
     public class PeriodRequest
     {
-        [Required(ErrorMessage = "Period number is required."), Range(1, 30, ErrorMessage = "Period number must be between 1 and 30.")] public int? PeriodNumber { get; set; }
+        /// <summary>PERIOD (default when omitted) or BREAK. Fixed after creation.</summary>
+        public string? SlotType { get; set; }
+        /// <summary>Required for a PERIOD (1 to 30); ignored for a BREAK.</summary>
+        [Range(1, 30, ErrorMessage = "Period number must be between 1 and 30.")] public int? PeriodNumber { get; set; }
+        /// <summary>Required for a BREAK ("Lunch"); ignored for a PERIOD.</summary>
+        [StringLength(30, ErrorMessage = "The label can be at most 30 characters.")] public string? Label { get; set; }
         [Required(ErrorMessage = "Start time is required.")] public TimeOnly? StartTime { get; set; }
         [Required(ErrorMessage = "End time is required.")] public TimeOnly? EndTime { get; set; }
     }
@@ -13,7 +18,12 @@ namespace smss_api_service_layer.dto
     public class PeriodDto
     {
         public long PeriodId { get; set; }
-        public int PeriodNumber { get; set; }
+        /// <summary>PERIOD or BREAK.</summary>
+        public string SlotType { get; set; } = "PERIOD";
+        /// <summary>Null for a break.</summary>
+        public int? PeriodNumber { get; set; }
+        /// <summary>The break's name ("Lunch"); null for a period unless it was given one.</summary>
+        public string? Label { get; set; }
         public TimeOnly StartTime { get; set; }
         public TimeOnly EndTime { get; set; }
         public string StatusName { get; set; } = null!;

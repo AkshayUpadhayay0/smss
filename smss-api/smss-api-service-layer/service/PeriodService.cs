@@ -41,19 +41,33 @@ namespace smss_api_service_layer.service
             {
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<PeriodDto>();
-                var number = (short)req.PeriodNumber!.Value;
+                var type = (req.SlotType ?? SlotTypes.Period).Trim().ToUpperInvariant();
+                if (type != SlotTypes.Period && type != SlotTypes.Break) return Result<PeriodDto>(400, "Slot type must be PERIOD or BREAK.", null);
+                var isBreak = type == SlotTypes.Break;
+                var label = string.IsNullOrWhiteSpace(req.Label) ? null : req.Label.Trim();
+                if (isBreak && label == null) return Result<PeriodDto>(400, "A break needs a name, for example \"Lunch\".", null);
+                if (!isBreak && req.PeriodNumber == null) return Result<PeriodDto>(400, "Period number is required.", null);
+                short? number = isBreak ? null : (short)req.PeriodNumber!.Value;
                 if (req.EndTime <= req.StartTime) return Result<PeriodDto>(400, "The end time must be after the start time.", null);
-                if (await _repo.NumberTakenAsync(schoolId, number, null, ct)) return Result<PeriodDto>(409, $"Period {number} already exists (it may be inactive: activate it instead).", null);
+                if (number != null && await _repo.NumberTakenAsync(schoolId, number.Value, null, ct)) return Result<PeriodDto>(409, $"Period {number} already exists (it may be inactive: activate it instead).", null);
                 var overlap = await _repo.FindOverlapAsync(schoolId, req.StartTime!.Value, req.EndTime!.Value, null, activeId.Value, ct);
-                if (overlap != null) return Result<PeriodDto>(409, $"These times overlap period {overlap}.", null);
+                if (overlap != null) return Result<PeriodDto>(409, $"These times overlap {Name(overlap)}.", null);
+                if (number != null)
+                {
+                    var wrongOrder = await OrderProblemAsync(schoolId, activeId.Value, null, number.Value, req.StartTime.Value, ct);
+                    if (wrongOrder != null) return Result<PeriodDto>(400, wrongOrder, null);
+                }
 
                 var now = DateTime.UtcNow;
                 var schedule = await _repo.EnsureDefaultScheduleAsync(schoolId, activeId.Value, ct);   // the classic Periods screen works on the default schedule
-                var p = new TbPeriod { SchoolId = schoolId, ScheduleId = schedule.ScheduleId, SlotType = SlotTypes.Period, PeriodNumber = number, SlotOrder = (short)(2000 + number), StartTime = req.StartTime.Value, EndTime = req.EndTime.Value, StatusId = activeId.Value, CreatedAt = now, UpdatedAt = now };
+                var order = isBreak
+                    ? (short)((await _repo.ListAsync(schoolId, true, activeId.Value, ct)).Select(r => (int)r.Period.SlotOrder).DefaultIfEmpty(0).Max() + 1)   // resequenced into clock order below
+                    : (short)(2000 + number!.Value);
+                var p = new TbPeriod { SchoolId = schoolId, ScheduleId = schedule.ScheduleId, SlotType = type, PeriodNumber = number, SlotLabel = isBreak ? label : null, SlotOrder = order, StartTime = req.StartTime.Value, EndTime = req.EndTime.Value, StatusId = activeId.Value, CreatedAt = now, UpdatedAt = now };
                 await _repo.AddAsync(p, ct);
                 await _repo.SaveChangesAsync(ct);
                 await _repo.ResequenceAsync(schoolId, schedule.ScheduleId, ct);   // slots stay in clock-time order
-                return await RowAsync(schoolId, p.PeriodId, activeId.Value, 201, "Period created.", ct);
+                return await RowAsync(schoolId, p.PeriodId, activeId.Value, 201, isBreak ? "Break created." : "Period created.", ct);
             }
             catch (DbUpdateException ex) when ((ex.InnerException as PostgresException)?.ConstraintName == NumberConstraint)
             {
@@ -73,16 +87,26 @@ namespace smss_api_service_layer.service
                 if (p == null) return Result<PeriodDto>(404, "Period not found.", null);
                 if (!await IsOnDefaultScheduleAsync(schoolId, p, ct)) return Result<PeriodDto>(409, OtherScheduleMessage, null);
 
-                var number = (short)req.PeriodNumber!.Value;
+                var isBreak = p.SlotType == SlotTypes.Break;   // the type is fixed after creation
+                var label = string.IsNullOrWhiteSpace(req.Label) ? null : req.Label.Trim();
+                if (isBreak && label == null) return Result<PeriodDto>(400, "A break needs a name, for example \"Lunch\".", null);
+                if (!isBreak && req.PeriodNumber == null) return Result<PeriodDto>(400, "Period number is required.", null);
+                short? number = isBreak ? null : (short)req.PeriodNumber!.Value;
                 if (req.EndTime <= req.StartTime) return Result<PeriodDto>(400, "The end time must be after the start time.", null);
-                if (await _repo.NumberTakenAsync(schoolId, number, periodId, ct)) return Result<PeriodDto>(409, $"Period {number} already exists.", null);
+                if (number != null && await _repo.NumberTakenAsync(schoolId, number.Value, periodId, ct)) return Result<PeriodDto>(409, $"Period {number} already exists.", null);
                 if (p.StatusId == activeId)
                 {
                     var overlap = await _repo.FindOverlapAsync(schoolId, req.StartTime!.Value, req.EndTime!.Value, periodId, activeId.Value, ct);
-                    if (overlap != null) return Result<PeriodDto>(409, $"These times overlap period {overlap}.", null);
+                    if (overlap != null) return Result<PeriodDto>(409, $"These times overlap {Name(overlap)}.", null);
+                    if (number != null)
+                    {
+                        var wrongOrder = await OrderProblemAsync(schoolId, activeId.Value, periodId, number.Value, req.StartTime.Value, ct);
+                        if (wrongOrder != null) return Result<PeriodDto>(400, wrongOrder, null);
+                    }
                 }
 
                 p.PeriodNumber = number;
+                if (isBreak) p.SlotLabel = label;
                 p.StartTime = req.StartTime!.Value;
                 p.EndTime = req.EndTime!.Value;
                 p.UpdatedAt = DateTime.UtcNow;
@@ -118,7 +142,12 @@ namespace smss_api_service_layer.service
                 else
                 {
                     var overlap = await _repo.FindOverlapAsync(schoolId, p.StartTime, p.EndTime, periodId, activeId.Value, ct);
-                    if (overlap != null) return Result<PeriodDto>(409, $"Its times overlap period {overlap}, so it can't be activated.", null);
+                    if (overlap != null) return Result<PeriodDto>(409, $"Its times overlap {Name(overlap)}, so it can't be activated.", null);
+                    if (p.PeriodNumber != null)
+                    {
+                        var wrongOrder = await OrderProblemAsync(schoolId, activeId.Value, periodId, p.PeriodNumber.Value, p.StartTime, ct);
+                        if (wrongOrder != null) return Result<PeriodDto>(409, $"It can't be activated. {wrongOrder}", null);
+                    }
                     p.StatusId = activeId.Value;
                 }
                 p.UpdatedAt = DateTime.UtcNow;
@@ -131,7 +160,18 @@ namespace smss_api_service_layer.service
         private const string OtherScheduleMessage = "This period belongs to another bell schedule. Change it under Academic Setup, Schedules.";
 
         private async Task<bool> IsOnDefaultScheduleAsync(string schoolId, TbPeriod p, CancellationToken ct) =>
-            p.SlotType == SlotTypes.Period && (await _repo.GetDefaultScheduleAsync(schoolId, ct))?.ScheduleId == p.ScheduleId;
+            (await _repo.GetDefaultScheduleAsync(schoolId, ct))?.ScheduleId == p.ScheduleId;
+
+        private static string Name(TbPeriod p) => p.SlotType == SlotTypes.Break ? $"the break \"{p.SlotLabel}\"" : $"period {p.PeriodNumber}";
+
+        /// <summary>Number order must follow the clock among the Active numbered periods of the default schedule (null = fine).</summary>
+        private async Task<string?> OrderProblemAsync(string schoolId, int activeId, long? exceptPeriodId, short number, TimeOnly start, CancellationToken ct)
+        {
+            var others = (await _repo.ListAsync(schoolId, false, activeId, ct))
+                .Where(r => r.Period.SlotType == SlotTypes.Period && r.Period.PeriodNumber != null && r.Period.PeriodId != exceptPeriodId)
+                .Select(r => (r.Period.PeriodNumber!.Value, r.Period.StartTime, r.Period.EndTime));
+            return PeriodOrderRule.Check(others, number, start);
+        }
 
         private async Task<ApiResponse<PeriodDto>> RowAsync(string schoolId, long periodId, int activeId, int code, string message, CancellationToken ct)
         {
@@ -141,7 +181,7 @@ namespace smss_api_service_layer.service
 
         private static PeriodDto ToDto(PeriodListRow r) => new()
         {
-            PeriodId = r.Period.PeriodId, PeriodNumber = r.Period.PeriodNumber ?? 0, StartTime = r.Period.StartTime, EndTime = r.Period.EndTime, StatusName = r.StatusName, ActiveEntryCount = r.ActiveEntryCount
+            PeriodId = r.Period.PeriodId, SlotType = r.Period.SlotType, PeriodNumber = r.Period.PeriodNumber, Label = r.Period.SlotLabel, StartTime = r.Period.StartTime, EndTime = r.Period.EndTime, StatusName = r.StatusName, ActiveEntryCount = r.ActiveEntryCount
         };
 
         private ApiResponse<T> ConfigError<T>()
