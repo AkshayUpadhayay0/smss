@@ -68,6 +68,8 @@ export class ChangePasswordComponent {
       .subscribe({
         next: () => {
           this.toast.success('Password changed. Other devices have been signed out.');
+          const roles = this.auth.currentUserRoles();
+          if (roles.includes('Guardian') && !roles.includes('Student')) { void this.router.navigateByUrl('/family'); return; }   // a parent's home is the parent shell
           if (!this.firstLogin) {
             void this.router.navigateByUrl('/dashboard');
             return;

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, finalize } from 'rxjs';
-import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, TableColumn, TableComponent } from '../../../../shared/components';
+import { ResetPasswordDialogComponent } from '../../../password-reset/reset-password-dialog/reset-password-dialog.component';
 import { ParentAccountService } from '../../../parent-account/services/parent-account.service';
 import { ParentAccountResult } from '../../../parent-account/models/parent-account.model';
 import { GuardianLoginRow, LoginDirectoryService, loginState, loginStateTone } from '../../services/login-directory.service';
@@ -26,11 +26,11 @@ const COLUMNS: TableColumn<Row>[] = [
 
 /**
  * Guardian logins of the school. Like the student logins, a guardian's password is chosen through a one-time link and is never stored or shown: the screen shows the
- * state and offers "Send link again" (password not chosen yet) and "Reset Password" (sends a reset link). A guardian with no login gets one when a child's login is created.
+ * state and offers "Send link again" (password not chosen yet) and "Reset Password" (the same dialog as Staff Login: a reason, then a new temporary password shown once). A guardian with no login gets one when a child's login is created.
  */
 @Component({
   selector: 'app-guardian-logins',
-  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, TableComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, ResetPasswordDialogComponent, TableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../student-logins/student-logins.component.scss',
   templateUrl: './guardian-logins.component.html',
@@ -38,7 +38,6 @@ const COLUMNS: TableColumn<Row>[] = [
 export class GuardianLoginsComponent implements OnInit {
   private readonly directory = inject(LoginDirectoryService);
   private readonly accounts = inject(ParentAccountService);
-  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -50,6 +49,7 @@ export class GuardianLoginsComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<number | null>(null);
+  protected readonly resetTarget = signal<Row | null>(null);
   protected readonly count = computed(() => this.rows().length);
 
   ngOnInit(): void {
@@ -81,19 +81,22 @@ export class GuardianLoginsComponent implements OnInit {
     this.load();
   }
 
+  protected async copyId(loginId: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(loginId);
+      this.toast.success('Login ID copied to clipboard.');
+    } catch {
+      this.toast.warning('Could not copy automatically — please select and copy it manually.');
+    }
+  }
+
   protected resend(row: Row): void {
     this.run(row, this.accounts.resend(row.guardianId), 'A new link was sent.');
   }
 
-  protected async reset(row: Row): Promise<void> {
-    if (this.busyId() !== null) return;
-    const ok = await this.confirmDialog.confirm({
-      title: 'Reset password?',
-      message: `A password reset link will be sent to ${row.guardianName}. Their current password keeps working until they choose a new one.`,
-      confirmText: 'Send reset link',
-    });
-    if (!ok) return;
-    this.run(row, this.accounts.reset(row.guardianId), 'A reset link was sent.');
+  protected closeReset(): void {
+    this.resetTarget.set(null);
+    this.load();
   }
 
   private run(row: Row, call: ReturnType<ParentAccountService['resend']>, done: string): void {

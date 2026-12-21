@@ -59,7 +59,9 @@ export class LoginComponent {
         next: (user) => {
           // A temporary password (first login) must be replaced before anything else.
           if (user.isFirstLogin) {
-            void this.router.navigateByUrl('/change-password');
+            // a parent changes it inside the parent shell
+            const parent = user.roles.includes('Guardian') && !user.roles.includes('Student');
+            void this.router.navigateByUrl(parent ? '/family/account/change-password' : '/change-password');
             return;
           }
           // A parent always lands on the family screen, even with one child

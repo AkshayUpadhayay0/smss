@@ -112,6 +112,15 @@ export class StudentLoginsComponent implements OnInit {
     });
   }
 
+  protected async copyId(loginId: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(loginId);
+      this.toast.success('Login ID copied to clipboard.');
+    } catch {
+      this.toast.warning('Could not copy automatically — please select and copy it manually.');
+    }
+  }
+
   protected closeReset(): void {
     this.resetTarget.set(null);
     this.load();

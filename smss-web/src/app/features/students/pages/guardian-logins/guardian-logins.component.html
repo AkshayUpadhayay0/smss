@@ -11,18 +11,24 @@
   </div>
 
   <p class="note">
-    A parent's password is chosen through a one-time link, so it is never stored or shown here. A guardian with no login gets one when a login is created for their child (Student Login page).
+    A parent's password is chosen through a one-time link. For a forgotten password use <strong>Reset Password</strong>: it gives a new temporary password, shown once. A guardian with no login gets one when a login is created for their child (Student Login page).
   </p>
 
   <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [hasActions]="true" [emptyMessage]="loadFailed() ? 'Could not load guardian logins.' : 'No guardians found.'">
     <ng-template #rowActions let-row>
       @if (!row.hasLogin) {
         <span class="muted">Create the child's login first</span>
-      } @else if (!row.passwordSet) {
-        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
       } @else {
-        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" [title]="row.isActive ? '' : 'This login is inactive'" (click)="reset(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+        <app-button variant="secondary" size="sm" aria-label="Copy login ID" (click)="copyId(row.loginId!)"><app-icon name="copy" [size]="14" />Copy ID</app-button>
+        @if (!row.passwordSet) {
+          <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
+        }
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
       }
     </ng-template>
   </app-table>
 </app-card>
+
+@if (resetTarget(); as t) {
+  <app-reset-password-dialog [loginId]="t.loginId!" [displayName]="t.guardianName" (done)="closeReset()" (closed)="resetTarget.set(null)" />
+}

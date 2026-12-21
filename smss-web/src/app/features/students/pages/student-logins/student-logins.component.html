@@ -12,16 +12,18 @@
   </div>
 
   <p class="note">
-    A student's password is chosen by the parent through a one-time link, so it is never stored or shown here. If the parent did not get the link, send it again. For a forgotten password use <strong>Reset Password</strong>.
+    A student's password is chosen by the parent through a one-time link. If the parent did not get the link, send it again. For a forgotten password use <strong>Reset Password</strong>: it gives a new temporary password, shown once.
   </p>
 
   <app-table [columns]="columns" [rows]="rows()" [loading]="loading()" [hasActions]="true" [emptyMessage]="loadFailed() ? 'Could not load student logins.' : 'No students found.'">
     <ng-template #rowActions let-row>
       @if (!row.hasLogin) {
         <app-button variant="primary" size="sm" [disabled]="busyId() === row.studentId" (click)="create(row)"><app-icon name="plus" [size]="14" />Create Login</app-button>
-      } @else if (!row.passwordSet) {
-        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.studentId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
       } @else {
+        <app-button variant="secondary" size="sm" aria-label="Copy login ID" (click)="copyId(row.studentId)"><app-icon name="copy" [size]="14" />Copy ID</app-button>
+        @if (!row.passwordSet) {
+          <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.studentId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
+        }
         <app-button variant="secondary" size="sm" [disabled]="!row.isActive" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
       }
     </ng-template>
