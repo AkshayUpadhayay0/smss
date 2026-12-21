@@ -9,7 +9,7 @@ using smss_api_service_layer.@interface;
 namespace smss_api.Controllers
 {
     /// <summary>
-    /// Student Excel import. Same rule as direct student entry: School Admin only, and the school always comes from the token
+    /// Student Excel import. Same rule as direct student entry: School Admin or Admission Staff (<c>CanOnboardStudents</c>), and the school always comes from the token
     /// (there is no school id in any route or body here). Every action that reads an upload takes the file again: the commit
     /// validates the file from scratch and never trusts an earlier preview.
     /// </summary>
@@ -78,7 +78,7 @@ namespace smss_api.Controllers
         {
             school = User.GetSchoolId() ?? string.Empty;
             if (school.Length == 0) return Reject(400, TenantMessages.NoSchool);
-            if (!User.IsSchoolAdmin()) return Reject(403, "Only a School Admin can import students.");
+            if (!User.CanOnboardStudents()) return Reject(403, "Only a School Admin or Admission Staff can import students.");
             return null;
         }
 

@@ -6,6 +6,8 @@ import { catchError, finalize, of } from 'rxjs';
 import { ROLES } from '../../../../core/config/route-roles';
 import { AuthService } from '../../../../core/services/auth.service';
 import { MasterDataService } from '../../../../core/services/master-data.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { admissionSlipHtml, printAdmissionSlip } from '../../utils/admission-slip';
 import { ParentAccountCardComponent } from '../../../parent-account/components/parent-account-card/parent-account-card.component';
 import { ButtonComponent, CardComponent, IconComponent, PageHeaderComponent } from '../../../../shared/components';
 import { AdmissionActionsComponent } from '../../components/admission-actions/admission-actions.component';
@@ -31,6 +33,7 @@ export class AdmissionDetailComponent implements OnInit {
   private readonly service = inject(AdmissionService);
   private readonly master = inject(MasterDataService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -132,6 +135,13 @@ export class AdmissionDetailComponent implements OnInit {
 
   protected back(): void {
     void this.router.navigate(['/admissions']);
+  }
+
+  /** The acknowledgement slip for the parent: a printable page from what this screen already holds (no new request). */
+  protected printSlip(): void {
+    const a = this.admission();
+    if (!a) return;
+    if (!printAdmissionSlip(admissionSlipHtml(a, this.auth.user()?.schoolName ?? ''))) this.toast.error('The print window was blocked. Allow pop-ups for this site and try again.');
   }
 
   protected edit(): void {

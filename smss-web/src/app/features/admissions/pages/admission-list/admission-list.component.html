@@ -23,6 +23,7 @@
       @if (showingAll()) { Showing <b>all years</b> } @else { Academic year <b>{{ shownYearName() }}</b> }
     </span>
     <span class="count">{{ total() }} {{ total() === 1 ? 'application' : 'applications' }}</span>
+    <app-button variant="secondary" size="sm" [disabled]="!total()" (click)="exportCsv()" data-action="export-csv" title="Download the applications shown (with the current filters) as a CSV file"><app-icon name="download" [size]="14" />Export CSV</app-button>
   </div>
 
   <app-table

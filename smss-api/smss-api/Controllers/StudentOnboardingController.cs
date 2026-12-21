@@ -28,8 +28,8 @@ namespace smss_api.Controllers
             if (!string.Equals(schoolId, own, StringComparison.OrdinalIgnoreCase))
                 return Reject(403, "You can only onboard students into your own school.");
 
-            // Creating a student straight in is a School Admin job (an Approved admission application becomes a student through Confirm Admission instead).
-            if (!User.IsSchoolAdmin()) return Reject(403, "Only a School Admin can add a student directly.");
+            // Creating a student straight in is a School Admin or Admission Staff job (an admission application becomes a student through Confirm Admission instead).
+            if (!User.CanOnboardStudents()) return Reject(403, "Only a School Admin or Admission Staff can add a student directly.");
 
             if (await this.RequireSetupAsync(_onboarding, ct) is { } setupIncomplete) return setupIncomplete;
 

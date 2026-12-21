@@ -97,6 +97,46 @@ describe('AdmissionListComponent follows the header viewing year', () => {
     back.flush(env([]));
   });
 
+  it('Export CSV (Admission Staff): disabled with nothing to export; otherwise downloads every application the filters show, not just the visible page', async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b: Blob | MediaSource) => { blobs.push(b as Blob); return 'blob:x'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const downloads: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloads.push(this.download); });
+    const readBlob = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(b); });
+
+    const f = open(['Admission Staff']);
+    http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env([yr(6, '2025-26', false), yr(7, '2026-27', true)])));
+    TestBed.tick();
+    listReqs()[0].flush(env([]));
+    f.detectChanges();
+    const button = () => f.nativeElement.querySelector('[data-action="export-csv"] button') as HTMLButtonElement;
+    expect(button().disabled).toBe(true);
+
+    cmp(f)['yearScopeControl'].setValue('all');
+    const twelve = Array.from({ length: 12 }, (_, i) => app(i + 1, `Student ${i + 1}`, i % 2 ? 6 : 7));
+    twelve[3] = { ...twelve[3], statusName: 'ADMITTED' } as never;
+    listReqs()[0].flush(env(twelve));
+    f.detectChanges();
+    expect(cmp(f)['pageRows']()).toHaveLength(10);              // the table shows one page of 10 ...
+    expect(button().disabled).toBe(false);
+
+    button().click();
+    expect(downloads).toEqual(['admissions-all-years.csv']);
+    const all = (await readBlob(blobs[0])).replace(/^\ufeff/, '').split('\r\n');
+    expect(all).toHaveLength(1 + 12);                           // ... the export has all 12 (+ header)
+    expect(all[0]).toContain('"Application number"');
+    expect(all.some((l) => l.includes('"Student 4"') && l.includes('"Confirmed"'))).toBe(true);
+
+    cmp(f)['statusControl'].setValue('ADMITTED');               // a filter narrows the export too
+    f.detectChanges();
+    button().click();
+    const only = (await readBlob(blobs[1])).replace(/^\ufeff/, '').split('\r\n');
+    expect(only).toHaveLength(1 + 1);
+    expect(only[1]).toContain('"Student 4"');
+    vi.restoreAllMocks();
+  });
+
   it('a role with the header selector keeps only its viewing year and All years on the list', () => {
     const f = open(['School Admin']);
     http.match(`${API}/api/AcademicYear`).forEach((r) => r.flush(env([yr(6, '2025-26', false), yr(7, '2026-27', true)])));

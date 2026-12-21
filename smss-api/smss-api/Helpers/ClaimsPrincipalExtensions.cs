@@ -82,6 +82,12 @@ namespace smss_api.Helpers
         public static bool CanManageApplications(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Principal, RoleNames.AdmissionStaff);
 
         /// <summary>
+        /// Bringing students in WITHOUT an application: "Add Existing Student" (direct entry) and the Excel student import. School Admin or Admission Staff (decision of 20 Dec 2026;
+        /// before it, School Admin only). Deliberately NOT the Principal. Photo upload / remove, student logins and everything else about a student stay School Admin only.
+        /// </summary>
+        public static bool CanOnboardStudents(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.AdmissionStaff);
+
+        /// <summary>
         /// A Student or Guardian login. These accounts must never read another student's record or change anything about students, so the student endpoints
         /// refuse them outright (the staff roles, including a custom role, keep the read access they had).
         /// </summary>
