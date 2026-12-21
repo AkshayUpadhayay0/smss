@@ -15,6 +15,10 @@
   &.warn {
     color: var(--color-warning);
   }
+
+  &:not(.warn) {
+    display: block;
+  }
 }
 
 .table {

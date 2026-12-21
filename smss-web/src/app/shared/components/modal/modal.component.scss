@@ -19,6 +19,17 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   outline: none;
+  // A dialog opened from a table cell must not inherit its right alignment or no-wrap.
+  text-align: start;
+  white-space: normal;
+}
+
+.size-lg {
+  width: min(720px, 100%);
+}
+
+.size-xl {
+  width: min(960px, 100%);
 }
 
 .header {
@@ -51,6 +62,7 @@
 
 .body {
   overflow-y: auto;
+  min-width: 0;
   padding: var(--space-6);
 }
 

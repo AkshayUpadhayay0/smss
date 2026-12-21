@@ -5,7 +5,7 @@
 }
 
 @if (dialog(); as d) {
-  <app-modal [title]="dialogTitle()" [dismissible]="!busy()" (closed)="closeDialog()">
+  <app-modal [title]="dialogTitle()" [dismissible]="!busy()" [size]="d === 'confirm' ? 'xl' : 'md'" (closed)="closeDialog()">
     <div class="body">
       <p class="who">{{ admission().applicationNumber }} · {{ admission().applicantFullName }}</p>
 

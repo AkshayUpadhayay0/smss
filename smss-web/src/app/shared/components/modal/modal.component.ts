@@ -15,7 +15,7 @@ let nextId = 0;
   styleUrl: './modal.component.scss',
   template: `
     <div class="backdrop" (mousedown)="onBackdrop($event)">
-      <div #dialog class="modal" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-labelledby]="titleId">
+      <div #dialog class="modal" [class]="'modal size-' + size()" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-labelledby]="titleId">
         <header class="header">
           <h3 [id]="titleId">{{ title() }}</h3>
           <button type="button" class="close" aria-label="Close" [disabled]="!dismissible()" (click)="requestClose()">
@@ -34,6 +34,8 @@ export class ModalComponent {
 
   readonly title = input.required<string>();
   readonly dismissible = input(true);
+  /** Dialog width: md 520px (default), lg 720px, xl 960px. */
+  readonly size = input<'md' | 'lg' | 'xl'>('md');
   readonly closed = output<void>();
 
   constructor() {
