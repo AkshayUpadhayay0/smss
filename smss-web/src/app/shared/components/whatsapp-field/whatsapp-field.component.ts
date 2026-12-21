@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '../input/input.component';
 
 /**
- * A WhatsApp number box with a "same as mobile number" tick. Ticking it switches the box off (the server then uses the mobile number as the WhatsApp number); unticking it
+ * A WhatsApp number box with a "same as mobile number" tick. Ticking it fills the box with the mobile number (when `mobile` is given) and switches it off (the server then uses the mobile number as the WhatsApp number); unticking it
  * switches the box back on. The two controls live in the caller's form; this only draws them and keeps them in step.
  */
 @Component({
@@ -40,16 +40,32 @@ export class WhatsAppFieldComponent implements OnInit {
   readonly required = input(true);
   readonly number = input.required<FormControl<string>>();
   readonly same = input.required<FormControl<boolean>>();
+  /** The mobile number box. When given, ticking "same" shows that number in the (switched-off) box and keeps it in step; the request still sends null for "same". */
+  readonly mobile = input<FormControl<string> | undefined>(undefined);
   readonly error = input<string | undefined>();
+
+  /** True while the box holds a number copied from the mobile box (so unticking clears it, but never a number the user or the server typed). */
+  private copied = false;
 
   ngOnInit(): void {
     const apply = (on: boolean) => {
       if (this.same().disabled) return;   // a read-only (view) form: leave both boxes exactly as the form put them
-      if (on) { this.number().setValue('', { emitEvent: false }); this.number().disable({ emitEvent: false }); }
-      else this.number().enable({ emitEvent: false });
+      if (on) {
+        this.copied = this.mobile() !== undefined;
+        this.number().setValue(this.mobile()?.value ?? '', { emitEvent: false });
+        this.number().disable({ emitEvent: false });
+      } else {
+        if (this.copied) this.number().setValue('', { emitEvent: false });
+        this.copied = false;
+        this.number().enable({ emitEvent: false });
+      }
       this.number().updateValueAndValidity();
     };
     apply(this.same().value);
     this.same().valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(apply);
+    // typing in the mobile box while "same" is ticked updates the copy
+    this.mobile()?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((m) => {
+      if (this.same().value && this.copied) this.number().setValue(m ?? '', { emitEvent: false });
+    });
   }
 }

@@ -85,7 +85,7 @@ export type GuardianFormGroup = FormGroup;
         <app-input label="Guardian mobile" [digitsOnly]="true" [maxLength]="10" type="tel" [required]="true" placeholder="10-digit mobile" [formControl]="c('guardianMobileNumber')" [errorText]="err('guardianMobileNumber')" />
       }
       @if (!primary() || !primary()!.hasWhatsApp) {
-        <app-whatsapp-field label="Guardian WhatsApp" [number]="c('guardianWhatsAppNumber')" [same]="c('guardianWhatsAppSameAsMobile')" [error]="err('guardianWhatsAppNumber')" />
+        <app-whatsapp-field label="Guardian WhatsApp" [number]="c('guardianWhatsAppNumber')" [mobile]="c('guardianMobileNumber')" [same]="c('guardianWhatsAppSameAsMobile')" [error]="err('guardianWhatsAppNumber')" />
       } @else {
         <div class="linked" data-note="whatsapp-on-file"><span class="label">Guardian WhatsApp</span><span class="meta">On record: no need to enter it again.</span></div>
       }

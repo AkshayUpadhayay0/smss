@@ -38,7 +38,7 @@ const trimmedEmail = (c: AbstractControl): ValidationErrors | null => Validators
         <form [formGroup]="form" class="grid" (ngSubmit)="save()" novalidate>
           <app-input label="Name" [required]="true" formControlName="name" [errorText]="err('name')" />
           <app-input label="Mobile number" [digitsOnly]="true" [maxLength]="10" type="tel" [required]="true" placeholder="10-digit mobile" formControlName="mobileNumber" [errorText]="err('mobileNumber')" />
-          <app-whatsapp-field label="WhatsApp number" [required]="guardian()!.contactRequired" [number]="form.controls.whatsAppNumber" [same]="form.controls.whatsAppSameAsMobile" [error]="err('whatsAppNumber')" />
+          <app-whatsapp-field label="WhatsApp number" [required]="guardian()!.contactRequired" [number]="form.controls.whatsAppNumber" [mobile]="form.controls.mobileNumber" [same]="form.controls.whatsAppSameAsMobile" [error]="err('whatsAppNumber')" />
           <app-input label="Email" type="email" [required]="guardian()!.contactRequired" formControlName="email" [errorText]="err('email')" />
           <app-input label="Occupation" placeholder="Optional" formControlName="occupation" [errorText]="err('occupation')" />
         </form>
