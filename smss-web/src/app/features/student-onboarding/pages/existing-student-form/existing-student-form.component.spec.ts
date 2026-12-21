@@ -189,3 +189,21 @@ describe('ExistingStudentFormComponent sections of the chosen year', () => {
     clearSessions();
   });
 });
+
+describe('ExistingStudentFormComponent photo box', () => {
+  // Saving a student photo is School Admin only on the API: Admission Staff must not be offered a box that can only fail.
+  it.each([
+    ['School Admin', true],
+    ['Admission Staff', false],
+  ])('%s: photo box shown = %s', (role, shown) => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', roles: [role] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const fixture = TestBed.createComponent(ExistingStudentFormComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(!!el.querySelector('[data-field="photo"]')).toBe(shown);
+    expect(!!el.querySelector('app-logo-upload')).toBe(shown);
+    clearSessions();
+  });
+});

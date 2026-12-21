@@ -16,8 +16,12 @@ describe('visibleNav: Students group', () => {
     expect(childLabels([ROLES.TEACHER])).toEqual(['My Students', 'Student Leave', 'Fee Status']);
   });
 
-  it('a role that would see one child gets it as a flat item (Admission Staff, Principal -> Admissions)', () => {
-    for (const role of [ROLES.ADMISSION_STAFF, ROLES.PRINCIPAL]) {
+  it('Admission Staff see the Students group: Admissions, Add Existing Student, Import Students - and nothing else of it', () => {
+    expect(childLabels([ROLES.ADMISSION_STAFF])).toEqual(['Admissions', 'Add Existing Student', 'Import Students']);
+  });
+
+  it('a role that would see one child gets it as a flat item (Principal -> Admissions)', () => {
+    for (const role of [ROLES.PRINCIPAL]) {
       expect(group([role])).toBeUndefined();
       const item = visibleNav([role]).find((i) => i.label === 'Admissions');
       expect(item?.route).toBe('/admissions');

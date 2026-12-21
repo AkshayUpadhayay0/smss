@@ -6,6 +6,7 @@
 >
   <app-button variant="secondary" (click)="back()"><app-icon name="arrow-left" [size]="16" />Back to list</app-button>
   @if (admission(); as a) {
+    <app-button variant="secondary" (click)="printSlip()" data-action="print-slip" title="Print an acknowledgement slip for the parent"><app-icon name="file-text" [size]="16" />Print acknowledgement</app-button>
     @if (canEdit()) {
       <app-button variant="secondary" (click)="edit()"><app-icon name="pencil" [size]="16" />Edit</app-button>
     }

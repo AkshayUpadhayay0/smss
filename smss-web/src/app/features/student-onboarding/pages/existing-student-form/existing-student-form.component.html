@@ -97,10 +97,12 @@
         <app-select label="Student category" placeholder="Select…" [options]="studentCategoryOptions()" formControlName="studentCategoryId" />
       </div>
 
-      <h4 class="subsection">Photo (optional)</h4>
-      <!-- Re-created after each save so its pending file resets -->
-      @for (v of [photoVersion()]; track v) {
-        <app-logo-upload noun="photo" icon="user" (changed)="onPhotoChanged($event)" />
+      @if (canUploadPhoto()) {
+        <h4 class="subsection" data-field="photo">Photo (optional)</h4>
+        <!-- Re-created after each save so its pending file resets -->
+        @for (v of [photoVersion()]; track v) {
+          <app-logo-upload noun="photo" icon="user" (changed)="onPhotoChanged($event)" />
+        }
       }
 
       <h4 class="subsection">Identity (optional)</h4>

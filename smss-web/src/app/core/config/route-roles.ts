@@ -51,8 +51,9 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   // Every school role may OPEN it (the API hands non-admins a limited, read-only profile); only the School Admin sees Edit (the API enforces it too).
   '/school-profile': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/students': [ROLES.SCHOOL_ADMIN],
-  '/students/onboard-existing': [ROLES.SCHOOL_ADMIN],
-  '/students/import': [ROLES.SCHOOL_ADMIN],
+  // Bringing students in without an application (Add Existing Student, Excel import): School Admin and Admission Staff (the API re-checks: CanOnboardStudents). Not the Principal.
+  '/students/onboard-existing': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/students/import': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
   '/students/student-logins': [ROLES.SCHOOL_ADMIN],
   '/students/guardian-logins': [ROLES.SCHOOL_ADMIN],
   // A Teacher's own students (read-only; the API scopes them to the sections they are class teacher of or teach in)
@@ -120,7 +121,8 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/notices/my': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.ACCOUNTANT, ROLES.STUDENT, ROLES.ADMISSION_STAFF, ROLES.STORE_KEEPER],
   // Leave: any staff member with a login applies for their own leave; the School Admin and Principal decide staff leave; the class teacher
   // (or a School Admin) records and decides student leave. The API re-checks every action (e.g. WHICH class teacher).
-  '/leave/my': [ROLES.TEACHER, ROLES.PRINCIPAL, ROLES.ACCOUNTANT, ROLES.SCHOOL_ADMIN, ROLES.STORE_KEEPER],
+  // Admission Staff are employees with a login too, so they apply for their own leave like the others (the API lets any employee do it; they still cannot see or decide anyone's requests).
+  '/leave/my': [ROLES.TEACHER, ROLES.PRINCIPAL, ROLES.ACCOUNTANT, ROLES.SCHOOL_ADMIN, ROLES.STORE_KEEPER, ROLES.ADMISSION_STAFF],
   '/leave/requests': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   // A Student's own leave (apply, follow, cancel while Pending); the class teacher / School Admin still decide it from Student Leave
   '/leave/mine': [ROLES.STUDENT],

@@ -87,13 +87,15 @@ describe('route-roles', () => {
       for (const role of [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.STUDENT, ROLES.GUARDIAN, ROLES.ACCOUNTANT, ROLES.SUPER_ADMIN]) expect(canAccess('/timetable/my', [role])).toBe(false);
     });
 
-    it('admissions: School Admin, Principal and Admission Staff work applications; nobody else does; the direct Add Existing Student form is School Admin only', () => {
+    it('admissions: School Admin, Principal and Admission Staff work applications; nobody else does; Add Existing Student and Import Students are School Admin and Admission Staff only (not the Principal)', () => {
       for (const path of ['/admissions', '/admissions/new', '/admissions/:admissionId', '/admissions/:admissionId/edit']) {
         for (const role of [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF]) expect(canAccess(path, [role])).toBe(true);
         for (const role of [ROLES.TEACHER, ROLES.ACCOUNTANT, ROLES.STUDENT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess(path, [role])).toBe(false);
       }
-      expect(canAccess('/students/onboard-existing', [ROLES.SCHOOL_ADMIN])).toBe(true);
-      for (const role of [ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF]) expect(canAccess('/students/onboard-existing', [role])).toBe(false);
+      for (const path of ['/students/onboard-existing', '/students/import']) {
+        for (const role of [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF]) expect(canAccess(path, [role])).toBe(true);
+        for (const role of [ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.ACCOUNTANT, ROLES.STUDENT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess(path, [role])).toBe(false);
+      }
       for (const url of ['/students', '/students/:studentId', '/employees', '/fee-dashboard', '/school-setup/classes']) expect(canAccess(url, [ROLES.ADMISSION_STAFF])).toBe(false);
     });
 
@@ -119,8 +121,8 @@ describe('route-roles', () => {
       for (const role of [ROLES.TEACHER, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ACCOUNTANT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess('/homework/my', [role])).toBe(false);
     });
 
-    it('/leave/my: staff with a login (Teacher, Principal, Accountant, School Admin) - not Student, Guardian or Super Admin', () => {
-      for (const role of [ROLES.TEACHER, ROLES.PRINCIPAL, ROLES.ACCOUNTANT, ROLES.SCHOOL_ADMIN]) expect(canAccess('/leave/my', [role])).toBe(true);
+    it('/leave/my: staff with a login (Teacher, Principal, Accountant, School Admin, Store Keeper, Admission Staff) - not Student, Guardian or Super Admin', () => {
+      for (const role of [ROLES.TEACHER, ROLES.PRINCIPAL, ROLES.ACCOUNTANT, ROLES.SCHOOL_ADMIN, ROLES.STORE_KEEPER, ROLES.ADMISSION_STAFF]) expect(canAccess('/leave/my', [role])).toBe(true);
       for (const role of [ROLES.STUDENT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess('/leave/my', [role])).toBe(false);
     });
 

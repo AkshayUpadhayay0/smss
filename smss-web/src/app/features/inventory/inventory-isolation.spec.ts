@@ -22,6 +22,14 @@ const PARENT_MOVED_LABELS = ['Calendar', 'My Notices', 'School Profile', 'School
 /** On purpose, later: School Profile is open to the School Admin and the Principal only (it was open to every school role), so the frozen golden of every other role is read without it. */
 const KEEPS_SCHOOL_PROFILE = [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, 'Principal+Teacher'];
 const lostProfile = (name: string) => !KEEPS_SCHOOL_PROFILE.includes(name);
+/** On purpose, later: Admission Staff are employees with a login, so they got My Leave (the frozen golden of that role predates it). */
+const GAINED_MY_LEAVE = [ROLES.ADMISSION_STAFF];
+const gainedLeave = (name: string) => GAINED_MY_LEAVE.includes(name as never);
+/** On purpose, 20 Dec 2026: Admission Staff may also use Add Existing Student and Import Students, so their lone flat Admissions item became a Students group of three. */
+const GAINED_ONBOARDING = ['/students/onboard-existing', '/students/import'];
+const gainedOnboarding = (name: string) => name === ROLES.ADMISSION_STAFF;
+const STAFF_STUDENTS_GROUP = { label: 'Students', route: null, children: ['Admissions|/admissions', 'Add Existing Student|/students/onboard-existing', 'Import Students|/students/import'] };
+const withOnboarding = <T extends { label: string }>(name: string, items: T[]): unknown[] => (gainedOnboarding(name) ? items.map((i) => (i.label === 'Admissions' ? STAFF_STUDENTS_GROUP : i)) : items);
 const movedRoutes = (name: string) => [...(name === ROLES.GUARDIAN ? PARENT_MOVED_ROUTES : []), ...(lostProfile(name) ? ['/school-profile'] : [])];
 const movedLabels = (name: string) => [...(name === ROLES.GUARDIAN ? PARENT_MOVED_LABELS : []), ...(lostProfile(name) ? ['School Profile', 'School profile'] : [])];
 const forGuardian = <T extends { route: string | null; label: string }>(name: string, items: T[]) => items.filter((i) => !movedRoutes(name).includes(i.route ?? '') && !movedLabels(name).includes(i.label));
@@ -40,13 +48,13 @@ describe('Inventory leaves every other role exactly as it was', () => {
       const golden = PRE_INVENTORY_GOLDEN[name];
 
       it('sees the same menu, apart from the new Inventory group', () => {
-        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
-        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)));
+        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i) && !(gainedLeave(name) && i.label === 'My Leave')))).toEqual(withOnboarding(name, forGuardian(name, golden.menu as { route: string | null; label: string }[])));
+        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)).map((l: string) => (gainedOnboarding(name) && l === 'Admissions' ? 'Students' : l)));
       });
 
       it('can open exactly the same routes, apart from the /inventory ones', () => {
-        const now = Object.keys(ROUTE_ROLES).filter((p) => !isInventory(p) && !ADDED_AFTER_INVENTORY.includes(p) && canAccess(p, roles)).sort();
-        expect(now).toEqual(golden.routes.filter((r: string) => !movedRoutes(name).includes(r)));
+        const now = Object.keys(ROUTE_ROLES).filter((p) => !isInventory(p) && !ADDED_AFTER_INVENTORY.includes(p) && !(gainedLeave(name) && p === '/leave/my') && canAccess(p, roles)).sort();
+        expect(now.filter((r) => !(gainedOnboarding(name) && GAINED_ONBOARDING.includes(r)))).toEqual(golden.routes.filter((r: string) => !movedRoutes(name).includes(r)));
       });
 
       it('gets Inventory only if it is School Admin, Principal (read-only) or Store Keeper', () => {
@@ -105,7 +113,10 @@ describe('Inventory access by role', () => {
   it('adding the Store Keeper to Calendar, My Notices, My Leave and My Profile changed nobody else: each page is open to exactly the roles the golden snapshot says', () => {
     const sharedPages = ['/calendar', '/notices/my', '/leave/my', '/my-profile'];
     for (const route of sharedPages) {
-      const before = Object.entries(PRE_INVENTORY_GOLDEN).filter(([, g]) => g.routes.includes(route)).map(([name]) => name).filter((name) => !(name === ROLES.GUARDIAN && PARENT_MOVED_ROUTES.includes(route))).sort();
+      const before = [
+        ...Object.entries(PRE_INVENTORY_GOLDEN).filter(([, g]) => g.routes.includes(route)).map(([name]) => name).filter((name) => !(name === ROLES.GUARDIAN && PARENT_MOVED_ROUTES.includes(route))),
+        ...(route === '/leave/my' ? GAINED_MY_LEAVE : []),
+      ].sort();
       const now = Object.entries(ROLE_SETS).filter(([, roles]) => canAccess(route, roles)).map(([name]) => name).sort();
       expect([route, now]).toEqual([route, before]);
       expect([route, canAccess(route, [ROLES.STORE_KEEPER])]).toEqual([route, true]);

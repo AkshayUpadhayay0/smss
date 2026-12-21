@@ -142,12 +142,15 @@ namespace smss_api_tests
             Assert.Equal(1, db.Scalar<int>("select count(*) from tb_student_fee_structure where school_id='ZID'"));
             Assert.Equal(1, r.Data!.FeesAssigned);
 
-            foreach (var role in new[] { "Teacher", "Accountant", "Principal", "Student", "Guardian", "Admission Staff", "Super Admin" })
+            foreach (var role in new[] { "Teacher", "Accountant", "Principal", "Student", "Guardian", "Super Admin" })
             {
                 var c = Fake.WithUser(new StudentImportController(Svc(db), null!), Fake.User("ZID", 5, role));
                 var res = Assert.IsType<ObjectResult>(await c.Commit(null, true, true, "x", default));
                 Assert.Equal(403, res.StatusCode);
             }
+            // Admission Staff may import since 20 Dec 2026: with no file they get past the role check and meet "choose a file" (400), not a 403
+            var staff = Fake.WithUser(new StudentImportController(Svc(db), null!), Fake.User("ZID", 5, "Admission Staff"));
+            Assert.Equal(400, Assert.IsType<ObjectResult>(await staff.Commit(null, true, true, "x", default)).StatusCode);
         }
     }
 }

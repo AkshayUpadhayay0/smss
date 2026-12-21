@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, com
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Observable, catchError, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
+import { ROLES } from '../../../../core/config/route-roles';
+import { AuthService } from '../../../../core/services/auth.service';
 import { MasterDataService } from '../../../../core/services/master-data.service';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -49,6 +51,7 @@ function pastDate(c: AbstractControl): ValidationErrors | null {
 export class ExistingStudentFormComponent implements OnInit {
   private readonly onboarding = inject(StudentOnboardingService);
   private readonly studentApi = inject(StudentService);
+  private readonly auth = inject(AuthService);
   private readonly master = inject(MasterDataService);
   private readonly years = inject(AcademicYearService);
   private readonly sections = inject(SectionService);
@@ -98,6 +101,9 @@ export class ExistingStudentFormComponent implements OnInit {
   protected readonly submitted = signal(false);
   protected readonly saving = signal(false);
   protected readonly created = signal<StudentOnboardingResult | null>(null);
+  /** Saving a student photo is a School Admin power on the API (Admission Staff may add the student but not the photo), so the picker is offered to the School Admin only: no box that can only fail. */
+  protected readonly canUploadPhoto = computed(() => this.auth.currentUserRoles().some((r) => r.trim().toLowerCase() === ROLES.SCHOOL_ADMIN.toLowerCase()));
+
   /** Optional photo, uploaded right after the student is created. */
   private photo: File | null = null;
   /** Bumped after each save so the picker is re-created (clears its pending file). */

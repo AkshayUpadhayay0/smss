@@ -25,6 +25,8 @@ import { AcademicYearService } from '../../../school-setup/services/academic-yea
 import { AdmissionActionsComponent } from '../../components/admission-actions/admission-actions.component';
 import { Admission, AdmissionDetail, AdmissionStatus, STATUS_META, formatDate } from '../../models/admission.model';
 import { AdmissionService } from '../../services/admission.service';
+import { admissionsCsv } from '../../utils/admission-csv';
+import { downloadCsv } from '../../../finance/utils/finance-report-csv';
 
 interface AdmissionRow extends Record<string, unknown> {
   admissionId: number;
@@ -251,6 +253,13 @@ export class AdmissionListComponent implements OnInit {
   protected onPageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(1);
+  }
+
+  /** Every application the filters currently show (not just the visible page), in the order of the table, as a CSV built in the browser. */
+  protected exportCsv(): void {
+    const rows = this.filtered().map((r) => this.admissionOf(r));
+    if (!rows.length) return;
+    downloadCsv(admissionsCsv(rows), `admissions-${this.showingAll() ? 'all-years' : this.shownYearName() || 'list'}`);
   }
 
   protected parentDetails(): void {
