@@ -32,6 +32,23 @@
           [startDate]="today"
           (selectionsChange)="onFeeSelections($event)"
         />
+        @if (siblings().length > 0) {
+          <p class="sibling" data-note="siblings">
+            <strong>Sibling in this school:</strong>
+            @for (s of siblings(); track s.studentId; let last = $last) {
+              <span>{{ s.studentName }} ({{ place(s) }}){{ last ? '' : ', ' }}</span>
+            }
+          </p>
+        }
+        @if (concessions().length > 0) {
+          <fieldset class="concessions" data-section="concessions">
+            <legend>Concessions (optional)</legend>
+            <p class="hint">A ticked concession is saved on the student and reduces the fees below, so it is applied automatically when a payment is collected. You can still pick one at payment too.</p>
+            @for (c of concessions(); track c.concessionId) {
+              <label class="check"><input type="checkbox" [checked]="chosenConcessions().has(c.concessionId)" (change)="toggleConcession(c.concessionId, $any($event.target).checked)" /> <span>{{ concessionLabel(c) }}</span></label>
+            }
+          </fieldset>
+        }
         <div>
           <p class="photo-label">Student photo (optional)</p>
           <app-logo-upload noun="photo" icon="user" (changed)="onPhotoChanged($event)" />

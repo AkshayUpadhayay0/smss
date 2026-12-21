@@ -370,6 +370,7 @@ namespace smss_api_service_layer.service
                     ? null
                     : await _repo.FindActiveFeeStructureAsync(schoolId, sectionClass.ClassId, admission.AcademicYearId, ct);
                 string? feeWarning = null;
+                List<string>? extraWarnings = null;
                 if (feeStructure == null)
                 {
                     var yearName = (await _repo.GetAcademicYearNamesAsync(schoolId, new[] { admission.AcademicYearId }, ct)).GetValueOrDefault(admission.AcademicYearId, "this academic year");
@@ -507,8 +508,12 @@ namespace smss_api_service_layer.service
                         var assignedStructure = feeStructure;
                         if (feeStructure != null)
                         {
+                            // concessions chosen on the Fee Configuration step: stored BEFORE the fee items are generated, so the first generation already carries the discount.
+                            // A problem here is only a warning (the student is saved); the same concession can still be applied when collecting a payment.
+                            var concessionWarning = await TryApplyConcessionsAsync(schoolId, studentId, admission.AcademicYearId, req.ConcessionIds, confirmedByUserId, now, ct);
                             feeWarning = await FeeAutoAssignment.TryAssignAsync(_repo, _billing, req.FeeItems, _logger, schoolId, studentId, admission.AcademicYearId, feeStructure.FeeStructureId, now, ct);
                             if (feeWarning != null) assignedStructure = null;
+                            if (concessionWarning != null) (extraWarnings ??= new()).Add(concessionWarning);
                         }
 
                         await NotifyAsync(schoolId, student.Email, admission.GuardianEmail,
@@ -541,6 +546,7 @@ namespace smss_api_service_layer.service
                         }
                         detail.FeeStructureName = assignedStructure?.StructureName;
                         if (feeWarning != null) detail.Warnings.Add(feeWarning);
+                        if (extraWarnings != null) detail.Warnings.AddRange(extraWarnings);
                         return Result(200, "Application confirmed. Student and enrollment created.", detail);
                     }
                     catch (DbUpdateException ex) when (ConstraintOf(ex) == EnrollmentTargetRules.RollConstraint)
@@ -620,6 +626,27 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<AdmissionDetailDto>(ex, $"moving admission to {toStatus}"); }
         }
 
+        /// <summary>Stores the chosen concessions on the new student for the application's year. Null when saved (or nothing chosen); otherwise the warning to show. Never throws.</summary>
+        private async Task<string?> TryApplyConcessionsAsync(string schoolId, string studentId, long academicYearId, IReadOnlyList<long>? requested, long userId, DateTime now, CancellationToken ct)
+        {
+            var wanted = (requested ?? Array.Empty<long>()).Distinct().ToList();
+            if (wanted.Count == 0) return null;
+            try
+            {
+                var valid = await _repo.FindActiveConcessionIdsAsync(schoolId, wanted, ct);
+                foreach (var id in valid)
+                    await _repo.AddStudentFeeConcessionAsync(new TbStudentFeeConcession { StudentId = studentId, ConcessionId = id, AcademicYearId = academicYearId, ApprovedBy = userId, Remarks = "Applied at admission", CreatedAt = now, UpdatedAt = now }, ct);
+                await _repo.SaveChangesAsync(ct);
+                return valid.Count < wanted.Count ? "Some of the chosen concessions are not active concessions of this school and were not applied." : null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Student {StudentId} was created but the concessions chosen at admission could not be saved", studentId);
+                _repo.ClearTracking();
+                return "The student was added, but the concessions chosen at admission could not be applied. Apply them when collecting a payment.";
+            }
+        }
+
         private async Task<AdmissionDetailDto> ToDetailAsync(TbAdmission a, CancellationToken ct)
         {
             var statuses = await _repo.GetAdmissionStatusNamesAsync(ct);
@@ -655,6 +682,15 @@ namespace smss_api_service_layer.service
             dto.GuardianWhatsAppNumber = a.GuardianWhatsAppNumber;
             dto.GuardianConsentRecorded = a.GuardianConsentAt != null;
             dto.GuardianId = a.GuardianId;
+            // brothers / sisters: other students of this school with the same parent (the picked guardian, else the same mobile number); best effort, never blocks the page
+            try
+            {
+                var activeId = await _repo.GetGeneralStatusIdAsync(StatusNames.Active, ct);
+                if (activeId != null)
+                    dto.Siblings = (await _repo.FindSiblingsAsync(a.SchoolId, a.GuardianId, a.GuardianMobileNumber, a.StudentId, activeId.Value, ct))
+                        .Select(s => new SiblingDto { StudentId = s.StudentId, StudentName = s.StudentName, ClassName = s.ClassName, SectionName = s.SectionName }).ToList();
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not look up the siblings of admission {AdmissionId}", a.AdmissionId); }
             if (a.StudentId != null) dto.PrimaryGuardianId = await _repo.GetPrimaryGuardianIdOfStudentAsync(a.SchoolId, a.StudentId, ct);   // the confirmed application's parent, for the Parent account card
             var extraRows = await _repo.GetAdmissionGuardiansAsync(a.SchoolId, a.AdmissionId, false, ct);
             var shown = await _repo.GetGuardiansReadOnlyAsync(a.SchoolId, extraRows.Select(r => r.GuardianId).Concat(a.GuardianId is long gid ? new[] { gid } : Array.Empty<long>()).ToList(), ct);

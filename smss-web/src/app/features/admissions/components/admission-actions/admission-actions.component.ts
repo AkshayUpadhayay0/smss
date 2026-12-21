@@ -4,12 +4,15 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, IconComponent, ModalComponent, SelectComponent, SelectOption, TextareaComponent, InputComponent } from '../../../../shared/components';
+import { FeeConcession } from '../../../fee-setup/models/fee-concession.model';
+import { concessionNameWithValue } from '../../../fee-setup/models/fee-concession.model';
+import { FeeConcessionService } from '../../../fee-setup/services/fee-concession.service';
 import { SectionService } from '../../../school-setup/services/section.service';
 import { LogoChange, LogoUploadComponent } from '../../../schools/components/logo-upload/logo-upload.component';
 import { FeeConfigurationComponent } from '../../../students/components/fee-charges/fee-charges.component';
 import { FeeItemSelection } from '../../../students/models/student-billing.model';
 import { StudentService } from '../../../students/services/student.service';
-import { ACTIONS_BY_STATUS, Admission, AdmissionAction, AdmissionDetail } from '../../models/admission.model';
+import { ACTIONS_BY_STATUS, Admission, AdmissionAction, AdmissionDetail, Sibling } from '../../models/admission.model';
 import { AdmissionService } from '../../services/admission.service';
 
 interface ActionView {
@@ -41,6 +44,7 @@ export class AdmissionActionsComponent {
   private readonly sections = inject(SectionService);
   private readonly studentApi = inject(StudentService);
   private readonly toast = inject(ToastService);
+  private readonly concessionApi = inject(FeeConcessionService);
 
   readonly admission = input.required<Admission>();
   /** Emits the updated application after any successful action. */
@@ -65,6 +69,21 @@ export class AdmissionActionsComponent {
   private photo: File | null = null;
   /** Frequency choices from the Fee Configuration section of the confirm dialog. */
   private feeSelections: FeeItemSelection[] = [];
+  /** Brothers / sisters already in the school (same parent), shown in the confirm dialog. */
+  protected readonly siblings = signal<Sibling[]>([]);
+  /** The school's active concessions, offered on the Fee Configuration step. */
+  protected readonly concessions = signal<FeeConcession[]>([]);
+  /** Ticked concessions (ids). */
+  protected readonly chosenConcessions = signal<ReadonlySet<number>>(new Set());
+  protected readonly concessionLabel = (c: FeeConcession): string => concessionNameWithValue(c.concessionName, c.concessionType, c.value) + (c.applicableFeeTypeName ? ` · ${c.applicableFeeTypeName}` : ' · all fee heads');
+
+  protected place(s: Sibling): string {
+    return [s.className, s.sectionName].filter((p) => !!p).join(' – ') || s.studentId;
+  }
+
+  protected toggleConcession(id: number, on: boolean): void {
+    this.chosenConcessions.update((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  }
 
   /** Confirming admits the student today, so fees are owed from this month. */
   protected readonly today = new Date().toLocaleDateString('en-CA');   // yyyy-MM-dd in the browser's own time zone
@@ -97,6 +116,23 @@ export class AdmissionActionsComponent {
     this.rollNumber.reset('');
     this.photo = null;
     this.feeSelections = [];
+    this.siblings.set([]);
+    this.concessions.set([]);
+    this.chosenConcessions.set(new Set());
+    // best effort: a failed lookup only means no sibling notice / no concession list (the admission itself is unaffected)
+    this.service.getById(this.admission().admissionId).pipe(catchError(() => of(null))).subscribe((d) => {
+      const found = d?.siblings ?? [];
+      this.siblings.set(found);
+      this.concessionApi.list().pipe(catchError(() => of([] as FeeConcession[]))).subscribe((list) => {
+        const active = list.filter((c) => c.isActive);
+        this.concessions.set(active);
+        // a sibling at the school: the concession that looks like the sibling discount starts ticked (the admin can untick it)
+        if (found.length > 0) {
+          const sib = active.find((c) => /sibling/i.test(c.concessionCode) || /sibling/i.test(c.concessionName));
+          if (sib) this.chosenConcessions.set(new Set([sib.concessionId]));
+        }
+      });
+    });
     this.sectionOptions.set([]);
     this.sectionsLoading.set(true);
     const classId = this.admission().appliedClassId;
@@ -134,7 +170,7 @@ export class AdmissionActionsComponent {
       }
       const photo = this.photo;
       this.send(
-        this.service.confirmAdmission(a.admissionId, { classSectionId: Number(this.sectionControl.value), rollNumber: this.rollNumber.value.trim() || null, feeItems: this.feeSelections.length ? this.feeSelections : null }).pipe(
+        this.service.confirmAdmission(a.admissionId, { classSectionId: Number(this.sectionControl.value), rollNumber: this.rollNumber.value.trim() || null, feeItems: this.feeSelections.length ? this.feeSelections : null, concessionIds: this.chosenConcessions().size ? [...this.chosenConcessions()] : null }).pipe(
           // the admission is confirmed first; the photo is a best-effort follow-up that must never undo or fail that
           switchMap((updated) =>
             photo && updated.studentId

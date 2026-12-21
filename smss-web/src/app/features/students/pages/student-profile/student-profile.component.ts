@@ -47,6 +47,11 @@ export class StudentProfileComponent implements OnInit {
   private readonly students = inject(StudentService);
   private readonly features = inject(FeatureService);
   protected readonly open = injectOpen();
+
+  /** "Class – Section" of a sibling, or a note when they are not enrolled. */
+  protected place(b: { className?: string | null; sectionName?: string | null }): string {
+    return [b.className, b.sectionName].filter((p) => !!p).join(' – ') || 'Not enrolled';
+  }
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);

@@ -98,3 +98,36 @@ describe('AdmissionActionsComponent: the sections offered for confirming', () =>
     clearSessions();
   });
 });
+
+describe('AdmissionActionsComponent: siblings and concessions on the Fee Configuration step', () => {
+  const concession = (id: number, name: string, code: string) => ({ concessionId: id, schoolId: 'S', concessionName: name, concessionCode: code, concessionType: 'PERCENTAGE', value: 10, applicableFeeTypeId: 5, applicableFeeTypeName: 'Tuition Fee', isActive: true, statusName: 'Active', createdAt: '', updatedAt: '' });
+
+  it('shows the sibling, pre-ticks the sibling concession, and sends the ticked concessions with the confirmation', () => {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', userType: 'Employee', roles: ['School Admin'] }) });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(AdmissionActionsComponent);
+    fixture.componentRef.setInput('admission', app('APPLICATION_SUBMITTED'));
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance as unknown as Record<string, any>;
+    cmp['run']('confirm');
+    http.expectOne((r) => r.url === `${API}/api/Sections`).flush(env([{ sectionId: 11, classId: 3, className: 'Class 1', sectionName: 'A', statusName: 'Active' }]));
+    http.expectOne(`${API}/api/Admission/S/7`).flush(env({ ...app('APPLICATION_SUBMITTED'), siblings: [{ studentId: 'AUS001ST001', studentName: 'Ankit', className: 'LKG', sectionName: 'A' }] }));
+    http.expectOne(`${API}/api/FeeConcession`).flush(env([concession(1, 'Sibling Discount', 'SIBLING'), concession(2, 'Staff Child', 'STAFF')]));
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Sibling in this school');
+    expect(text).toContain('Ankit (LKG – A)');
+    expect([...cmp['chosenConcessions']()]).toEqual([1]);   // the sibling discount starts ticked, the other is offered but not ticked
+
+    cmp['toggleConcession'](2, true);
+    cmp['sectionControl'].setValue('11');
+    cmp['submitDialog']();
+    const post = http.expectOne((r) => r.url.endsWith('/confirm'));
+    expect(post.request.body.concessionIds).toEqual([1, 2]);
+    post.flush(env(app('ADMITTED')));
+    for (const other of http.match(() => true)) other.flush(env([]));
+    clearSessions();
+  });
+});

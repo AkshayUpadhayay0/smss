@@ -54,6 +54,8 @@ export interface StudentProfile {
   aadharNumberMasked?: string | null;
   /** Relative public URL (/uploads/...); null = no photo. */
   profilePhotoUrl?: string | null;
+  /** Brothers / sisters: other active students of the school with the same parent. */
+  siblings?: { studentId: string; studentName: string; className?: string | null; sectionName?: string | null }[];
 
   // Current enrollment (null when the student has none yet)
   enrollmentId?: number | null;

@@ -164,6 +164,11 @@ namespace smss_api_service_layer.service
                         }).ToList()
                 };
 
+                // brothers / sisters: other active students linked to the same parent(s)
+                var activeStatusId = statuses.FirstOrDefault(kv => kv.Value == "Active").Key;
+                dto.Siblings = (await _repo.FindSiblingsAsync(schoolId, guardians.Select(g => g.GuardianId).ToList(), studentId, activeStatusId, ct))
+                    .Select(x => new SiblingDto { StudentId = x.StudentId, StudentName = x.StudentName, ClassName = x.ClassName, SectionName = x.SectionName }).ToList();
+
                 // Current enrollment. A student can later have several (one per academic year, e.g. after a promotion):
                 // prefer the one in the school's current academic year, then an Active one, then the most recent year.
                 var activeId = statuses.FirstOrDefault(kv => kv.Value == "Active").Key;

@@ -424,6 +424,13 @@ namespace smss_api_service_layer.service
             var enrollment = paymentYear == null ? null : enrollments.FirstOrDefault(e => e.AcademicYearId == paymentYear.AcademicYearId);
             var collectedBy = payment.CollectedBy is long u ? await _repo.GetUserNameAsync(u, ct) : null;
 
+            // the concessions saved on the student for the year(s) this payment pays (given at admission): named on the receipt, with what they took off each installment
+            var standing = new List<ReceiptStandingConcessionDto>();
+            foreach (var y in years)
+                foreach (var c in await _fees.GetAppliedConcessionsAsync(schoolId, payment.StudentId, y.AcademicYearId, ct))
+                    if (!standing.Any(s => s.Name == c.ConcessionName && s.Type == c.ConcessionType && s.Value == c.Value && s.FeeTypeName == c.ApplicableFeeTypeName))
+                        standing.Add(new ReceiptStandingConcessionDto { Name = c.ConcessionName, Type = c.ConcessionType, Value = c.Value, FeeTypeName = c.ApplicableFeeTypeName });
+
             return new FeeReceiptDto
             {
                 PaymentId = payment.PaymentId, ReceiptNumber = payment.ReceiptNumber, PaymentDate = payment.PaymentDate, Amount = payment.Amount,
@@ -444,6 +451,7 @@ namespace smss_api_service_layer.service
                     // the GSTIN belongs on a tax receipt only; a receipt without tax never carries it, and an empty one is not sent
                     Gstin = !string.IsNullOrWhiteSpace(payment.TaxNameSnapshot) && !string.IsNullOrWhiteSpace(school?.Gstin) ? school!.Gstin!.Trim() : null
                 },
+                StandingConcessions = standing,
                 Student = new ReceiptStudentDto
                 {
                     StudentId = payment.StudentId,
@@ -459,7 +467,9 @@ namespace smss_api_service_layer.service
                         return new ReceiptLineDto
                         {
                             FeeDueId = a.FeeDueId, FeeTypeName = string.IsNullOrWhiteSpace(a.FeeTypeNameSnapshot) ? d.FeeTypeName : a.FeeTypeNameSnapshot, AcademicYearName = d.AcademicYearName, FrequencyName = d.FrequencyName, DueDate = d.DueDate,
-                            AmountDue = d.AmountDue, AllocatedAmount = a.AllocatedAmount, ConcessionAmount = a.ConcessionAmount, PaidToDate = d.AmountPaid
+                            AmountDue = d.AmountDue, AllocatedAmount = a.AllocatedAmount, ConcessionAmount = a.ConcessionAmount, PaidToDate = d.AmountPaid,
+                            // the installment is already the NET amount; the discount it carries is the item's concession share: allocated x concession / net
+                            StandingDiscount = d.ItemNetAmount > 0 ? Math.Round(a.AllocatedAmount * d.ItemConcessionAmount / d.ItemNetAmount, 2) : 0m
                         };
                     }).ToList()
             };

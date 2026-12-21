@@ -124,3 +124,35 @@ describe('FeeReceiptDialogComponent: late fee line', () => {
     expect(text()).toContain('Total received');   // a waived late fee adds no line to the totals
   });
 });
+
+describe('FeeReceiptDialogComponent: the concession saved on the student', () => {
+  let fixture: ComponentFixture<FeeReceiptDialogComponent>;
+  const text = () => ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+  const open = (r: FeeReceipt) => {
+    fixture = TestBed.createComponent(FeeReceiptDialogComponent);
+    fixture.componentRef.setInput('receipt', r);
+    fixture.detectChanges();
+  };
+
+  it('names the concession, and shows the list amount, the concession taken off and what was paid on the line', () => {
+    open({
+      ...base,
+      standingConcessions: [{ name: 'Sibling Discount', type: 'PERCENTAGE', value: 10, feeTypeName: 'Tuition Fee' }],
+      lines: [{ ...base.lines[0], standingDiscount: 220 }],
+    });
+    expect(text()).toContain("Concession on this student's fees: Sibling Discount (10%, Tuition Fee).");
+    // the line reads: the list amount, the concession taken off under it, and what was paid
+    expect(text()).toContain('₹1,220.00');
+    expect(text()).toContain('Sibling Discount (10%)');
+    expect(text()).toContain('− ₹220.00');
+    expect(text()).toContain('₹1,000.00');
+  });
+
+  it('says so when the student has no concession, and says nothing on an older receipt that did not record it', () => {
+    open({ ...base, standingConcessions: [] });
+    expect(text()).toContain("No concession applied to this student's fees.");
+    open(base);
+    expect(text()).not.toContain('concession applied');
+    expect(text()).not.toContain("Concession on this student's fees");
+  });
+});

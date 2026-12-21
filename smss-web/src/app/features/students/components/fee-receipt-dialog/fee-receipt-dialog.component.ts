@@ -3,7 +3,7 @@ import { formatInr } from '../../../../core/utils/currency';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, IconComponent, ModalComponent } from '../../../../shared/components';
 import { formatDate } from '../../../admissions/models/admission.model';
-import { FeeReceipt, ReceiptTotalLine, hasConcession, lateFeeNotes, hasTax, isFullyWaived, receiptTotals, taxLabel } from '../../models/fee-payment.model';
+import { FeeReceipt, ReceiptLine, ReceiptTotalLine, lineStandingDiscount, standingConcessionNote, hasConcession, lateFeeNotes, hasTax, isFullyWaived, receiptTotals, taxLabel } from '../../models/fee-payment.model';
 import { printReceipt } from '../../utils/receipt-print';
 
 /** A receipt on screen, with Print / Save as PDF. Used right after collecting a payment and when reopening one from the history. */
@@ -60,9 +60,16 @@ import { printReceipt } from '../../utils/receipt-print';
               <tr>
                 <td>{{ l.feeTypeName }}<small>{{ l.frequencyName }}@if ((receipt().student.academicYearNames?.length ?? 0) > 1 && l.academicYearName) { · {{ l.academicYearName }} }</small></td>
                 <td>{{ date(l.dueDate) }}</td>
-                <td class="num">{{ inr(l.amountDue) }}</td>
+                <td class="num">{{ inr(discount(l)?.listAmount ?? l.amountDue) }}</td>
                 <td class="num"><strong>{{ inr(l.allocatedAmount) }}</strong></td>
               </tr>
+              @if (discount(l); as d) {
+                <tr class="discount" data-line-discount>
+                  <td colspan="2">{{ d.label }}</td>
+                  <td class="num">− {{ inr(d.amount) }}</td>
+                  <td></td>
+                </tr>
+              }
             }
           </tbody>
           <tfoot>
@@ -77,6 +84,9 @@ import { printReceipt } from '../../utils/receipt-print';
         }
         @if (waived()) {
           <p class="muted"><strong>Fully waived</strong>: nothing was collected on this receipt.</p>
+        }
+        @if (standingNote(); as note) {
+          <p class="muted" data-standing-concession>{{ note }}</p>
         }
         @if (concessionReason(); as why) {
           <p class="muted">Concession reason: {{ why }}@if (receipt().concessionAppliedByName) { (applied by {{ receipt().concessionAppliedByName }}) }</p>
@@ -125,6 +135,16 @@ export class FeeReceiptDialogComponent {
   /** What explains the late fee: each late installment and the rule, or the waiver with its note and who decided. */
   protected lateNotes(): string[] {
     return lateFeeNotes(this.receipt(), this.inr);
+  }
+
+  /** Whether the student has a concession saved on their fees (given at admission), and what it took off. */
+  protected standingNote(): string | null {
+    return standingConcessionNote(this.receipt());
+  }
+
+  /** What the student's saved concession took off this line: shown as "Sibling Discount − ₹220.00" under it. */
+  protected discount(l: ReceiptLine) {
+    return lineStandingDiscount(this.receipt(), l);
   }
 
   protected waived(): boolean {

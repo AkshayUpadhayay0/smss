@@ -115,6 +115,16 @@
         }
       </app-card>
 
+      @if (s.siblings?.length) {
+        <app-card title="Siblings" data-section="siblings">
+          <dl class="grid">
+            @for (b of s.siblings; track b.studentId) {
+              <div><dt>{{ place(b) }}</dt><dd>{{ b.studentName }} · {{ b.studentId }}</dd></div>
+            }
+          </dl>
+        </app-card>
+      }
+
       @if (!restricted()) {
         <app-student-transport-card [studentId]="s.studentId" />
       }

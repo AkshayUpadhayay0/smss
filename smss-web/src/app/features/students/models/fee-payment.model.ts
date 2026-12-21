@@ -1,5 +1,5 @@
 // Mirrors RecordPaymentRequest / PaymentSummaryDto / FeeReceiptDto.
-import { ConcessionType, concessionNameWithValue } from '../../fee-setup/models/fee-concession.model';
+import { ConcessionType, concessionNameWithValue, formatConcessionValue } from '../../fee-setup/models/fee-concession.model';
 import { taxNameWithRate } from '../../fee-setup/models/tax-type.model';
 
 /** The payment modes the API accepts (stored exactly as spelled). */
@@ -64,6 +64,30 @@ export const hasLateFee = (p: PaymentTaxFields): boolean => p.lateFee?.decision 
 
 /** True when a late fee was due and the cashier waived it (staff see this; a student's own receipt never carries it). */
 export const lateFeeWaived = (p: PaymentTaxFields): boolean => p.lateFee?.decision === 'WAIVED';
+
+/** What the student's saved concession took off one receipt line: the list amount before it, the concession's name(s), and the amount. Null when it took nothing off (or on an older receipt). */
+export function lineStandingDiscount(r: FeeReceipt, l: ReceiptLine): { listAmount: number; label: string; amount: number } | null {
+  const paid = l.standingDiscount ?? 0;
+  if (paid <= 0 || l.allocatedAmount <= 0) return null;
+  const amount = Math.round(((paid * l.amountDue) / l.allocatedAmount) * 100) / 100;   // the discount on the WHOLE installment (a part payment carries its share)
+  const all = r.standingConcessions ?? [];
+  const aimed = all.filter((c) => !c.feeTypeName || c.feeTypeName === l.feeTypeName);   // a concession aimed at another fee head did not touch this line
+  const names = (aimed.length ? aimed : all).map((c) => `${c.name} (${formatConcessionValue(c.type, c.value)})`);   // (a renamed fee head: name them all rather than say nothing)
+  return { listAmount: l.amountDue + amount, label: names.length ? names.join(' + ') : 'Concession', amount };
+}
+
+/**
+ * The line that tells the reader whether the student has a concession saved (given at admission), so nobody has to ask why a discount was or was not applied:
+ * "Concession on this student's fees: Sibling Discount (10%, Tuition Fee)." (the amount is shown on the line it reduced), or "No concession applied to this student's fees."
+ * Null for an older receipt that did not record it.
+ */
+export function standingConcessionNote(r: FeeReceipt): string | null {
+  const list = r.standingConcessions;
+  if (list == null) return null;
+  if (list.length === 0) return "No concession applied to this student's fees.";
+  const named = list.map((c) => `${c.name} (${formatConcessionValue(c.type, c.value)}, ${c.feeTypeName ?? 'all fee heads'})`).join('; ');
+  return `Concession on this student's fees: ${named}.`;
+}
 
 /** The lines under the totals that explain the late fee: each late installment with its days, the rule, or the waiver with its note and who decided. */
 export function lateFeeNotes(p: PaymentTaxFields, inr: (n: number) => string): string[] {
@@ -159,6 +183,8 @@ export interface PaymentSummary extends PaymentTaxFields {
 export interface ReceiptLine {
   /** The part of this line's amount that was discounted (0 when the concession did not apply to it). */
   concessionAmount?: number;
+  /** What the student's standing concessions (given at admission) already took off the part of this installment that was paid. Absent on older receipts. */
+  standingDiscount?: number;
   feeDueId: number;
   /** The fee type's name when the payment was taken (a later rename does not change an old receipt). */
   feeTypeName: string;
@@ -174,7 +200,18 @@ export interface ReceiptLine {
   paidToDate: number;
 }
 
+/** A concession saved on the student (given at admission), named on the receipt. */
+export interface ReceiptStandingConcession {
+  name: string;
+  type: ConcessionType;
+  value: number;
+  /** The fee head it is aimed at; null = every fee head. */
+  feeTypeName?: string | null;
+}
+
 export interface FeeReceipt extends PaymentTaxFields {
+  /** The concessions saved on the student. An empty list = none; absent / null = a receipt made before this was recorded. */
+  standingConcessions?: ReceiptStandingConcession[] | null;
   paymentId: number;
   receiptNumber: string;
   paymentDate: string;

@@ -228,6 +228,38 @@ namespace smss_api_db_layer.repository
         public async Task AddStudentFeeStructureAsync(TbStudentFeeStructure entity, CancellationToken ct) =>
             await _db.StudentFeeStructures.AddAsync(entity, ct);
 
+        public Task<List<long>> FindActiveConcessionIdsAsync(string schoolId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
+            _db.FeeConcessions.AsNoTracking().Where(c => c.SchoolId == schoolId && c.IsActive && ids.Contains(c.ConcessionId)).Select(c => c.ConcessionId).ToListAsync(ct);
+
+        public async Task AddStudentFeeConcessionAsync(TbStudentFeeConcession entity, CancellationToken ct) =>
+            await _db.StudentFeeConcessions.AddAsync(entity, ct);
+
+        public async Task<List<SiblingRef>> FindSiblingsAsync(string schoolId, long? guardianId, string? mobileNumber, string? exceptStudentId, int activeStatusId, CancellationToken ct)
+        {
+            var mobile = mobileNumber?.Trim();
+            if (guardianId == null && string.IsNullOrEmpty(mobile)) return new List<SiblingRef>();
+            var guardians = _db.Guardians.AsNoTracking().Where(g => g.SchoolId == schoolId && g.StatusId == activeStatusId && g.MergedIntoGuardianId == null
+                                                                    && (guardianId != null ? g.GuardianId == guardianId : g.MobileNumber == mobile));
+            var students = await (from l in _db.StudentGuardians.AsNoTracking()
+                                  join g in guardians on l.GuardianId equals g.GuardianId
+                                  join s in _db.Students.AsNoTracking() on l.StudentId equals s.StudentId
+                                  where s.SchoolId == schoolId && s.StatusId == activeStatusId && s.StudentId != exceptStudentId
+                                  select new { s.StudentId, s.FirstName, s.MiddleName, s.LastName }).Distinct().ToListAsync(ct);
+            if (students.Count == 0) return new List<SiblingRef>();
+            var ids = students.Select(s => s.StudentId).ToList();
+            var places = await (from e in _db.StudentEnrollments.AsNoTracking()
+                                where ids.Contains(e.StudentId)
+                                join sec in _db.Sections.AsNoTracking() on e.ClassSectionId equals sec.SectionId
+                                join c in _db.Classes.AsNoTracking() on sec.ClassId equals c.ClassId
+                                orderby e.AcademicYearId descending
+                                select new { e.StudentId, c.ClassName, sec.SectionName }).ToListAsync(ct);
+            return students.OrderBy(s => s.FirstName).ThenBy(s => s.StudentId).Select(s =>
+            {
+                var place = places.FirstOrDefault(p => p.StudentId == s.StudentId);   // the latest year's enrollment
+                return new SiblingRef(s.StudentId, string.Join(' ', new[] { s.FirstName, s.MiddleName, s.LastName }.Where(p => !string.IsNullOrWhiteSpace(p))), place?.ClassName, place?.SectionName);
+            }).ToList();
+        }
+
         public Task<int> CountStudentsAsync(string schoolId, CancellationToken ct) =>
             _db.Students.CountAsync(s => s.SchoolId == schoolId, ct);
     }

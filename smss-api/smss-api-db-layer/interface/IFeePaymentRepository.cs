@@ -16,6 +16,10 @@ namespace smss_api_db_layer.@interface
         public long AcademicYearId { get; set; }
         public string AcademicYearName { get; set; } = null!;
         public DateOnly AcademicYearStart { get; set; }
+        /// <summary>The fee item's amount per period before / after the student's concessions. Used to show how much a standing concession took off an installment.</summary>
+        public decimal ItemBaseAmount { get; set; }
+        public decimal ItemConcessionAmount { get; set; }
+        public decimal ItemNetAmount { get; set; }
     }
 
     public class PaymentListRow

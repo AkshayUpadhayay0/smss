@@ -89,6 +89,9 @@ namespace smss_api_service_layer.dto
         public string? AadharNumberMasked { get; set; }
         public string? ProfilePhotoUrl { get; set; }   // relative public URL; null = no photo
 
+        /// <summary>Brothers / sisters: other active students of the school who share a parent with this student. Empty when there are none (and in the limited view).</summary>
+        public List<SiblingDto> Siblings { get; set; } = new();
+
         // Current enrollment (null when the student has none yet)
         public long? EnrollmentId { get; set; }
         public string? AcademicYearName { get; set; }

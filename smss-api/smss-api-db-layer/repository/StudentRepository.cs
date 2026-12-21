@@ -118,6 +118,29 @@ namespace smss_api_db_layer.repository
         public Task<string?> GetCurrentYearNameAsync(string schoolId, CancellationToken ct) =>
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (string?)y.YearName).FirstOrDefaultAsync(ct);
 
+        public async Task<List<SiblingRef>> FindSiblingsAsync(string schoolId, IReadOnlyCollection<long> guardianIds, string exceptStudentId, int activeStatusId, CancellationToken ct)
+        {
+            if (guardianIds.Count == 0) return new List<SiblingRef>();
+            var students = await (from l in _db.StudentGuardians.AsNoTracking()
+                                  where guardianIds.Contains(l.GuardianId)
+                                  join s in _db.Students.AsNoTracking() on l.StudentId equals s.StudentId
+                                  where s.SchoolId == schoolId && s.StatusId == activeStatusId && s.StudentId != exceptStudentId
+                                  select new { s.StudentId, s.FirstName, s.MiddleName, s.LastName }).Distinct().ToListAsync(ct);
+            if (students.Count == 0) return new List<SiblingRef>();
+            var ids = students.Select(s => s.StudentId).ToList();
+            var places = await (from e in _db.StudentEnrollments.AsNoTracking()
+                                where ids.Contains(e.StudentId)
+                                join sec in _db.Sections.AsNoTracking() on e.ClassSectionId equals sec.SectionId
+                                join c in _db.Classes.AsNoTracking() on sec.ClassId equals c.ClassId
+                                orderby e.AcademicYearId descending
+                                select new { e.StudentId, c.ClassName, sec.SectionName }).ToListAsync(ct);
+            return students.OrderBy(s => s.FirstName).ThenBy(s => s.StudentId).Select(s =>
+            {
+                var place = places.FirstOrDefault(p => p.StudentId == s.StudentId);
+                return new SiblingRef(s.StudentId, string.Join(' ', new[] { s.FirstName, s.MiddleName, s.LastName }.Where(p => !string.IsNullOrWhiteSpace(p))), place?.ClassName, place?.SectionName);
+            }).ToList();
+        }
+
         public async Task<List<StudentGuardianRow>> GetGuardiansAsync(string schoolId, string studentId, CancellationToken ct)
         {
             var rows = await (

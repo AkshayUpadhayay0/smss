@@ -48,6 +48,8 @@ namespace smss_api_db_layer.@interface
         Task<List<StudentEnrollmentRow>> GetEnrollmentsAsync(string schoolId, string studentId, CancellationToken ct);
         /// <summary>The name of the school's current academic year, or null when none is marked current.</summary>
         Task<string?> GetCurrentYearNameAsync(string schoolId, CancellationToken ct);
+        /// <summary>Other active students of the school linked to any of these guardians (the student's brothers / sisters), with their latest class and section.</summary>
+        Task<List<SiblingRef>> FindSiblingsAsync(string schoolId, IReadOnlyCollection<long> guardianIds, string exceptStudentId, int activeStatusId, CancellationToken ct);
         Task<List<StudentGuardianRow>> GetGuardiansAsync(string schoolId, string studentId, CancellationToken ct);
 
         // display names

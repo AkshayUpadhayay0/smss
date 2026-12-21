@@ -102,6 +102,18 @@ namespace smss_api_service_layer.dto
 
         /// <summary>Fee configuration chosen at admission (frequency / applicability per fee head). Optional: omitted = the structure's defaults.</summary>
         [MaxLength(100)] public List<FeeItemSelection>? FeeItems { get; set; }
+
+        /// <summary>Concessions the school gives this student from the start (chosen on the Fee Configuration step). Optional; each must be an active concession of the school. They are stored on the student for this application's academic year and reduce the installments, so they are applied without anyone choosing them again at payment.</summary>
+        [MaxLength(20)] public List<long>? ConcessionIds { get; set; }
+    }
+
+    /// <summary>Another student of the school with the same parent.</summary>
+    public class SiblingDto
+    {
+        public string StudentId { get; set; } = null!;
+        public string StudentName { get; set; } = null!;
+        public string? ClassName { get; set; }
+        public string? SectionName { get; set; }
     }
 
     public class AdmissionDocumentDto
@@ -146,6 +158,8 @@ namespace smss_api_service_layer.dto
         public string? FeeStructureName { get; set; }
         /// <summary>Things that did not block the operation but need attention (e.g. no fee structure found for the class).</summary>
         public List<string> Warnings { get; set; } = new();
+        /// <summary>Other active students of the school who share this applicant's parent (brothers / sisters). Empty when there are none.</summary>
+        public List<SiblingDto> Siblings { get; set; } = new();
 
         public string ApplicantFirstName { get; set; } = null!;
         public string? ApplicantMiddleName { get; set; }

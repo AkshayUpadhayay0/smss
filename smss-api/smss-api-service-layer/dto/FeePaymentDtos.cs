@@ -141,8 +141,20 @@ namespace smss_api_service_layer.dto
         public decimal AllocatedAmount { get; set; }
         /// <summary>The part of AllocatedAmount that was discounted (0 when the concession did not apply to this line).</summary>
         public decimal ConcessionAmount { get; set; }
+        /// <summary>What the student's standing concessions (given at admission) already took off the part of the installment this payment covers. 0 when none; absent in receipts made before this was recorded.</summary>
+        public decimal StandingDiscount { get; set; }
         /// <summary>Everything paid against the installment so far (this payment included).</summary>
         public decimal PaidToDate { get; set; }
+    }
+
+    /// <summary>A concession that is saved on the student (not chosen at this payment), as the receipt names it.</summary>
+    public class ReceiptStandingConcessionDto
+    {
+        public string Name { get; set; } = null!;
+        public string Type { get; set; } = null!;
+        public decimal Value { get; set; }
+        /// <summary>The fee head it is aimed at; null = every fee head.</summary>
+        public string? FeeTypeName { get; set; }
     }
 
     public class ReceiptSchoolDto
@@ -187,6 +199,8 @@ namespace smss_api_service_layer.dto
         public string? ConcessionAppliedByName { get; set; }
         public ReceiptSchoolDto School { get; set; } = new();
         public ReceiptStudentDto Student { get; set; } = new();
+        /// <summary>The concessions saved on the student for the year(s) of this payment. An EMPTY list = the student has none (the receipt says so); null = a receipt made before this was recorded (the receipt says nothing).</summary>
+        public List<ReceiptStandingConcessionDto>? StandingConcessions { get; set; }
         public List<ReceiptLineDto> Lines { get; set; } = new();
     }
 

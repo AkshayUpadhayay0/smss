@@ -11,6 +11,8 @@ namespace smss_api_db_layer.@interface
 
     /// <summary>A fee structure picked for automatic assignment.</summary>
     public record FeeStructureRef(long FeeStructureId, string StructureName);
+    /// <summary>Another active student of the school who shares a parent with the one being admitted (a sibling), with their latest class and section.</summary>
+    public record SiblingRef(string StudentId, string StudentName, string? ClassName, string? SectionName);
 
     // Every method that reads or changes a school's data takes the school id.
     public interface IAdmissionRepository
@@ -61,6 +63,11 @@ namespace smss_api_db_layer.@interface
         /// <summary>This school's ACTIVE fee structure for the class + academic year, or null when there is none.</summary>
         Task<FeeStructureRef?> FindActiveFeeStructureAsync(string schoolId, long classId, long academicYearId, CancellationToken ct);
         Task AddStudentFeeStructureAsync(TbStudentFeeStructure entity, CancellationToken ct);
+        /// <summary>Of these ids, the ones that are ACTIVE concessions of this school (anything else is dropped).</summary>
+        Task<List<long>> FindActiveConcessionIdsAsync(string schoolId, IReadOnlyCollection<long> ids, CancellationToken ct);
+        Task AddStudentFeeConcessionAsync(TbStudentFeeConcession entity, CancellationToken ct);
+        /// <summary>Active students of the school linked to the same parent: the guardian with this id, else any active guardian of the school with this mobile number. The student itself is left out.</summary>
+        Task<List<SiblingRef>> FindSiblingsAsync(string schoolId, long? guardianId, string? mobileNumber, string? exceptStudentId, int activeStatusId, CancellationToken ct);
         /// <summary>How many students the school has (any status): the next student id is this + 1.</summary>
         Task<int> CountStudentsAsync(string schoolId, CancellationToken ct);
 

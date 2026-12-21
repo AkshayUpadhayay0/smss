@@ -154,13 +154,14 @@ namespace smss_api_db_layer.repository
                 join f in _db.FeeFrequencies.AsNoTracking() on i.FrequencyId equals f.FrequencyId
                 join y in _db.AcademicYears.AsNoTracking() on i.AcademicYearId equals y.AcademicYearId
                 where dueIds.Contains(d.FeeDueId)
-                select new { d.FeeDueId, t.FeeTypeName, f.FrequencyName, d.DueDate, d.AmountDue, d.AmountPaid, i.AcademicYearId, y.YearName, y.StartDate }).ToListAsync(ct);
+                select new { d.FeeDueId, t.FeeTypeName, f.FrequencyName, d.DueDate, d.AmountDue, d.AmountPaid, i.AcademicYearId, y.YearName, y.StartDate, i.BaseAmount, i.ConcessionAmount, i.NetAmount }).ToListAsync(ct);
 
             return rows.Select(r => new DueDetailRow
             {
                 FeeDueId = r.FeeDueId, FeeTypeName = r.FeeTypeName, FrequencyName = r.FrequencyName,
                 DueDate = r.DueDate, AmountDue = r.AmountDue, AmountPaid = r.AmountPaid,
-                AcademicYearId = r.AcademicYearId, AcademicYearName = r.YearName, AcademicYearStart = r.StartDate
+                AcademicYearId = r.AcademicYearId, AcademicYearName = r.YearName, AcademicYearStart = r.StartDate,
+                ItemBaseAmount = r.BaseAmount, ItemConcessionAmount = r.ConcessionAmount, ItemNetAmount = r.NetAmount
             }).ToList();
         }
 

@@ -1,5 +1,5 @@
 import { formatInr } from '../../../core/utils/currency';
-import { FeeReceipt, hasConcession, lateFeeNotes, hasTax, isFullyWaived, receiptTotals } from '../models/fee-payment.model';
+import { FeeReceipt, lineStandingDiscount, standingConcessionNote, hasConcession, lateFeeNotes, hasTax, isFullyWaived, receiptTotals } from '../models/fee-payment.model';
 
 const escapeHtml = (value: unknown): string =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -11,14 +11,15 @@ const dateTime = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '
 export function receiptHtml(r: FeeReceipt): string {
   const mixedYears = (r.student.academicYearNames?.length ?? 0) > 1;   // a payment that spans academic years names the year on each line
   const rows = r.lines
-    .map(
-      (l) => `<tr>
+    .map((l) => {
+      const d = lineStandingDiscount(r, l);   // what the student's saved concession took off: "Sibling Discount - 220.00" under the line
+      return `<tr>
         <td>${escapeHtml(l.feeTypeName)}<div class="sub">${escapeHtml(l.frequencyName)}${mixedYears && l.academicYearName ? ' · ' + escapeHtml(l.academicYearName) : ''}</div></td>
         <td>${escapeHtml(longDate(l.dueDate))}</td>
-        <td class="num">${escapeHtml(formatInr(l.amountDue))}</td>
+        <td class="num">${escapeHtml(formatInr(d ? d.listAmount : l.amountDue))}</td>
         <td class="num"><strong>${escapeHtml(formatInr(l.allocatedAmount))}</strong></td>
-      </tr>`,
-    )
+      </tr>${d ? `<tr class="discount"><td colspan="2">${escapeHtml(d.label)}</td><td class="num">&minus; ${escapeHtml(formatInr(d.amount))}</td><td></td></tr>` : ''}`;
+    })
     .join('');
 
   // A payment without concession or tax prints exactly as before ("Total received"); otherwise: fee amount, concession (-), net fee, tax, total paid, only the lines that apply
@@ -30,6 +31,8 @@ export function receiptHtml(r: FeeReceipt): string {
     .join('\n      ');
   const lateNotes = lateFeeNotes(r, formatInr).map((n) => `<div class="muted">${escapeHtml(n)}</div>`).join('\n  ');
   const waivedNote = isFullyWaived(r) ? '<div class="muted"><strong>Fully waived</strong>: nothing was collected on this receipt.</div>' : '';
+  const standing = standingConcessionNote(r);
+  const standingNote = standing ? `<div class="muted">${escapeHtml(standing)}</div>` : '';
   const concessionNote =
     hasConcession(r) && r.concessionReason?.trim()
       ? `<div class="muted">Concession reason: ${escapeHtml(r.concessionReason.trim())}${r.concessionAppliedByName ? ' (applied by ' + escapeHtml(r.concessionAppliedByName) + ')' : ''}</div>`
@@ -56,6 +59,7 @@ export function receiptHtml(r: FeeReceipt): string {
   th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #6b6a7b; border-bottom: 1px solid #d5d8e2; padding: 8px 6px; }
   td { padding: 8px 6px; border-bottom: 1px solid #eceef4; vertical-align: top; }
   .num { text-align: right; } th.num { text-align: right; }
+  tr.discount td { color: #1b7a43; border-bottom: 1px solid #eceef4; font-size: 12px; padding-top: 2px; }
   .sub-total td { border-bottom: 0; font-size: 13px; }
   .total td { border-top: 2px solid #1c1b29; border-bottom: 0; font-size: 15px; font-weight: 700; }
   .void-banner { margin: 14px 0 0; padding: 10px 14px; border: 2px solid #c0392b; border-radius: 8px; color: #c0392b; font-size: 13px; }
@@ -93,6 +97,7 @@ export function receiptHtml(r: FeeReceipt): string {
   </table>
   ${lateNotes}
   ${waivedNote}
+  ${standingNote}
   ${concessionNote}
   ${r.remarks ? `<p class="muted">Remarks: ${escapeHtml(r.remarks)}</p>` : ''}
   <div class="foot"><span>This is a computer generated receipt.</span><span>Thank you.</span></div>

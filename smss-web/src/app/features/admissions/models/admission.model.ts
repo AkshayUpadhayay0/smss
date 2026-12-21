@@ -52,7 +52,17 @@ export interface Admission {
   admissionTypeName?: string | null;
 }
 
+/** Another student of the school with the same parent. */
+export interface Sibling {
+  studentId: string;
+  studentName: string;
+  className?: string | null;
+  sectionName?: string | null;
+}
+
 export interface AdmissionDetail extends Admission {
+  /** Brothers / sisters already in the school (same parent). */
+  siblings?: Sibling[];
   /** Set by confirm-admission: the fee structure the student was automatically assigned to. */
   feeStructureName?: string | null;
   /** Things that did not block the operation (e.g. no fee structure found for the class). */
@@ -152,6 +162,8 @@ export interface ConfirmAdmissionRequest {
   rollNumber: string | null;
   /** Fee configuration chosen at admission (frequency per fee head). Omitted = the fee structure's defaults. */
   feeItems?: FeeItemSelection[] | null;
+  /** Concessions the school gives this student from the start (optional). They are stored on the student and reduce the installments, so payment collection applies them without choosing again. */
+  concessionIds?: number[] | null;
 }
 
 /** Mirrors AdmissionDocumentDto (the file itself is only ever fetched through the authenticated download). */
