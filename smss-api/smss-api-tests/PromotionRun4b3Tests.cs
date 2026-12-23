@@ -426,13 +426,13 @@ namespace smss_api_tests
         public static IEnumerable<object[]> RoleCases() => Fake.AllRoles.Concat(new[] { "Driver" }).Select(r => new object[] { r });
 
         [Theory, MemberData(nameof(RoleCases))]
-        public async Task Only_the_School_Admin_and_the_Principal_may_run_a_promotion_or_see_the_pending_list(string role)
+        public async Task Only_the_School_Admin_Principal_and_Admission_Staff_may_run_a_promotion_or_see_the_pending_list(string role)
         {
             var svc = Fake.Of<IPromotionService>();
             var c = Fake.WithUser(new PromotionController(svc), Fake.User("S", 5, role));
             var run = Fake.Code(await c.Execute(new PromotionExecuteRequest { SourceYearId = 1, TargetYearId = 2, ClassId = 3, Confirm = true }, default));
             var pending = Fake.Code(await c.Pending(false, default));
-            var allowed = role is "School Admin" or "Principal";
+            var allowed = role is "School Admin" or "Principal" or "Admission Staff";
             Assert.Equal(!allowed, run == 403); Assert.Equal(!allowed, pending == 403);
             Assert.Equal(allowed, Fake.ProxyOf(svc).Calls.Contains("ExecuteAsync"));
             Assert.Equal(allowed, Fake.ProxyOf(svc).Calls.Contains("GetPendingAsync"));

@@ -188,7 +188,7 @@ namespace smss_api_tests
         [Fact]
         public async Task Only_a_School_Admin_or_a_Principal_reaches_the_search_and_the_school_is_the_tokens()
         {
-            foreach (var role in new[] { "Super Admin", "Teacher", "Accountant", "Admission Staff", "Student", "Guardian", "Driver", "Store Keeper" })
+            foreach (var role in new[] { "Super Admin", "Teacher", "Accountant", "Student", "Guardian", "Driver", "Store Keeper" })
             {
                 var service = Fake.Of<IStudentSearchService>();
                 var c = Fake.WithUser(new StudentSearchController(service), Fake.User("SCH1", 5, role));

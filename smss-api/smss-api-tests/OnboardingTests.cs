@@ -401,7 +401,7 @@ namespace smss_api_tests
             new("employee create", "CreateAsync", (onb, user) =>
             {
                 var svc = Fake.Of<IEmployeeService>();
-                var c = Fake.WithUser(new EmployeeController(svc, Fake.Of<IEmployeePhotoService>(), onb), user);
+                var c = Fake.WithUser(new EmployeeController(svc, Fake.Of<IEmployeePhotoService>(), onb, Fake.Of<IStaffLoginService>()), user);
                 return (() => c.Create(new EmployeeRequest(), Ct), svc);
             }),
             new("transport area create", "CreateAsync", (onb, user) =>

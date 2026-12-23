@@ -177,7 +177,7 @@ namespace smss_api_tests
             using var db = new TaxDb(); var s = InA(db);
             int Code(IActionResult r) => Fake.Code(r);
             SectionChangesController C(string school, params string[] roles) => Fake.WithUser(new SectionChangesController(Svc(db)), Fake.User(school, school == A ? UserA : TaxDb.UserB, roles));
-            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Admission Staff", "Store Keeper" })
+            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Store Keeper" })
             {
                 Assert.Equal(403, Code(await C(A, role).Check(s, default)));
                 Assert.Equal(403, Code(await C(A, role).Change(Req(s), default)));

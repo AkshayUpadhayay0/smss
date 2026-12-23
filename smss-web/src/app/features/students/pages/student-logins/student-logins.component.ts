@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { catchError, debounceTime, finalize, of } from 'rxjs';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent, SelectComponent, SelectOption, TableColumn, TableComponent } from '../../../../shared/components';
 import { ResetPasswordDialogComponent } from '../../../password-reset/reset-password-dialog/reset-password-dialog.component';
@@ -57,6 +58,8 @@ export class StudentLoginsComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly busyId = signal<string | null>(null);
+  /** Only a School Admin may reset a password (the API refuses everyone else); Admission Staff see the page without that button. */
+  protected readonly canReset = inject(AuthService).isSchoolAdmin;
   protected readonly resetTarget = signal<Row | null>(null);
   protected readonly count = computed(() => this.rows().length);
 

@@ -36,9 +36,9 @@ describe('EmployeeFormComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const cmp = () => fixture.componentInstance as unknown as Record<string, any>;
 
-  function open(employeeId?: string, salary: number | null = null, employee: object = EMP) {
+  function open(employeeId?: string, salary: number | null = null, employee: object = EMP, role = 'School Admin') {
     clearSessions();
-    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['School Admin'] }) });
+    seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: [role] }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -48,7 +48,7 @@ describe('EmployeeFormComponent', () => {
     http.expectOne(`${API}/api/Employee/lookups`).flush(env(LOOKUPS));
     if (employeeId) {
       http.expectOne(`${API}/api/Employee/${employeeId}`).flush(env(employee));
-      http.expectOne(`${API}/api/SchoolFinance/salaries/${employeeId}`).flush(env({ ...SALARY, current: salary === null ? null : { monthlyAmount: salary } }));
+      if (role === 'School Admin') http.expectOne(`${API}/api/SchoolFinance/salaries/${employeeId}`).flush(env({ ...SALARY, current: salary === null ? null : { monthlyAmount: salary } }));
     }
     fixture.detectChanges();
   }
@@ -159,6 +159,16 @@ describe('EmployeeFormComponent', () => {
     cmp()['form'].patchValue({ monthlySalary: 0 });
     cmp()['submit']();
     http.expectNone(`${API}/api/Employee`);
+  });
+
+  it('Admission Staff may edit an employee but never see, read or send a salary', () => {
+    open('DPS001EM001', 20000, EMP, 'Admission Staff');   // no SchoolFinance request is expected: http.verify() would fail on one
+    expect(el().textContent).not.toContain('Monthly salary');
+    cmp()['submit']();
+    const req = http.expectOne(`${API}/api/Employee/DPS001EM001`);
+    expect(req.request.method).toBe('PUT');
+    expect('monthlySalary' in req.request.body).toBe(false);
+    req.flush(env(EMP));
   });
 
   it('edit shows the current salary, and sends it only when it changed', () => {

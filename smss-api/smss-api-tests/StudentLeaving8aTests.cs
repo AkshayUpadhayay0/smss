@@ -120,12 +120,12 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task Only_a_School_Admin_or_a_Principal_may_record_check_correct_or_list()
+        public async Task Only_School_Admin_Principal_or_Admission_Staff_may_record_check_correct_or_list()
         {
             using var db = new TaxDb(); var s = Clean(db);
             int Code(IActionResult r) => Fake.Code(r);
             StudentLeavingController C(params string[] roles) => Fake.WithUser(new StudentLeavingController(Svc(db)), Fake.User(A, UserA, roles));
-            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Admission Staff", "Store Keeper" })
+            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Store Keeper" })
             {
                 Assert.Equal(403, Code(await C(role).Check(s, null, default)));
                 Assert.Equal(403, Code(await C(role).Record(Req(s), default)));

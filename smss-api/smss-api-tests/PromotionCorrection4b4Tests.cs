@@ -223,13 +223,13 @@ namespace smss_api_tests
         public static IEnumerable<object[]> RoleCases() => Fake.AllRoles.Concat(new[] { "Driver" }).Select(r => new object[] { r });
 
         [Theory, MemberData(nameof(RoleCases))]
-        public async Task Only_the_School_Admin_and_the_Principal_may_check_or_correct_a_promotion(string role)
+        public async Task Only_the_School_Admin_Principal_and_Admission_Staff_may_check_or_correct_a_promotion(string role)
         {
             var svc = Fake.Of<IPromotionService>();
             var c = Fake.WithUser(new PromotionController(svc), Fake.User("S", 5, role));
             var check = Fake.Code(await c.CheckCorrection("ST1", 1, default));
             var run = Fake.Code(await c.Correct(new PromotionCorrectionRequest { StudentId = "ST1", SourceYearId = 1, Reason = Reason, Confirm = true }, default));
-            var allowed = role is "School Admin" or "Principal";
+            var allowed = role is "School Admin" or "Principal" or "Admission Staff";
             Assert.Equal(!allowed, check == 403); Assert.Equal(!allowed, run == 403);
             Assert.Equal(allowed, Fake.ProxyOf(svc).Calls.Contains("CorrectAsync"));
         }

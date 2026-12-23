@@ -148,10 +148,11 @@ describe('TransferCertificatesComponent', () => {
     http.expectOne((r) => r.url === `${API}/api/TransferCertificates`).flush(env([]));
   });
 
-  it('only the School Admin and the Principal open it', () => {
+  it('only the School Admin, the Principal and Admission Staff open it', () => {
     expect(canAccess('/transfer-certificates', ['School Admin'])).toBe(true);
     expect(canAccess('/transfer-certificates', ['Principal'])).toBe(true);
-    for (const r of ['Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/transfer-certificates', [r])).toBe(false);
+    expect(canAccess('/transfer-certificates', ['Admission Staff'])).toBe(true);
+    for (const r of ['Teacher', 'Accountant', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/transfer-certificates', [r])).toBe(false);
   });
 
   describe('polish', () => {

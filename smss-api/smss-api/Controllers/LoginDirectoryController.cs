@@ -7,7 +7,7 @@ using smss_api_service_layer.@interface;
 
 namespace smss_api.Controllers
 {
-    // Student Login and Guardian Login screens (Students menu): School Admin only, school from the token. Read-only: creating a login / sending a link / resetting
+    // Student Login and Guardian Login screens (Students menu): School Admin and Admission Staff, school from the token. Read-only: creating a login / sending a link / resetting
     // go through the existing endpoints (api/Student/.../create-login, resend-login-link, api/ParentAccounts/...), which never return a password.
     [ApiController]
     [Authorize]
@@ -17,7 +17,7 @@ namespace smss_api.Controllers
         private readonly ILoginDirectoryService _service;
         public LoginDirectoryController(ILoginDirectoryService service) => _service = service;
 
-        private IActionResult? Refuse() => User.IsSchoolAdmin() && !User.IsStudentOrGuardianLogin() ? null : this.Forbidden("Only a School Admin can manage student and guardian logins.");
+        private IActionResult? Refuse() => User.CanManageEmployees() && !User.IsStudentOrGuardianLogin() ? null : this.Forbidden("Only a School Admin or Admission Staff can manage student and guardian logins.");
         private IActionResult Reply<T>(ApiResponse<T> r) => StatusCode(r.StatusCode, r);
 
         // GET api/StudentLogins?search=&classId=

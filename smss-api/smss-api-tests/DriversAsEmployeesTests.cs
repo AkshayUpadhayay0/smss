@@ -356,7 +356,7 @@ namespace smss_api_tests
             var employees = Fake.Of<IEmployeeService>();
             var salaries = Fake.Of<IEmployeeSalaryService>();
             var payroll = Fake.Of<IPayrollService>();
-            var c = Fake.WithUser(new EmployeeController(employees, Fake.Of<IEmployeePhotoService>(), Fake.Of<IOnboardingService>()), user);
+            var c = Fake.WithUser(new EmployeeController(employees, Fake.Of<IEmployeePhotoService>(), Fake.Of<IOnboardingService>(), Fake.Of<IStaffLoginService>()), user);
             var f = Fake.WithUser(new SchoolFinanceController(salaries, payroll), user);
 
             Assert.Equal(403, Fake.Code(await c.List(null, null, null, null, null, null, 1, 10, default)));

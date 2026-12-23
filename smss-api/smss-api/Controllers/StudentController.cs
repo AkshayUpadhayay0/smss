@@ -50,9 +50,9 @@ namespace smss_api.Controllers
         private IActionResult? RefuseUnlessStudentReader() =>
             User.IsStudentOrGuardianLogin() || !User.CanViewStudentRecords() ? this.Forbidden("Only a School Admin, Principal or Accountant can view student records.") : null;
 
-        // Student logins: a School Admin, or a Teacher (the service then limits a teacher to the sections they are class teacher of). Nobody else, and never a Student, Guardian or Driver login.
+        // Student logins: a School Admin or Admission Staff (any student of the school, 23 Dec 2026), or a Teacher (the service then limits a teacher to the sections they are class teacher of). Nobody else, and never a Student, Guardian or Driver login.
         private IActionResult? RefuseUnlessAdminOrTeacher(string what) =>
-            (User.IsSchoolAdmin() || User.IsTeacher()) && !User.IsStudentOrGuardianLogin() && !User.IsDriver() ? null : this.Forbidden($"Only a School Admin or a class teacher can {what}.");
+            (User.CanManageEmployees() || User.IsTeacher()) && !User.IsStudentOrGuardianLogin() && !User.IsDriver() ? null : this.Forbidden($"Only a School Admin, Admission Staff or a class teacher can {what}.");
 
         // Writes (photo upload / remove): School Admin only.
         private IActionResult? RefuseUnlessSchoolAdmin(string what) =>
@@ -203,7 +203,7 @@ namespace smss_api.Controllers
             if (RefuseUnlessAdminOrTeacher("create a student login") is { } refusedWrite) return refusedWrite;
             if (RejectForeignSchool(schoolId, out var own) is { } rejected) return rejected;
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
-            var response = await _loginService.CreateStudentLoginAsync(own, studentId, userId, User.IsSchoolAdmin(), ct);
+            var response = await _loginService.CreateStudentLoginAsync(own, studentId, userId, User.CanManageEmployees(), ct);
             return StatusCode(response.StatusCode, response);
         }
 
@@ -215,7 +215,7 @@ namespace smss_api.Controllers
             if (RefuseUnlessAdminOrTeacher("resend a student login link") is { } refusedWrite) return refusedWrite;
             if (RejectForeignSchool(schoolId, out var own) is { } rejected) return rejected;
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
-            var response = await _loginService.ResendLoginLinkAsync(own, studentId, userId, User.IsSchoolAdmin(), ct);
+            var response = await _loginService.ResendLoginLinkAsync(own, studentId, userId, User.CanManageEmployees(), ct);
             return StatusCode(response.StatusCode, response);
         }
 

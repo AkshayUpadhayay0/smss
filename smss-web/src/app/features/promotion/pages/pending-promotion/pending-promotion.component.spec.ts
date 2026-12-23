@@ -42,9 +42,10 @@ describe('PendingPromotionComponent', () => {
     expect(root().querySelector('[data-failed]')).not.toBeNull();
   });
 
-  it('only the School Admin and the Principal open it', () => {
+  it('only the School Admin, the Principal and Admission Staff open it', () => {
     expect(canAccess('/promotion/pending', ['School Admin'])).toBe(true);
     expect(canAccess('/promotion/pending', ['Principal'])).toBe(true);
-    for (const r of ['Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/promotion/pending', [r])).toBe(false);
+    expect(canAccess('/promotion/pending', ['Admission Staff'])).toBe(true);
+    for (const r of ['Teacher', 'Accountant', 'Student', 'Guardian', 'Super Admin']) expect(canAccess('/promotion/pending', [r])).toBe(false);
   });
 });

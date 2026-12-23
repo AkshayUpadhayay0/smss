@@ -34,6 +34,15 @@ namespace smss_api.Helpers
         /// <summary>Promotion of students to the next year (preview and run): School Admin and Principal only. Teachers only record a decision on the report card; they never promote.</summary>
         public static bool CanPromoteStudents(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Principal);
 
+        /// <summary>Recording / correcting a student leaving and seeing who left: School Admin, Principal and Admission Staff (decision of 22 Dec 2026). Recording a leaving over unpaid dues stays with CanPromoteStudents (School Admin, Principal).</summary>
+        public static bool CanRecordLeaving(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Principal, RoleNames.AdmissionStaff);
+
+        /// <summary>The Employees screens, Staff Login, and the Student / Guardian Login screens: School Admin and Admission Staff (22-23 Dec 2026). Admission Staff are held back on salaries and on the School Admin, Principal and Accountant roles (see EmployeeController, StaffLoginService).</summary>
+        public static bool CanManageEmployees(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.AdmissionStaff);
+
+        /// <summary>Promotion, Change Section, Transfer Certificates and the student picker behind them: School Admin, Principal and Admission Staff (22-23 Dec 2026). Recording a leaving over unpaid dues stays with CanPromoteStudents.</summary>
+        public static bool CanHandleStudentRecords(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin, RoleNames.Principal, RoleNames.AdmissionStaff);
+
         public static bool IsSchoolAdmin(this ClaimsPrincipal user) => HasAnyRole(user, RoleNames.SchoolAdmin);
 
         /// <summary>The Accountant role (the Accountant dashboard).</summary>

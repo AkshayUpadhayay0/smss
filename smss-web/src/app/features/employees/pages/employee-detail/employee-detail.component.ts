@@ -36,7 +36,7 @@ export class EmployeeDetailComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly transport = inject(TransportService);
 
   /** Bound from the :employeeId route param (withComponentInputBinding). */

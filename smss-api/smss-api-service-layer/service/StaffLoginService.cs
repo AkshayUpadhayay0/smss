@@ -16,13 +16,14 @@ namespace smss_api_service_layer.service
         private static ApiResponse<T> R<T>(int code, string message, T? data = default) =>
             new() { Status = code is >= 200 and < 300, StatusCode = code, Message = message, Data = data };
 
-        public async Task<ApiResponse<List<StaffLoginDto>>> ListAsync(string? schoolId, string? search, long? roleId, CancellationToken ct)
+        public async Task<ApiResponse<List<StaffLoginDto>>> ListAsync(string? schoolId, string? search, long? roleId, CancellationToken ct, bool hidePrivileged = false)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return R<List<StaffLoginDto>>(400, "No school is linked to this account.");
             try
             {
                 var active = await _repo.GetActiveStatusIdAsync(ct);
                 var rows = await _repo.ListAsync(schoolId, search, roleId, active, ct);
+                if (hidePrivileged) rows = rows.Where(r => !r.Roles.Any(n => RoleNames.ProtectedFromAdmissionStaff.Contains(n))).ToList();
                 var data = rows.Select(r => new StaffLoginDto
                 {
                     LoginId = r.LoginId, DisplayName = r.DisplayName, Roles = r.Roles, IsActive = r.IsActive,
@@ -33,11 +34,15 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { _logger.LogError(ex, "Error while listing staff logins"); return R<List<StaffLoginDto>>(500, "Something went wrong. Please try again later."); }
         }
 
-        public async Task<ApiResponse<StaffLoginPasswordDto>> GetPasswordAsync(string? schoolId, string loginId, CancellationToken ct)
+        public async Task<bool> HoldsProtectedRoleAsync(string? schoolId, string loginId, CancellationToken ct) =>
+            !string.IsNullOrWhiteSpace(schoolId) && (await _repo.GetRoleNamesAsync(schoolId, loginId, ct)).Any(n => RoleNames.ProtectedFromAdmissionStaff.Contains(n));
+
+        public async Task<ApiResponse<StaffLoginPasswordDto>> GetPasswordAsync(string? schoolId, string loginId, CancellationToken ct, bool hidePrivileged = false)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return R<StaffLoginPasswordDto>(400, "No school is linked to this account.");
             try
             {
+                if (hidePrivileged && await HoldsProtectedRoleAsync(schoolId, loginId, ct)) return R<StaffLoginPasswordDto>(403, "Only a School Admin can see the password of a School Admin, Principal or Accountant login.");
                 var secret = await _repo.GetSecretAsync(schoolId, loginId, ct);
                 if (secret == null) return R<StaffLoginPasswordDto>(404, "Login not found");
                 if (!secret.IsFirstLogin) return R<StaffLoginPasswordDto>(409, "This person has set their own password, so it can't be shown. Use Reset Password to give them a new one.");

@@ -19,14 +19,14 @@ namespace smss_api.Controllers
         private readonly ITransferCertificateService _service;
         public TransferCertificatesController(ITransferCertificateService service) => _service = service;
 
-        private IActionResult Deny() => this.Forbidden("Only a School Admin or a Principal can handle transfer certificates.");
+        private IActionResult Deny() => this.Forbidden("Only a School Admin, a Principal or Admission Staff can handle transfer certificates.");
         private bool UserId(out long id) => long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out id);
 
         // GET api/TransferCertificates/check?studentId=ST1   can a certificate be issued, the dues, and what stops it (read-only)
         [HttpGet("check")]
         public async Task<IActionResult> Check([FromQuery] string? studentId, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             var r = await _service.CheckAsync(User.GetSchoolId(), studentId, ct);
             return StatusCode(r.StatusCode, r);
         }
@@ -35,7 +35,7 @@ namespace smss_api.Controllers
         [HttpPost("issue")]
         public async Task<IActionResult> Issue([FromBody] IssueTcRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             if (!UserId(out var userId)) return Unauthorized();
             var r = await _service.IssueAsync(User.GetSchoolId(), userId, request, ct);
             return StatusCode(r.StatusCode, r);
@@ -45,7 +45,7 @@ namespace smss_api.Controllers
         [HttpGet]
         public async Task<IActionResult> List([FromQuery] string? studentId, [FromQuery] string? status, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             var r = await _service.ListAsync(User.GetSchoolId(), studentId, status, ct);
             return StatusCode(r.StatusCode, r);
         }
@@ -54,7 +54,7 @@ namespace smss_api.Controllers
         [HttpGet("{id:long}")]
         public async Task<IActionResult> Get(long id, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             var r = await _service.GetAsync(User.GetSchoolId(), id, ct);
             return StatusCode(r.StatusCode, r);
         }
@@ -63,7 +63,7 @@ namespace smss_api.Controllers
         [HttpGet("{id:long}/pdf")]
         public async Task<IActionResult> Original(long id, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             if (!UserId(out var userId)) return Unauthorized();
             return FileOrError(await _service.OriginalPdfAsync(User.GetSchoolId(), userId, id, ct));
         }
@@ -72,7 +72,7 @@ namespace smss_api.Controllers
         [HttpPost("{id:long}/duplicate")]
         public async Task<IActionResult> Duplicate(long id, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             if (!UserId(out var userId)) return Unauthorized();
             return FileOrError(await _service.DuplicatePdfAsync(User.GetSchoolId(), userId, id, ct));
         }
@@ -81,7 +81,7 @@ namespace smss_api.Controllers
         [HttpPost("{id:long}/void")]
         public async Task<IActionResult> Void(long id, [FromBody] VoidTcRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             if (!UserId(out var userId)) return Unauthorized();
             var r = await _service.VoidAsync(User.GetSchoolId(), userId, id, request, ct);
             return StatusCode(r.StatusCode, r);

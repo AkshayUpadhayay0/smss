@@ -36,6 +36,10 @@ namespace smss_api_db_layer.repository
             return row == null ? null : new StaffLoginSecret(row.IsFirstLogin, row.TempPasswordEnc);
         }
 
+        public async Task<List<string>> GetRoleNamesAsync(string schoolId, string loginId, CancellationToken ct) =>
+            await _db.Users.AsNoTracking().Where(u => u.SchoolId == schoolId && u.OrgUserId == loginId)
+                .SelectMany(u => u.UserRoles).Join(_db.LutRoles, ur => ur.RoleId, r => r.RoleId, (ur, r) => r.RoleName).ToListAsync(ct);
+
         public Task<int?> GetActiveStatusIdAsync(CancellationToken ct) =>
             _db.LutStatus.AsNoTracking().Where(s => s.Sname == "Active" && s.Stype == "general status").Select(s => (int?)s.Sid).FirstOrDefaultAsync(ct);
     }

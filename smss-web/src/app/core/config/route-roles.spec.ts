@@ -96,7 +96,7 @@ describe('route-roles', () => {
         for (const role of [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF]) expect(canAccess(path, [role])).toBe(true);
         for (const role of [ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.ACCOUNTANT, ROLES.STUDENT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess(path, [role])).toBe(false);
       }
-      for (const url of ['/students', '/students/:studentId', '/employees', '/fee-dashboard', '/school-setup/classes']) expect(canAccess(url, [ROLES.ADMISSION_STAFF])).toBe(false);
+      for (const url of ['/students', '/students/:studentId', '/fee-dashboard', '/school-setup/classes']) expect(canAccess(url, [ROLES.ADMISSION_STAFF])).toBe(false);
     });
 
     it('/assessments: Teacher and School Admin; /assessments/my: Student only. Principal, Accountant, Admission Staff, Guardian and Super Admin get neither', () => {
@@ -140,8 +140,9 @@ describe('route-roles', () => {
   });
 
   describe('employees', () => {
-    it.each(['/employees', '/employees/new', '/employees/DPS001EM001', '/employees/DPS001EM001/edit'])('%s is School Admin only', (url) => {
+    it.each(['/employees', '/employees/new', '/employees/DPS001EM001', '/employees/DPS001EM001/edit', '/employees/staff-logins'])('%s is School Admin and Admission Staff only', (url) => {
       expect(canAccess(url, [ROLES.SCHOOL_ADMIN])).toBe(true);
+      expect(canAccess(url, [ROLES.ADMISSION_STAFF])).toBe(true);
       for (const role of [ROLES.ACCOUNTANT, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT, ROLES.GUARDIAN, ROLES.SUPER_ADMIN]) expect(canAccess(url, [role])).toBe(false);
     });
   });

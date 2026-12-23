@@ -816,11 +816,11 @@ namespace smss_api_tests
         }
 
         [Theory, MemberData(nameof(RoleCases))]
-        public async Task Student_login_creation_is_for_the_School_Admin_and_teachers_only(string role)
+        public async Task Student_login_creation_is_for_the_School_Admin_Admission_Staff_and_teachers_only(string role)
         {
             var svc = Fake.Of<IStudentLoginService>();
             var c = Fake.WithUser(new StudentController(Fake.Of<IStudentService>(), svc, Fake.Of<IMyStudentsService>(), Fake.Of<IStudentMyFeesService>(), Fake.Of<IStudentIdCardService>(), Fake.Of<IStudentPhotoService>()), Fake.User(A, 5, role));
-            var allowed = role is "School Admin" or "Teacher";
+            var allowed = role is "School Admin" or "Admission Staff" or "Teacher";
             Assert.Equal(allowed, Fake.Code(await c.CreateLogin(A, "S1", default)) != 403);
             Assert.Equal(allowed, Fake.Code(await c.ResendLoginLink(A, "S1", default)) != 403);
             Assert.Equal(allowed, Fake.ProxyOf(svc).Calls.Contains("CreateStudentLoginAsync"));

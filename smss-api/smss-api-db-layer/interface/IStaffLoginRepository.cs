@@ -10,5 +10,7 @@ namespace smss_api_db_layer.@interface
         /// <summary>The stored (encrypted) temporary password of one employee login of this school, or null when there is no such login.</summary>
         Task<StaffLoginSecret?> GetSecretAsync(string schoolId, string loginId, CancellationToken ct);
         Task<int?> GetActiveStatusIdAsync(CancellationToken ct);
+        /// <summary>The names of the roles one login of this school holds (empty when there is no such login).</summary>
+        Task<List<string>> GetRoleNamesAsync(string schoolId, string loginId, CancellationToken ct);
     }
 }

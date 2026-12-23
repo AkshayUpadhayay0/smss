@@ -35,7 +35,9 @@
     </ng-template>
     <ng-template #rowActions let-row>
       <app-button variant="secondary" size="sm" aria-label="Copy login ID" (click)="copy(row, 'id')"><app-icon name="copy" [size]="14" />Copy ID</app-button>
-      <app-button variant="secondary" size="sm" [disabled]="!row.isActive" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+      @if (canReset()) {
+        <app-button variant="secondary" size="sm" [disabled]="!row.isActive" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+      }
     </ng-template>
   </app-table>
 </app-card>

@@ -5,7 +5,7 @@ using smss_api_service_layer.@interface;
 
 namespace smss_api.Controllers
 {
-    // The student picker's search (read-only). Only the roles that can open the pages that use the picker (Promotion, Student leaving, Change section, Transfer certificates): School Admin and Principal.
+    // The student picker's search (read-only). School Admin, Principal and Admission Staff (Promotion, Student leaving, Change section, Transfer certificates).
     // The school comes from the token only. It lives at api/Student/search; the literal segment wins over StudentController's {schoolId} route.
     [ApiController]
     [Route("api/Student/search")]
@@ -19,7 +19,7 @@ namespace smss_api.Controllers
         [HttpGet]
         public async Task<IActionResult> Search([FromQuery] string? q, [FromQuery] string? scope, [FromQuery] long? yearId, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can search students here.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can search students here.");
             var response = await _service.SearchAsync(User.GetSchoolId(), q, scope, yearId, ct);
             return StatusCode(response.StatusCode, response);
         }

@@ -33,6 +33,8 @@ export class AuthService {
    * already has them — no flash of the wrong menu). Empty when signed out.
    */
   readonly currentUserRoles = computed<readonly string[]>(() => this.session()?.user.roles ?? []);
+  /** True for a School Admin login. Used to hide what only a School Admin may do (the API still decides): salaries, password resets. */
+  readonly isSchoolAdmin = computed(() => this.currentUserRoles().some((r) => r.trim().toLowerCase() === 'school admin'));
 
   /**
    * True for a login that is an employee's own (user type "Employee": created together with the employee record, its

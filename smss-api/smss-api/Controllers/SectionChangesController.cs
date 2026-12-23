@@ -18,13 +18,13 @@ namespace smss_api.Controllers
         private readonly ISectionChangeService _service;
         public SectionChangesController(ISectionChangeService service) => _service = service;
 
-        private IActionResult Deny() => this.Forbidden("Only a School Admin or a Principal can change a student's section.");
+        private IActionResult Deny() => this.Forbidden("Only a School Admin, a Principal or Admission Staff can change a student's section.");
 
         // GET api/SectionChanges/check?studentId=ST1   the sections the student can move to (with strength and the next roll number) and what stops it (read-only)
         [HttpGet("check")]
         public async Task<IActionResult> Check([FromQuery] string? studentId, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             var r = await _service.CheckAsync(User.GetSchoolId(), studentId, ct);
             return StatusCode(r.StatusCode, r);
         }
@@ -33,7 +33,7 @@ namespace smss_api.Controllers
         [HttpPost]
         public async Task<IActionResult> Change([FromBody] ChangeSectionRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             var r = await _service.ChangeAsync(User.GetSchoolId(), userId, request, ct);
             return StatusCode(r.StatusCode, r);
@@ -43,7 +43,7 @@ namespace smss_api.Controllers
         [HttpGet("history")]
         public async Task<IActionResult> History([FromQuery] string? studentId, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return Deny();
+            if (!User.CanHandleStudentRecords()) return Deny();
             var r = await _service.HistoryAsync(User.GetSchoolId(), studentId, ct);
             return StatusCode(r.StatusCode, r);
         }

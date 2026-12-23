@@ -84,7 +84,7 @@ namespace smss_api_tests
             using var db = new TaxDb(); var s = await Left(db);
             int Code(IActionResult r) => Fake.Code(r);
             TransferCertificatesController C(params string[] roles) => Fake.WithUser(new TransferCertificatesController(Tc(db)), Fake.User(A, UserA, roles));
-            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Admission Staff", "Store Keeper" })
+            foreach (var role in new[] { "Teacher", "Accountant", "Student", "Guardian", "Store Keeper" })
             {
                 Assert.Equal(403, Code(await C(role).Check(s, default)));
                 Assert.Equal(403, Code(await C(role).Issue(Req(s), default)));

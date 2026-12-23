@@ -23,7 +23,7 @@ namespace smss_api.Controllers
         [HttpPost("preview")]
         public async Task<IActionResult> Preview([FromBody] PromotionPreviewRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can promote students.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can promote students.");
             var response = await _service.PreviewAsync(User.GetSchoolId(), request, ct);
             return StatusCode(response.StatusCode, response);
         }
@@ -32,7 +32,7 @@ namespace smss_api.Controllers
         [HttpPost("execute")]
         public async Task<IActionResult> Execute([FromBody] PromotionExecuteRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can promote students.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can promote students.");
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             var response = await _service.ExecuteAsync(User.GetSchoolId(), userId, request, ct);
             return StatusCode(response.StatusCode, response);
@@ -42,7 +42,7 @@ namespace smss_api.Controllers
         [HttpGet("pending")]
         public async Task<IActionResult> Pending([FromQuery] bool summary, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can see the students waiting for promotion.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can see the students waiting for promotion.");
             var response = await _service.GetPendingAsync(User.GetSchoolId(), !summary, ct);
             return StatusCode(response.StatusCode, response);
         }
@@ -51,7 +51,7 @@ namespace smss_api.Controllers
         [HttpGet("corrections/check")]
         public async Task<IActionResult> CheckCorrection([FromQuery] string? studentId, [FromQuery] long sourceYearId, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can correct a promotion.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can correct a promotion.");
             var response = await _service.CheckCorrectionAsync(User.GetSchoolId(), studentId, sourceYearId, ct);
             return StatusCode(response.StatusCode, response);
         }
@@ -60,7 +60,7 @@ namespace smss_api.Controllers
         [HttpPost("corrections")]
         public async Task<IActionResult> Correct([FromBody] PromotionCorrectionRequest request, CancellationToken ct)
         {
-            if (!User.CanPromoteStudents()) return this.Forbidden("Only a School Admin or a Principal can correct a promotion.");
+            if (!User.CanHandleStudentRecords()) return this.Forbidden("Only a School Admin, a Principal or Admission Staff can correct a promotion.");
             if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             var response = await _service.CorrectAsync(User.GetSchoolId(), userId, request, ct);
             return StatusCode(response.StatusCode, response);

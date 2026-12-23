@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FEATURES } from '../../../../core/config/features';
+import { AuthService } from '../../../../core/services/auth.service';
 import { FeatureService } from '../../../../core/services/feature.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -39,8 +40,9 @@ function adult(c: AbstractControl): ValidationErrors | null {
 export class EmployeeFormComponent implements OnInit {
   private readonly service = inject(EmployeeService);
   private readonly features = inject(FeatureService);
-  /** Finance locked: no salary fields, no salary read, and none sent, so a saved salary is left as it is. */
-  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE));
+  private readonly auth = inject(AuthService);
+  /** Finance locked, or the user is not a School Admin (Admission Staff may add and edit employees but never see or set a salary): no salary fields, no salary read, and none sent, so a saved salary is left as it is. */
+  protected readonly financeLocked = computed(() => this.features.isLocked(FEATURES.FINANCE) || !this.auth.isSchoolAdmin());
   private readonly toast = inject(ToastService);
   private readonly finance = inject(SchoolFinanceService);
   private readonly router = inject(Router);

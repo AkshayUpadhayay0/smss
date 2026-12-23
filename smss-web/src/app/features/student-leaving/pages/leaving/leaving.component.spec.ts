@@ -7,6 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { canAccess } from '../../../../core/config/route-roles';
+import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
 import { LeavingComponent } from './leaving.component';
 
@@ -23,7 +24,9 @@ describe('LeavingComponent', () => {
   const type = (sel: string, value: string) => { const el = (root().querySelector(`${sel} input, ${sel} textarea`) ?? q<HTMLInputElement>(sel))! as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input')); fixture.detectChanges(); };
   const pick = (sel: string, id: string | null) => { fixture.debugElement.query(By.css(sel)).triggerEventHandler('selected', id); fixture.detectChanges(); };
 
-  function open(list: unknown[] = []) {
+  function open(list: unknown[] = [], roles: string[] = ['School Admin']) {
+    clearSessions();
+    seedSession({ user: makeUser({ schoolId: 'S', roles }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LeavingComponent);
@@ -31,7 +34,7 @@ describe('LeavingComponent', () => {
     http.expectOne(`${API}/api/StudentLeaving/leavers`).flush(env(list));
     fixture.detectChanges();
   }
-  afterEach(() => http.verify());
+  afterEach(() => { http.verify(); clearSessions(); });
 
   it('lists the students who left with what, when, why and who recorded it, and filters by year', () => {
     open([LEAVER('S1'), LEAVER('S2', { outcome: 'TRANSFERRED_OUT', overridden: true, yearName: '2025-26' }), LEAVER('S3', { recordedBy: null })]);
@@ -125,12 +128,46 @@ describe('LeavingComponent', () => {
     expect(q('[data-correct-btn]')).toBeNull();
   });
 
-  it('only the School Admin and the Principal open the leaving and section pages', () => {
-    for (const path of ['/student-leaving', '/section-change']) {
+  it('School Admin, Principal and Admission Staff open Student Leaving; Change Section is the same three roles', () => {
+    for (const r of ['School Admin', 'Principal', 'Admission Staff']) expect(canAccess('/student-leaving', [r])).toBe(true);
+    for (const r of ['Teacher', 'Accountant', 'Student', 'Guardian', 'Super Admin', 'Store Keeper']) expect(canAccess('/student-leaving', [r])).toBe(false);
+    for (const path of ['/section-change']) {
       expect(canAccess(path, ['School Admin'])).toBe(true);
       expect(canAccess(path, ['Principal'])).toBe(true);
-      for (const r of ['Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian', 'Super Admin', 'Store Keeper']) expect(canAccess(path, [r])).toBe(false);
+      expect(canAccess(path, ['Admission Staff'])).toBe(true);
+      for (const r of ['Teacher', 'Accountant', 'Student', 'Guardian', 'Super Admin', 'Store Keeper']) expect(canAccess(path, [r])).toBe(false);
     }
+  });
+
+  describe('Admission Staff', () => {
+    it('can check and record a student who owes nothing', async () => {
+      open([], ['Admission Staff']);
+      pick('[data-student]', 'S1');
+      q<HTMLButtonElement>('[data-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK()));
+      fixture.detectChanges();
+      expect(q('[data-dues-locked]')).toBeNull();
+      expect(q('[data-override]')).toBeNull();
+      type('[data-reason]', 'Family moved away');
+      expect(q<HTMLButtonElement>('[data-record-btn] button')?.disabled).toBe(false);
+    });
+
+    it('cannot record over unpaid dues: no override box, a plain explanation, and the record button stays off', () => {
+      open([], ['Admission Staff']);
+      pick('[data-student]', 'S1');
+      q<HTMLButtonElement>('[data-check-btn] button')!.click();
+      http.expectOne((r) => r.url === `${API}/api/StudentLeaving/check`).flush(env(CHECK({ requiresOverride: true, outstanding: 4000 })));
+      fixture.detectChanges();
+      expect(q('[data-dues-locked]')?.textContent).toContain('Only a School Admin or a Principal');
+      expect(q('[data-override]')).toBeNull();
+      type('[data-reason]', 'Family moved away');
+      expect(q<HTMLButtonElement>('[data-record-btn] button')?.disabled).toBe(true);
+    });
+
+    it('is not offered the Transfer Certificates button (that page is School Admin / Principal only)', () => {
+      open([], ['Admission Staff']);
+      expect(root().querySelector('a[href="/transfer-certificates"]')).toBeNull();
+    });
   });
 
   describe('polish', () => {

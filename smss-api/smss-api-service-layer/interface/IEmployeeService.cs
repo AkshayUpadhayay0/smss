@@ -5,7 +5,8 @@ namespace smss_api_service_layer.@interface
     // schoolId is the caller's own school from the token; null / empty answers 400.
     public interface IEmployeeService
     {
-        Task<ApiResponse<EmployeeLookupsDto>> GetLookupsAsync(string? schoolId, CancellationToken ct);
+        /// <param name="withoutProtectedRoles">True for an Admission Staff caller: School Admin, Principal and Accountant are left out of the assignable roles.</param>
+        Task<ApiResponse<EmployeeLookupsDto>> GetLookupsAsync(string? schoolId, CancellationToken ct, bool withoutProtectedRoles = false);
         Task<ApiResponse<EmployeePagedDto>> ListAsync(string? schoolId, string? search, long? designationId, long? departmentId, long? employmentStatusId,
             string? employeeType, string? status, int page, int pageSize, CancellationToken ct);
         Task<ApiResponse<EmployeeDto>> GetAsync(string? schoolId, string employeeId, CancellationToken ct);
@@ -25,6 +26,7 @@ namespace smss_api_service_layer.@interface
         Task<(ApiResponse<EmployeeDocumentDto>? Failure, Stream? Content, string? ContentType, string? FileName)> OpenDocumentAsync(string? schoolId, string employeeId, long documentId, CancellationToken ct);
         Task<ApiResponse<EmployeeDocumentDto>> RemoveDocumentAsync(string? schoolId, string employeeId, long documentId, CancellationToken ct);
 
-        Task<ApiResponse<EmployeeLoginCreatedDto>> CreateLoginAsync(string? schoolId, string employeeId, CreateEmployeeLoginRequest req, CancellationToken ct);
+        /// <param name="withoutProtectedRoles">True for an Admission Staff caller: asking for School Admin, Principal or Accountant is refused (403).</param>
+        Task<ApiResponse<EmployeeLoginCreatedDto>> CreateLoginAsync(string? schoolId, string employeeId, CreateEmployeeLoginRequest req, CancellationToken ct, bool withoutProtectedRoles = false);
     }
 }

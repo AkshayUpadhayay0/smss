@@ -57,7 +57,7 @@
         </dl>
       </app-card>
 
-      @if (!financeLocked()) {
+      @if (!financeLocked() && auth.isSchoolAdmin()) {
         <app-salary-card [employeeId]="e.employeeId" />
       }
 
@@ -85,7 +85,7 @@
             <div><dt>Roles</dt><dd>{{ e.loginRoles.join(', ') || '—' }}</dd></div>
           </dl>
           <p class="note small">The password cannot be viewed again. Roles decide what this person can do; the designation is only a job title.</p>
-          @if (!isOwnLogin()) {
+          @if (!isOwnLogin() && auth.isSchoolAdmin()) {
             <div class="login-empty">
               <app-button variant="secondary" [disabled]="!isActive()" (click)="resetOpen.set(true)"><app-icon name="lock" [size]="16" />Reset Password</app-button>
             </div>

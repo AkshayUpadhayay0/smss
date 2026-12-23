@@ -385,12 +385,12 @@ namespace smss_api_tests
         public static IEnumerable<object[]> RoleCases() => Fake.AllRoles.Concat(new[] { "Driver" }).Select(r => new object[] { r });
 
         [Theory, MemberData(nameof(RoleCases))]
-        public async Task Only_the_School_Admin_and_the_Principal_may_preview_a_promotion(string role)
+        public async Task Only_the_School_Admin_Principal_and_Admission_Staff_may_preview_a_promotion(string role)
         {
             var svc = Fake.Of<IPromotionService>();
             var c = Fake.WithUser(new PromotionController(svc), Fake.User("S", 5, role));
             var code = Fake.Code(await c.Preview(new PromotionPreviewRequest { SourceYearId = 1, TargetYearId = 2, ClassId = 3 }, default));
-            var allowed = role is "School Admin" or "Principal";
+            var allowed = role is "School Admin" or "Principal" or "Admission Staff";
             Assert.Equal(!allowed, code == 403);
             Assert.Equal(allowed, Fake.ProxyOf(svc).Calls.Contains("PreviewAsync"));
         }

@@ -16,8 +16,8 @@ describe('visibleNav: Students group', () => {
     expect(childLabels([ROLES.TEACHER])).toEqual(['My Students', 'Student Leave', 'Fee Status']);
   });
 
-  it('Admission Staff see the Students group: Admissions, Add Existing Student, Import Students - and nothing else of it', () => {
-    expect(childLabels([ROLES.ADMISSION_STAFF])).toEqual(['Admissions', 'Add Existing Student', 'Import Students']);
+  it('Admission Staff see the Students group: Admissions, Add Existing Student, Import Students, Student Login, Guardian Login - and nothing else of it', () => {
+    expect(childLabels([ROLES.ADMISSION_STAFF])).toEqual(['Admissions', 'Add Existing Student', 'Import Students', 'Student Login', 'Guardian Login']);
   });
 
   it('a role that would see one child gets it as a flat item (Principal -> Admissions)', () => {

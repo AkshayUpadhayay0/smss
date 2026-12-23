@@ -31,7 +31,7 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------------------------------------------------------- lookups
-        public async Task<ApiResponse<EmployeeLookupsDto>> GetLookupsAsync(string? schoolId, CancellationToken ct)
+        public async Task<ApiResponse<EmployeeLookupsDto>> GetLookupsAsync(string? schoolId, CancellationToken ct, bool withoutProtectedRoles = false)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<EmployeeLookupsDto>(400, TenantMessages.NoSchool, null);
             try
@@ -50,6 +50,7 @@ namespace smss_api_service_layer.service
                     DocumentTypes = (await _repo.GetEmployeeDocumentTypesAsync(schoolId, activeId.Value, ct))
                         .Select(t => new EmployeeDocumentTypeDto { Id = t.Id, Name = t.Name, Code = t.Code, IsRequired = t.IsRequired }).ToList(),
                     AssignableRoles = (await _repo.GetAssignableRolesAsync(activeId.Value, RoleCodes.AssignableToEmployees, ct))
+                        .Where(r => !withoutProtectedRoles || !RoleNames.ProtectedFromAdmissionStaff.Contains(r.RoleName))
                         .Select(r => new AssignableRoleDto { RoleId = r.RoleId, RoleName = r.RoleName, Description = r.Description }).ToList()
                 });
             }
@@ -412,7 +413,7 @@ namespace smss_api_service_layer.service
         /// Same shape as the student create-login: the login id is the employee's own id, a temporary password is generated and returned ONCE (only its
         /// hash is stored) and emailed when there is an address. Unlike the student version the caller chooses the roles, and the password is random.
         /// </summary>
-        public async Task<ApiResponse<EmployeeLoginCreatedDto>> CreateLoginAsync(string? schoolId, string employeeId, CreateEmployeeLoginRequest req, CancellationToken ct)
+        public async Task<ApiResponse<EmployeeLoginCreatedDto>> CreateLoginAsync(string? schoolId, string employeeId, CreateEmployeeLoginRequest req, CancellationToken ct, bool withoutProtectedRoles = false)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<EmployeeLoginCreatedDto>(400, TenantMessages.NoSchool, null);
             try
@@ -441,6 +442,8 @@ namespace smss_api_service_layer.service
                 var roles = await _repo.GetRolesByIdsAsync(wanted, ct);
                 var bad = wanted.Where(id => roles.All(r => r.RoleId != id) || roles.First(r => r.RoleId == id) is var r && (r.StatusId != activeId || !RoleCodes.AssignableToEmployees.Contains(r.RoleCode))).ToList();
                 if (bad.Count > 0) return Result<EmployeeLoginCreatedDto>(400, "One or more of the selected roles can't be assigned.", null);
+                if (withoutProtectedRoles && roles.Any(r => RoleCodes.ProtectedFromAdmissionStaff.Contains(r.RoleCode)))
+                    return Result<EmployeeLoginCreatedDto>(403, "Only a School Admin can give the School Admin, Principal or Accountant role.", null);
 
                 var tempPassword = PasswordHelper.GenerateTemporaryPassword();
                 var displayName = FullName(employee);

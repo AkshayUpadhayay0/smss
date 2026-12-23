@@ -164,10 +164,11 @@ describe('PromotionComponent', () => {
     expect(root().querySelector('[data-failed]')).not.toBeNull();
   });
 
-  it('only the School Admin and the Principal may open the page', () => {
+  it('only the School Admin, the Principal and Admission Staff may open the page', () => {
     expect(canAccess('/promotion', ['School Admin'])).toBe(true);
     expect(canAccess('/promotion', ['Principal'])).toBe(true);
-    for (const r of ['Super Admin', 'Teacher', 'Accountant', 'Admission Staff', 'Student', 'Guardian']) expect(canAccess('/promotion', [r])).toBe(false);
+    expect(canAccess('/promotion', ['Admission Staff'])).toBe(true);
+    for (const r of ['Super Admin', 'Teacher', 'Accountant', 'Student', 'Guardian']) expect(canAccess('/promotion', [r])).toBe(false);
   });
 
   describe('polish', () => {

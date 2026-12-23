@@ -39,6 +39,9 @@ namespace smss_api_service_layer.helper
 
         public static IReadOnlyCollection<string> AssignableToEmployees { get; } = EmployeeAllowList.Except(NeverForEmployees).ToArray();
 
+        /// <summary>Roles an Admission Staff login may never grant (create-login) nor read or change the login / record of (22-23 Dec 2026): they run the school or touch its money, so handing them out would be a privilege-escalation path.</summary>
+        public static IReadOnlyCollection<string> ProtectedFromAdmissionStaff { get; } = new[] { SchoolAdmin, Principal, Accountant };
+
         /// <summary>The roles a DRIVER login may carry (an allow-list by role_code). SUPER_ADMIN, STUDENT and GUARDIAN are excluded by construction, and so is every staff role.</summary>
         public static IReadOnlyCollection<string> AssignableToDrivers { get; } = new[] { Driver }.Except(new[] { SuperAdmin, Student, Guardian }).ToArray();
     }
@@ -66,6 +69,8 @@ namespace smss_api_service_layer.helper
         public const string Student = "Student";
         public const string Guardian = "Guardian";
         public const string Driver = "Driver";
+        /// <summary>The same protected roles as RoleCodes.ProtectedFromAdmissionStaff, by name (what the token and the Staff Login rows carry).</summary>
+        public static readonly string[] ProtectedFromAdmissionStaff = { SchoolAdmin, Principal, Accountant };
     }
     public static class PaymentStatuses
     {

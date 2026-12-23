@@ -1,6 +1,8 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FEATURES } from '../../../../core/config/features';
 import { FeatureService } from '../../../../core/services/feature.service';
+import { ROLES } from '../../../../core/config/route-roles';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +30,7 @@ export function todayText(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Student leaving" subtitle="Record a student who left or was transferred out, correct a mistake, and see who has left" icon="log-out" [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: 'Student leaving' }]">
-      @if (!certificatesLocked()) {
+      @if (!certificatesLocked() && canOverrideDues()) {
         <a routerLink="/transfer-certificates"><app-button variant="secondary">Transfer certificates</app-button></a>
       }
     </app-page-header>
@@ -48,7 +50,10 @@ export function todayText(): string {
           <p><strong>{{ c.studentName }}</strong> ({{ c.studentId }}) · {{ c.className }} {{ c.sectionName }} · {{ c.yearName }}</p>
           @if (c.blockers.length) { <ul class="issue" data-blockers>@for (b of c.blockers; track b) { <li>{{ b }}</li> }</ul> }
           @if (c.canRecord) {
-            @if (c.requiresOverride) {
+            @if (c.requiresOverride && !canOverrideDues()) {
+              <p class="issue" data-dues-locked>Unpaid dues up to the leaving date: {{ c.outstanding | currency: 'INR' : 'symbol' : '1.0-0' }}. Only a School Admin or a Principal can record a leaving with dues unpaid. Ask them, or clear the dues first.</p>
+            }
+            @if (c.requiresOverride && canOverrideDues()) {
               <p class="issue" data-dues>Unpaid dues up to the leaving date: {{ c.outstanding | currency: 'INR' : 'symbol' : '1.0-0' }}. They stay owed. To record the leaving anyway, tick the box and give a reason.</p>
               <label class="check"><input type="checkbox" data-override [checked]="overrideDues()" (change)="overrideDues.set($any($event.target).checked)" /> Record anyway</label>
               <app-textarea class="wide" label="Reason for overriding (at least 10 characters)" data-override-reason [rows]="2" [maxLength]="500" [ngModel]="overrideReason()" (ngModelChange)="overrideReason.set($event)" />
@@ -139,6 +144,9 @@ export function todayText(): string {
 export class LeavingComponent implements OnInit {
   private readonly api = inject(StudentLeavingService);
   private readonly features = inject(FeatureService);
+  private readonly auth = inject(AuthService);
+  /** School Admin or Principal: they may record a leaving over unpaid dues (the API re-checks) and open Transfer Certificates. Admission Staff can record only when nothing is owed. */
+  protected readonly canOverrideDues = computed(() => this.auth.currentUserRoles().some((r) => [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL].some((a) => a.toLowerCase() === r.trim().toLowerCase())));
   protected readonly certificatesLocked = computed(() => this.features.isLocked(FEATURES.TRANSFER_CERTIFICATES));
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
@@ -181,6 +189,7 @@ export class LeavingComponent implements OnInit {
   /** Why "Record leaving" is disabled, in words. */
   protected recordBlocked(c: LeavingCheck): boolean { return this.busy() || !!this.recordHint(c); }
   protected recordHint(c: LeavingCheck): string {
+    if (c.requiresOverride && !this.canOverrideDues()) return 'Unpaid dues: a School Admin or a Principal must record this leaving.';
     if (c.requiresOverride && !this.overrideDues()) return 'Tick "Record anyway" to go on with the dues unpaid.';
     if (c.requiresOverride && this.overrideReason().trim().length < 10) return 'Give a reason for overriding of at least 10 characters.';
     if (!this.reason().trim()) return 'Give a reason for leaving.';

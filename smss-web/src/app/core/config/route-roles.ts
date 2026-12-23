@@ -54,8 +54,9 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   // Bringing students in without an application (Add Existing Student, Excel import): School Admin and Admission Staff (the API re-checks: CanOnboardStudents). Not the Principal.
   '/students/onboard-existing': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
   '/students/import': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
-  '/students/student-logins': [ROLES.SCHOOL_ADMIN],
-  '/students/guardian-logins': [ROLES.SCHOOL_ADMIN],
+  // Student / Guardian login screens: School Admin and Admission Staff (the API re-checks: CanManageEmployees). Resetting a password stays School Admin only.
+  '/students/student-logins': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/students/guardian-logins': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
   // A Teacher's own students (read-only; the API scopes them to the sections they are class teacher of or teach in)
   '/my-students': [ROLES.TEACHER],
   '/my-students/:studentId': [ROLES.TEACHER],
@@ -65,14 +66,14 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/student-documents': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
   // Parents whose WhatsApp number or email is still missing: School Admin, Principal and Admission Staff edit them (the API re-checks).
   '/parent-details': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
-  // Promotion of students into a later year (preview; the run comes next): School Admin and Principal only (the API re-checks).
-  '/promotion': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
-  '/promotion/pending': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
-  // Transfer certificates (Stage 8b): School Admin and Principal issue, download, duplicate and void (the API re-checks).
-  '/transfer-certificates': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
+  // Promotion, transfer certificates and the mid-year section change: School Admin, Principal and Admission Staff (23 Dec 2026; the API re-checks: CanHandleStudentRecords).
+  '/promotion': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
+  '/promotion/pending': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
+  '/transfer-certificates': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
   // Student leaving (record, correct, list) and the mid-year section change (Stage 8a / 8c): School Admin and Principal only (the API re-checks).
-  '/student-leaving': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
-  '/section-change': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
+  // Recording a student leaving: School Admin, Principal and Admission Staff (the API re-checks: CanRecordLeaving). Leaving with unpaid dues stays School Admin / Principal (see the page and the API).
+  '/student-leaving': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
+  '/section-change': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.ADMISSION_STAFF],
   // Parent records that share a mobile number, and the merge: School Admin and Principal only (the API re-checks).
   '/duplicate-parents': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   // Admission applications: School Admin, Principal and Admission Staff add, edit, confirm and reject them (the API re-checks).
@@ -163,11 +164,12 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/finance/transactions': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
   '/finance/cash-book': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT],
 
-  '/employees': [ROLES.SCHOOL_ADMIN],
-  '/employees/new': [ROLES.SCHOOL_ADMIN],
-  '/employees/staff-logins': [ROLES.SCHOOL_ADMIN],
-  '/employees/:employeeId': [ROLES.SCHOOL_ADMIN],
-  '/employees/:employeeId/edit': [ROLES.SCHOOL_ADMIN],
+  // Employees: School Admin, and Admission Staff (23 Dec 2026) without salaries and without the School Admin / Principal / Accountant roles (the API re-checks: CanManageEmployees).
+  '/employees': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/employees/new': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/employees/staff-logins': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/employees/:employeeId': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/employees/:employeeId/edit': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
   // Transport (areas, vehicles, drivers): the School Admin manages; the Principal reads (the screens hide every write button; the API enforces the same).
   '/transport/live': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/transport/areas': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],

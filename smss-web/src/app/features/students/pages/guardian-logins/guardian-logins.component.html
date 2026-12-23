@@ -23,7 +23,9 @@
         @if (!row.passwordSet) {
           <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" (click)="resend(row)"><app-icon name="mail" [size]="14" />Send link again</app-button>
         }
-        <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+        @if (canReset()) {
+          <app-button variant="secondary" size="sm" [disabled]="!row.isActive || busyId() === row.guardianId" [title]="row.isActive ? '' : 'This login is inactive'" (click)="resetTarget.set(row)"><app-icon name="lock" [size]="14" />Reset Password</app-button>
+        }
       }
     </ng-template>
   </app-table>
