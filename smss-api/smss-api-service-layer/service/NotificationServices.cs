@@ -10,7 +10,7 @@ namespace smss_api_service_layer.service
     /// <summary>Validation shared by the notification endpoints (the server is the authority).</summary>
     public static class NotificationRules
     {
-        public const int MaxLogDays = 92, MaxLogRows = 500, DefaultLogDays = 7, MaxGraceDays = 30;
+        public const int MaxLogDays = 92, MaxLogRows = 500, DefaultLogDays = 7, MaxGraceDays = 30, MaxFeeDueDay = 28;
 
         public static string? NormalizePlatform(string? value)
         {
@@ -94,6 +94,14 @@ namespace smss_api_service_layer.service
                 return Reply<NotificationSettingsDto>(400, "The send time must look like 09:00 (24-hour, India time).", null);
             if (request.FeeReminderGraceDays is < 0 or > NotificationRules.MaxGraceDays)
                 return Reply<NotificationSettingsDto>(400, $"Grace days must be between 0 and {NotificationRules.MaxGraceDays}.", null);
+            TimeOnly absentTime = default;
+            if (request.AbsentAlertSendTime != null && !NotificationRules.TryParseSendTime(request.AbsentAlertSendTime, out absentTime))
+                return Reply<NotificationSettingsDto>(400, "The absence notice time must look like 11:00 (24-hour, India time).", null);
+            if (request.FeeDueAlertDay is { } dueDay and (< 1 or > NotificationRules.MaxFeeDueDay))
+                return Reply<NotificationSettingsDto>(400, $"The fee notice day must be between 1 and {NotificationRules.MaxFeeDueDay} (every month has these days).", null);
+            TimeOnly dueTime = default;
+            if (request.FeeDueAlertSendTime != null && !NotificationRules.TryParseSendTime(request.FeeDueAlertSendTime, out dueTime))
+                return Reply<NotificationSettingsDto>(400, "The fee notice time must look like 10:00 (24-hour, India time).", null);
             try
             {
                 var row = await _repo.GetSettingsForUpdateAsync(schoolId, ct);
@@ -106,6 +114,11 @@ namespace smss_api_service_layer.service
                 row.FeeReminderEnabled = request.FeeReminderEnabled;
                 row.FeeReminderSendTime = sendTime;
                 row.FeeReminderGraceDays = (short)request.FeeReminderGraceDays;
+                if (request.AbsentAlertEnabled is { } absentOn) row.AbsentAlertEnabled = absentOn;
+                if (request.AbsentAlertSendTime != null) row.AbsentAlertSendTime = absentTime;
+                if (request.FeeDueAlertEnabled is { } dueOn) row.FeeDueAlertEnabled = dueOn;
+                if (request.FeeDueAlertDay is { } day) row.FeeDueAlertDay = (short)day;
+                if (request.FeeDueAlertSendTime != null) row.FeeDueAlertSendTime = dueTime;
                 row.UpdatedBy = callerUserId;
                 row.UpdatedAt = now;
                 await _repo.SaveChangesAsync(ct);
@@ -121,7 +134,14 @@ namespace smss_api_service_layer.service
                 FeeReminderEnabled = r.FeeReminderEnabled,
                 FeeReminderSendTime = r.FeeReminderSendTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                 FeeReminderGraceDays = r.FeeReminderGraceDays,
-                LastFeeReminderRunDate = r.LastFeeReminderRunDate
+                LastFeeReminderRunDate = r.LastFeeReminderRunDate,
+                AbsentAlertEnabled = r.AbsentAlertEnabled,
+                AbsentAlertSendTime = r.AbsentAlertSendTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                LastAbsentAlertRunDate = r.LastAbsentAlertRunDate,
+                FeeDueAlertEnabled = r.FeeDueAlertEnabled,
+                FeeDueAlertDay = r.FeeDueAlertDay,
+                FeeDueAlertSendTime = r.FeeDueAlertSendTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                LastFeeDueAlertRunMonth = r.LastFeeDueAlertRunMonth
             };
 
         private ApiResponse<T> Error<T>(Exception ex, string action)

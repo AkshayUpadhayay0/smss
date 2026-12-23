@@ -87,6 +87,19 @@ Do **not** set `Bootstrap__Enabled=true` except for the moment you create the ve
 | `AllowedHosts` | recommended | no |
 | `WhatsApp__*` and `ParentAccounts__*` (every key is in "WhatsApp and parent accounts" below) | only to turn real WhatsApp sending on; **not needed for the API to start**: the default is the log-only sender | AccessToken, AppSecret, WebhookVerifyToken: **yes** |
 
+## Two more values that must never be in a tracked file (23 Dec 2026)
+
+`Email:SenderAppPassword` (in `appsettings.json`) and `TempPasswords:EncryptionKey` (in `appsettings.Development.json`) are now empty strings in the repository. A test (`TrackedConfigHasNoSecretsTests`) fails the build if either gets a value again. **The old values are in git history** (history was not rewritten): treat the Gmail app password as exposed and **replace it** (create a new app password in the Google account, set it as below, delete the old one). The encryption key only protects the "view temporary password" copies; rotate it too if the repository was ever shared (see "Rotating the key").
+
+| Setting | What it is | Local development (user-secrets) | Server (environment variable) |
+|---|---|---|---|
+| `Email:SenderAppPassword` | The Gmail app password the API sends e-mail with. Empty = e-mails fail (logged, never block the main action). | `dotnet user-secrets set "Email:SenderAppPassword" "THE_APP_PASSWORD" --project smss-api/smss-api` | `Email__SenderAppPassword` |
+| `TempPasswords:EncryptionKey` | A base64 string of exactly **32 random bytes** (AES-256-GCM). Empty or invalid = the vault is OFF: no temporary password is stored and the Staff Login screen cannot show one (login itself is unaffected). | `dotnet user-secrets set "TempPasswords:EncryptionKey" "BASE64_32_BYTES" --project smss-api/smss-api` | `TempPasswords__EncryptionKey` |
+
+Make a key (PowerShell): `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`. Use a DIFFERENT key on the server than on a developer machine, and keep the server's key with the database backups' secrets, not in the repository. User-secrets only load when `ASPNETCORE_ENVIRONMENT` is `Development`; on a server set the environment variables.
+
+**Rotating the key:** nothing breaks and nobody is locked out (the login hash is the real credential). Temporary-password copies made with the OLD key can no longer be revealed, so "View password" is empty for staff who have not signed in yet: reset their password from the admin screen (it stores a new copy under the new key). A person who sets their own password has no copy anyway.
+
 ## Public school registration and the visitor's address (11 Dec 2026)
 
 Needs script 40. Settings (committed defaults are safe): `SchoolRegistration:CodeExpiryMinutes` 10, `MaxCodeAttempts` 5, `ResendCooldownSeconds` 60, `MaxSendsPerRequest` 3,
@@ -122,6 +135,12 @@ Everything is **off or empty in the committed file**; with the defaults nothing 
 | `WhatsApp:TimeoutSeconds` | no | `15` | How long one call to Meta may take (1 to 60). |
 | `WhatsApp:TemplateParentAccountReady`, `…ParentChildAdded`, `…ParentLoginHelp`, `…ParentStudentLoginReady` | no | `parent_account_ready`, `parent_child_added`, `parent_login_help`, `parent_student_login_ready` | The template names as approved by Meta. Change only if Meta made you use another name. Texts and variables: `Docs/whatsapp-templates.md`. |
 | `WhatsApp:TemplateSchoolRegistered` | no | `school_welcome` | The approved name of the welcome message sent to a newly registered school's WhatsApp number (purpose `SCHOOL_REGISTERED`; school name and school id only, never a password). |
+| `WhatsApp:TemplateStudentReady`, `…ParentStudentAbsent`, `…ParentFeeDue` | no | `student_ready`, `parent_student_absent`, `parent_fee_due` | The approved Meta names of the three parent-notice templates (texts: `Docs/whatsapp-templates.md`). **Note:** `WhatsApp:TemplateParentStudentLoginReady` is `student_ready` in the committed appsettings; see the stage A report before the admission message is built. |
+| `ParentNotices:Enabled` | no | `false` | The GLOBAL switch of the automatic parent notices (absence today; fee due; admission). `false` = the job does nothing, whatever a school chose. Each school also switches each notice on itself (School Admin, Notification settings: absence messages with a time; fee due messages with a day of the month 1 to 28 and a time; all default off). The same switch, tick and attempt settings serve both notices. Nothing leaves the server unless `WhatsApp:Enabled` is true and `WhatsApp:Sender` is `Cloud`. |
+| `ParentNotices:TickMinutes` | no | `5` | How often the job looks for work (1 to 60). A school's send time is a time of day; this is only how late after it a message can go. |
+| `ParentNotices:MaxAttempts` | no | `3` | Tries per notice (the first send plus retries of a FAILED one; a FAILED row is retried at later ticks). |
+| `ParentNotices:MaxPerSchoolPerTick` | no | `500` | Most notices one school gets handled per tick; the rest follow at the next tick. |
+| `ParentAccounts:Channels:ABSENT_ALERT` (also `STUDENT_ADMITTED`, `FEE_DUE_ALERT`) | no | not set | Same switch as for the other purposes: `EMAIL` here turns the WhatsApp notice off (logged `SKIPPED / CHANNEL_OFF`). These notices have no email text. |
 | `ParentAccounts:SetPasswordLinkHours` | no | `72` | How long a set-password link works. Single use. |
 | `ParentAccounts:ResetLinkMinutes` | no | `60` | How long a reset link works. Single use. |
 | `ParentAccounts:ResendLimitPer24Hours` | no | `3` | Resends per guardian and purpose in 24 hours (enforced in stage 6b). |

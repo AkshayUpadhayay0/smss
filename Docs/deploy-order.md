@@ -54,6 +54,8 @@ Run each with `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f Docs/<file
 | 38 | `smss-feature-lock-RUN-ME.sql` (take a pg_dump first) | 37 | **yes** (told 10 Dec 2026) | per-school feature lock: `lut_features`, `tb_school_features`, `tb_school_feature_audit`; every school that exists at the first run is granted all seven (10 Dec 2026, branch `10Dec`) |
 | 39 | `smss-feature-lock-modules-RUN-ME.sql` (take a pg_dump first) | 38 | **no** (scratch only so far) | every school module lockable: `tb_school_features.is_enabled` (a school row forces open or locked), `lut_features.feature_area`, 13 more features open by default, audit action RESET (10 Dec 2026, branch `10Dec`) |
 | 40 | `smss-school-registration-requests-RUN-ME.sql` (take a pg_dump first) | none beyond the base tables | **no** (scratch only so far) | self-service school registration: `tb_school_registration_requests` (11 Dec 2026, branch `11_Dec_landing`) |
+| 41 | `smss-parent-alerts-b-RUN-ME.sql` (take a pg_dump first) | 6 (push notifications), 26 | **no** (scratch only so far) | parent notices stage B, absence today: three `absent_alert_*` columns on `tb_school_notification_settings` (all off) and `tb_parent_alert_log` with its UNIQUE (student, type, period) key (23 Dec 2026) |
+| 42 | `smss-parent-alerts-c-RUN-ME.sql` (take a pg_dump first) | 41 | **no** (scratch only so far) | parent notices stage C, fee due this month: four `fee_due_alert_*` columns on `tb_school_notification_settings` (all off; day CHECK 1 to 28) (23 Dec 2026) |
 
 Script 40 was added on 11 Dec 2026; it was run twice on a scratch template (the second run says ALREADY MIGRATED). It only adds one platform table. Run it before the API build that contains the public registration form.
 

@@ -74,8 +74,41 @@ Status: for the owner to submit. Written 26 Nov 2026 with stage 6a. Nothing is s
 - **Button:** **Call to action → Visit website → Static**. Text `Sign in`. URL `https://smss-erp.digital/login` (no variable, so the code sends no button parameter).
 - **Sample values for Meta's review:** `Green Valley School`, `GVSC261013001`
 
-## 6. Fee reminder (later — not part of 6a, do not submit yet)
-- Name will be `parent_fee_reminder`, Utility. One neutral message per guardian per day, no amount and no child name in the part shown on the lock screen. The text and variables will be written when the fee-reminder stage is designed.
+## 6. `student_ready`  (admission confirmed: parent notices, stage A)
+- **Category:** Utility  **Language:** English (en)  **Status at Meta:** APPROVED (read from the WhatsApp Business Account on 23 Dec 2026)
+- **Sent when:** an admission is confirmed, to the student's PRIMARY guardian only (stage A; not built yet when this was written). Purpose in the delivery log: `STUDENT_ADMITTED`. Off by default (`ParentNotices:StudentReady:Enabled`).
+- **Overlap:** the same guardian already receives `parent_account_ready` or `parent_child_added` at the same moment. Default `ParentNotices:StudentReady:WhenAccountMessageSent` = `Skip`, so no parent gets two messages for one event.
+- **Text:** exactly as approved by Meta. It has NO parent name and NO button.
+- **Body:**
+  ```
+  Hello!
+  We are pleased to inform you that {{1}} has been successfully enrolled in {{2}}.
+  Student ID: {{3}}
+
+  Welcome aboard! Thank you for choosing us.
+  ```
+- **Variables:** `{{1}}` student's name · `{{2}}` school name · `{{3}}` the student id
+
+## 7. `parent_student_absent`  (parent notices, stage B)
+- **Category:** Utility  **Language:** English (en)  **Status at Meta:** APPROVED (read on 23 Dec 2026)
+- **Sent when:** a student is marked Absent TODAY (India date), to the primary guardian only, after the school's send time (default 11:00). Off by default twice: `ParentNotices:Enabled` and the School Admin's own switch (Notification settings). One message per student per date (database unique key on `tb_parent_alert_log`). A student with an Approved leave covering the date is skipped. Purpose in the delivery log: `ABSENT_ALERT`.
+- **Text:** exactly as approved by Meta. No button.
+- **Body:**
+  ```
+  Hello {{1}}, {{2}} was marked absent at {{3}} on {{4}}. If you think this is incorrect, please contact the school office.
+  ```
+- **Variables:** `{{1}}` parent's name · `{{2}}` student's name · `{{3}}` school name · `{{4}}` the date, written `dd MMM yyyy` (for example `23 Dec 2026`)
+
+## 8. `parent_fee_due`  (parent notices, stage C)
+- **Category:** Utility  **Language:** English (en)  **Status at Meta:** APPROVED (read on 23 Dec 2026)
+- **Sent when:** the school's chosen day of the month (1 to 28, from the send time; a missed day is made up later in the month), to the primary guardian only, of a student who has an unpaid installment DUE IN THE SEND MONTH (a student whose only dues are older is not messaged: the push reminder covers them). One message per student per month (database unique key on `tb_parent_alert_log`, `period_key` = the first of the month). Purpose: `FEE_DUE_ALERT`. Off by default twice: `ParentNotices:Enabled` and the School Admin's own switch.
+- **Amounts:** `{{5}}` is the total still owed on every unpaid installment of the current academic year due on or before the end of the send month (arrears included), plus what the student still owes from earlier academic years; late fee is not included. `{{6}}` is the latest due date among this month's unpaid installments.
+- **Text:** exactly as approved by Meta. No button.
+- **Body:**
+  ```
+  Hello {{1}}, the fee for {{2}} at {{3}} for {{4}} is due. Amount due is Rs {{5}} and the last date is {{6}}. If you have already paid, please ignore this message.
+  ```
+- **Variables:** `{{1}}` parent's name · `{{2}}` student's name · `{{3}}` school name · `{{4}}` the month (for example `December 2026`) · `{{5}}` the amount without a symbol (`12500`, or `12500.50` when there are paise) · `{{6}}` the last date, `dd MMM yyyy`
 
 ---
 
@@ -87,6 +120,9 @@ Status: for the owner to submit. Written 26 Nov 2026 with stage 6a. Nothing is s
 | `parent_login_help` | `RESET_PASSWORD` | 6b (forgot id or password) |
 | `parent_student_login_ready` | `STUDENT_LOGIN` | 6b (student login by link) |
 | `school_welcome` | `SCHOOL_REGISTERED` | school registration (`SchoolWelcomeNotifier`, queued after the school is saved) |
+| `student_ready` | `STUDENT_ADMITTED` | parent notices stage A (not built yet) |
+| `parent_student_absent` | `ABSENT_ALERT` | parent notices stage B (`ParentAlertService`, `ParentAlertsHostedService`) |
+| `parent_fee_due` | `FEE_DUE_ALERT` | parent notices stage C (`ParentAlertService`, `ParentAlertsHostedService`) |
 
 In stage 6a the sender, the templates' variable builders, the delivery log and the webhook exist and are tested. Stage 6b uses the four parent templates; `school_welcome` is sent by school registration.
 

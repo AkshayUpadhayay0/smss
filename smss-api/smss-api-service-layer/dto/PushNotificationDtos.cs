@@ -30,6 +30,19 @@ namespace smss_api_service_layer.dto
         public string FeeReminderSendTime { get; set; } = "09:00";
         public int FeeReminderGraceDays { get; set; }
         public DateOnly? LastFeeReminderRunDate { get; set; }
+        /// <summary>Parent notice: a WhatsApp message to the primary guardian of a student marked absent today. Off by default.</summary>
+        public bool AbsentAlertEnabled { get; set; }
+        /// <summary>HH:mm, India time (default 11:00).</summary>
+        public string AbsentAlertSendTime { get; set; } = "11:00";
+        public DateOnly? LastAbsentAlertRunDate { get; set; }
+        /// <summary>Parent notice: a WhatsApp message to the primary guardian of a student with an unpaid installment due this month. Off by default.</summary>
+        public bool FeeDueAlertEnabled { get; set; }
+        /// <summary>The day of the month, 1 to 28.</summary>
+        public int FeeDueAlertDay { get; set; } = 1;
+        /// <summary>HH:mm, India time (default 10:00).</summary>
+        public string FeeDueAlertSendTime { get; set; } = "10:00";
+        /// <summary>The first day of the last month whose full run finished.</summary>
+        public DateOnly? LastFeeDueAlertRunMonth { get; set; }
     }
 
     public class NotificationSettingsRequest
@@ -38,6 +51,16 @@ namespace smss_api_service_layer.dto
         /// <summary>HH:mm, India time.</summary>
         [Required] public string? FeeReminderSendTime { get; set; }
         public int FeeReminderGraceDays { get; set; }
+        /// <summary>Optional: left out (null) = unchanged, so an older client that only knows the fee reminder never switches a parent notice by accident.</summary>
+        public bool? AbsentAlertEnabled { get; set; }
+        /// <summary>Optional, HH:mm India time; null = unchanged.</summary>
+        public string? AbsentAlertSendTime { get; set; }
+        /// <summary>Optional: null = unchanged.</summary>
+        public bool? FeeDueAlertEnabled { get; set; }
+        /// <summary>Optional, 1 to 28; null = unchanged.</summary>
+        public int? FeeDueAlertDay { get; set; }
+        /// <summary>Optional, HH:mm India time; null = unchanged.</summary>
+        public string? FeeDueAlertSendTime { get; set; }
     }
 
     /// <summary>The dry run: who would be reminded today. Sends nothing, writes nothing.</summary>

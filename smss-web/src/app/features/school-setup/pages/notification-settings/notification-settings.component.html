@@ -57,6 +57,61 @@
           <p class="help">Last daily run: {{ last }}.</p>
         }
       </app-card>
+
+      <app-card title="Absence messages to parents (WhatsApp)">
+        <p class="lead">
+          When a student is marked absent today, the primary guardian gets one WhatsApp message after the time below. Students with an approved leave for the day are skipped, and so are
+          guardians without consent or a WhatsApp number. Each student is messaged at most once a day.
+        </p>
+        <label class="switch">
+          <input type="checkbox" role="switch" formControlName="absentAlertEnabled" />
+          <span class="track"></span>
+          <span class="text">{{ value().absentAlertEnabled ? 'Absence messages are on' : 'Absence messages are off' }}</span>
+        </label>
+        <div class="fields">
+          <app-input
+            label="Send time (India time)"
+            type="time"
+            formControlName="absentAlertSendTime"
+            [errorText]="err('absentAlertSendTime')"
+            helpText="24-hour clock, e.g. 11:00. Attendance marked after this time is sent at the next check."
+          />
+        </div>
+        @if (lastAbsentRunDate(); as last) {
+          <p class="help">Last daily run: {{ last }}.</p>
+        }
+      </app-card>
+
+      <app-card title="Fee due messages to parents (WhatsApp)">
+        <p class="lead">
+          Once a month, on the day below, the primary guardian of each student with an unpaid fee installment due in that month gets one WhatsApp message with the amount still owed (earlier dues
+          included, late fee not) and the last due date of the month. Students whose only dues are older are not messaged here. Each student is messaged at most once a month.
+        </p>
+        <label class="switch">
+          <input type="checkbox" role="switch" formControlName="feeDueAlertEnabled" />
+          <span class="track"></span>
+          <span class="text">{{ value().feeDueAlertEnabled ? 'Fee due messages are on' : 'Fee due messages are off' }}</span>
+        </label>
+        <div class="fields">
+          <app-input
+            label="Day of the month"
+            type="number"
+            formControlName="feeDueAlertDay"
+            [errorText]="err('feeDueAlertDay')"
+            [helpText]="'1 to ' + maxFeeDueDay + '. A day that was missed is made up on the next day the system is running.'"
+          />
+          <app-input
+            label="Send time (India time)"
+            type="time"
+            formControlName="feeDueAlertSendTime"
+            [errorText]="err('feeDueAlertSendTime')"
+            helpText="24-hour clock, e.g. 10:00."
+          />
+        </div>
+        @if (lastFeeDueRunMonth(); as last) {
+          <p class="help">Last monthly run: {{ last }}.</p>
+        }
+      </app-card>
     </form>
 
     <app-card title="Preview today">
