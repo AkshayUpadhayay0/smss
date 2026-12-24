@@ -62,6 +62,8 @@ namespace smss_api_service_layer.dto
         /// <summary>Fees received this month against the VIEWED year's installments (not total cash received: another year's installments paid this month are not here).</summary>
         public decimal FeeCollectedThisMonth { get; set; }
         public decimal FeeOutstandingThisMonth { get; set; }
+        /// <summary>The year-wide unpaid balance of the viewed year's installments (the Fee dashboard's "outstanding": total due minus total paid, never below 0), the same figure the Principal sees. Null when the year has no fee setup or it could not be read (the card says Unavailable, never 0).</summary>
+        public decimal? FeeOutstandingYear { get; set; }
         /// <summary>LATE FEE collected this month on installments of the viewed year (non-voided payments, without the tax on it). A separate figure: "Fees received" does not include it. Null when it could not be worked out (the client says Unavailable, never 0) or the year has no fee setup.</summary>
         public decimal? LateFeeCollectedThisMonth { get; set; }
 
@@ -87,6 +89,8 @@ namespace smss_api_service_layer.dto
         public int? StudentsWithPendingDocuments { get; set; }
         /// <summary>Primary guardians of active students still lacking a WhatsApp number or an email ("Parent details to complete"); null when it could not be worked out (the tile says Unavailable, never 0). Nothing is blocked by it.</summary>
         public int? ParentDetailsToComplete { get; set; }
+        /// <summary>Applications still open in the admission pipeline (submitted, under review or approved: not yet admitted, rejected or cancelled). Not year-bound. Null when it could not be read.</summary>
+        public int? PendingAdmissions { get; set; }
         public DashboardEmployeesDto Employees { get; set; } = new();
         /// <summary>Active vehicles. 0 = the school has no transport data: the client hides the card.</summary>
         public int ActiveVehicles { get; set; }

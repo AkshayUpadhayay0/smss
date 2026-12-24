@@ -22,6 +22,8 @@ namespace smss_api_service_layer.@interface
         Task<ApiResponse<PendingStudentDocumentsDto>> ListPendingAsync(string? schoolId, long? classId, long? sectionId, string? search, CancellationToken ct);
         /// <summary>How many students are missing at least one required document (the dashboard tiles).</summary>
         Task<ApiResponse<int>> CountPendingAsync(string? schoolId, CancellationToken ct);
+        /// <summary>The same count on the roster of ONE viewed academic year (the School Admin dashboard: the same students as its "Total students").</summary>
+        Task<ApiResponse<int>> CountPendingInYearAsync(string? schoolId, long academicYearId, CancellationToken ct);
         /// <summary>After an application is confirmed: copy its documents to the student. Never throws and never blocks the admission; returns how many were carried.</summary>
         Task<int> CarryOverFromApplicationAsync(string schoolId, long admissionId, string studentId, long? userId, CancellationToken ct);
     }

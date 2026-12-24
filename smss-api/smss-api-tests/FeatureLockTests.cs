@@ -71,6 +71,7 @@ namespace smss_api_tests
             (FeatureCodes.Students, "GuardiansController", "Duplicates MergePreview Merge Update Incomplete IncompleteCount BulkWhatsApp"),
             (FeatureCodes.Students, "ParentAccountsController", "Resend Reset BulkPreview BulkCreate"),
             (FeatureCodes.Fees, "FeePaymentController", "GetConcessions RecordPayment VoidPayment"),
+            (FeatureCodes.Attendance, "DashboardController", "AttendanceTrend"), (FeatureCodes.Fees, "DashboardController", "FeeTrend"), (FeatureCodes.Students, "DashboardController", "RecentAdmissions"),
             (FeatureCodes.Fees, "LateFeeController", "Report Preview"), (FeatureCodes.FeeSetup, "LateFeeController", "GetRule SaveRule PreviewRule DeleteVersion"),
         }.SelectMany(x => x.Item3.Split(' ').Select(a => (Key: $"{x.Item2}.{a}", Code: x.Item1))).ToDictionary(x => x.Key, x => x.Code);
 
@@ -119,7 +120,7 @@ namespace smss_api_tests
             var neverLocked = new[]
             {
                 "AcademicSetupController", "AcademicYearController", "AccountantDashboardController", "AdmissionDashboardController", "AdmissionTypesController", "AuthController", "ClassSubjectsController",
-                "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController", "DashboardController",
+                "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController",
                 "DeviceController", "DocumentTypeController", "EmployeeDepartmentsController", "EmployeeDesignationsController", "HomeController", "IdCardSettingsController", "MasterDataController",
                 "MasterImportController", "NotificationLogController", "NotificationSettingsController", "OnboardingController", "ParentAuthController", "PasswordResetController", "PeriodController",
                 "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicSchoolRegistrationsController", "PublicSiteController", "SchoolFeaturesController", "SchoolRegistrationController", "SchoolsController",

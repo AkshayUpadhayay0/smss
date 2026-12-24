@@ -246,6 +246,18 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<int>(ex, "counting pending student documents"); }
         }
 
+        public async Task<ApiResponse<int>> CountPendingInYearAsync(string? schoolId, long academicYearId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(schoolId)) return Result<int>(400, TenantMessages.NoSchool, 0);
+            try
+            {
+                var active = await _repo.GetGeneralStatusIdAsync(StatusNames.Active, ct);
+                if (active == null) return ConfigError<int>("Active status is missing in lut_status");
+                return Result(200, "Successfully fetched", await _repo.CountPendingStudentsInYearAsync(schoolId, active.Value, active.Value, academicYearId, ct));
+            }
+            catch (Exception ex) { return Error<int>(ex, "counting pending student documents"); }
+        }
+
         // ---------------------------------------------------------------- carry-over (after the admission is committed)
         public async Task<int> CarryOverFromApplicationAsync(string schoolId, long admissionId, string studentId, long? userId, CancellationToken ct)
         {

@@ -9,7 +9,7 @@ import type { IconName } from '../../../../shared/components/icon/icons';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './welcome-banner.component.scss',
   template: `
-    <section class="welcome" aria-label="Welcome">
+    <section class="welcome" [class.compact]="compact()" aria-label="Welcome">
       <div class="text">
         <h1>{{ title() }} <span aria-hidden="true">👋</span></h1>
         <p>{{ subtitle() }}</p>
@@ -26,4 +26,6 @@ export class WelcomeBannerComponent {
   readonly subtitle = input('');
   readonly badge = input<string | null>(null);
   readonly badgeIcon = input<IconName>('calendar');
+  /** A shorter banner (the School Admin page); the default look of every other role is unchanged. */
+  readonly compact = input(false);
 }

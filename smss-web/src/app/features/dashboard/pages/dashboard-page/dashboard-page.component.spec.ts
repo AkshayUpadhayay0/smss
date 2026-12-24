@@ -25,6 +25,13 @@ function answerYears(fixture: { detectChanges(): void }, http: HttpTestingContro
   fixture.detectChanges();
 }
 
+/** The School Admin widgets start in parallel with the dashboard call (they wait only for the viewing year): six more requests, none of them repeated. */
+function answerWidgets(http: HttpTestingController): void {
+  const open = http.match((r) => /\/api\/(Dashboard\/school-admin\/|SchoolEvent\/upcoming|Notice$)/.test(r.url));
+  expect(open.length).toBe(6);
+  open.forEach((r) => r.flush({ status: true, statusCode: 200, message: 'ok', data: null }, { status: 500, statusText: 'x' }));
+}
+
 describe('DashboardPageComponent', () => {
   afterEach(clearSessions);
 
@@ -58,6 +65,7 @@ describe('DashboardPageComponent', () => {
     const { fixture, http } = open(['School Admin']);
     answerYears(fixture, http);   // the year comes from the header's viewing year
     http.expectOne((r) => r.url === `${environment.apiUrl}/api/Dashboard/school-admin`);
+    answerWidgets(http);
     expect(fixture.nativeElement.querySelector('app-school-admin-dashboard')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-placeholder-page')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-super-admin-dashboard')).toBeNull();
@@ -85,6 +93,7 @@ describe('DashboardPageComponent', () => {
     const { fixture, http } = open(['School Admin', 'Principal']);
     answerYears(fixture, http);   // the year comes from the header's viewing year
     http.expectOne((r) => r.url === `${environment.apiUrl}/api/Dashboard/school-admin`);
+    answerWidgets(http);
     expect(fixture.nativeElement.querySelector('app-principal-dashboard')).toBeNull();
     http.verify();
   });

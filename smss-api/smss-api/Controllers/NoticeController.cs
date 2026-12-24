@@ -80,13 +80,13 @@ namespace smss_api.Controllers
             return Reply(await _service.GetUnreadCountAsync(User.GetSchoolId(), caller, ct));
         }
 
-        // GET api/Notice?audience=&from=&to=   (School Admin / Principal: every notice of the school)
+        // GET api/Notice?audience=&from=&to=&take=   (take = only the newest N, 1 to 100; School Admin / Principal: every notice of the school)
         [HttpGet]
-        public async Task<IActionResult> List([FromQuery] string? audience, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
+        public async Task<IActionResult> List([FromQuery] string? audience, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] int? take, CancellationToken ct)
         {
             if (RefuseUnlessManager() is { } refused) return refused;
             if (!TryCaller(out var caller)) return Unauthorized();
-            return Reply(await _service.ListAsync(User.GetSchoolId(), caller, audience, from, to, ct));
+            return Reply(await _service.ListAsync(User.GetSchoolId(), caller, audience, from, to, ct, take));
         }
     }
 }

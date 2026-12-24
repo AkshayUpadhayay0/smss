@@ -2,6 +2,10 @@ namespace smss_api_db_layer.@interface
 {
     public record DashboardYearRow(long AcademicYearId, string YearName, DateOnly StartDate, DateOnly EndDate, bool IsCurrent = false, bool IsClosed = false);
     public record DashboardFeeMonthRow(int StudentsWithDues, int StudentsNotPaid, decimal Outstanding);
+    /// <summary>Students with at least one overdue installment of the year, and the unpaid amount of those installments.</summary>
+    public record DashboardOverdueRow(int Students, decimal Amount);
+    /// <summary>One row of Recent Admissions: the applicant's name parts, the application number, the applied class, the application date and the ADMISSION_STATUS code. Nothing else of the application leaves the database.</summary>
+    public record DashboardAdmissionRow(long AdmissionId, string ApplicationNumber, string FirstName, string? MiddleName, string? LastName, string ClassName, DateOnly ApplicationDate, string StatusCode);
     public record DashboardEmployeeRow(int Total, int Teachers, int Accountants, int AdmissionStaff, int Drivers);
 
     /// <summary>
@@ -29,10 +33,21 @@ namespace smss_api_db_layer.@interface
         /// (both null = the whole session, whenever it was paid).
         /// </summary>
         Task<decimal> CollectedAsync(string schoolId, long academicYearId, DateTime? fromUtc, DateTime? toUtcExclusive, CancellationToken ct);
+        /// <summary>
+        /// Overdue installments OF THE GIVEN YEAR (through tb_student_fee_items.academic_year_id): still owed (paid &lt; due) and due BEFORE <paramref name="today"/>, the Fee dashboard's own rule and scope, so the amount equals its OverdueAmount.
+        /// Students = distinct students holding at least one of them.
+        /// </summary>
+        Task<DashboardOverdueRow> OverdueFeesAsync(string schoolId, long academicYearId, DateOnly today, CancellationToken ct);
+        /// <summary>The start time of the school's first period: the earliest Active PERIOD slot of the school's default Active bell schedule. Null when the school has no timetable slots.</summary>
+        Task<TimeOnly?> FirstPeriodStartAsync(string schoolId, int activeStatusId, CancellationToken ct);
+        /// <summary>The newest applications of the school (any status, any year), newest application date first, at most <paramref name="take"/>.</summary>
+        Task<List<DashboardAdmissionRow>> RecentAdmissionsAsync(string schoolId, int take, CancellationToken ct);
         /// <summary>Active students whose admission type is NEW_ADMISSION and whose admission date is in from..to (both included).</summary>
         Task<int> NewAdmissionsAsync(string schoolId, int activeStatusId, DateOnly from, DateOnly to, CancellationToken ct);
         Task<DashboardEmployeeRow> EmployeesAsync(string schoolId, int activeStatusId, CancellationToken ct);
         Task<int> ActiveVehiclesAsync(string schoolId, int activeStatusId, CancellationToken ct);
+        /// <summary>Applications still open in the pipeline: status SUBMITTED, UNDER_REVIEW or APPROVED (ADMISSION_STATUS names, resolved by name). Admitted, rejected and cancelled are done. Not year-bound.</summary>
+        Task<int> PendingAdmissionsAsync(string schoolId, CancellationToken ct);
         /// <summary>True when the school has no WhatsApp number on record yet (a school registered before it was collected). The dashboard only PROMPTS for it.</summary>
         Task<bool> WhatsAppMissingAsync(string schoolId, CancellationToken ct);
     }

@@ -1,0 +1,132 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+// A soft pastel card: tinted background, a hairline of the same colour, a white icon disc, generous radius and a barely-there shadow.
+.card {
+  --tint: var(--color-surface-muted);
+  --ink: var(--color-text-muted);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--tint);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow var(--transition-fast), transform var(--transition-fast);
+
+  &.link {
+    cursor: pointer;
+    min-height: 44px;
+
+    &:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &.primary { --tint: var(--color-primary-soft); --ink: var(--color-primary-700); }
+  &.info { --tint: var(--color-info-soft); --ink: var(--color-info); }
+  &.success { --tint: var(--color-success-soft); --ink: var(--color-success); }
+  &.warning { --tint: var(--color-warning-soft); --ink: var(--color-warning); }
+  &.danger { --tint: var(--color-danger-soft); --ink: var(--color-danger); }
+  &.neutral { --tint: var(--color-surface-muted); --ink: var(--color-text-muted); }
+
+  // Narrow card (six across, or two on a phone): the icon sits above the text so the figure keeps the whole width.
+  @container (max-width: 15rem) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  &.compact {
+    padding: var(--space-3) var(--space-4);
+    align-items: center;
+    flex-direction: row;
+
+    .ico { width: 36px; height: 36px; }
+    strong { font-size: var(--text-lg); }
+  }
+}
+
+.ico {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+strong {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  white-space: nowrap;
+
+  &.small {
+    font-size: var(--text-md);
+    color: var(--color-text);
+  }
+}
+
+small {
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin-top: 2px;
+  color: var(--color-text);
+  opacity: 0.8;
+}
+
+.explain {
+  margin-top: var(--space-1);
+  font-style: italic;
+}
+
+.muted-card {
+  background: var(--color-surface-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card.link:hover {
+    transition: none;
+    transform: none;
+  }
+}

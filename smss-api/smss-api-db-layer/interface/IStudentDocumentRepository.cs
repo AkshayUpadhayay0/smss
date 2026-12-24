@@ -31,6 +31,8 @@ namespace smss_api_db_layer.@interface
         /// <summary>Active students missing at least one required document (admitted on or after the type's required_from), with what each lacks.</summary>
         Task<List<PendingStudentRow>> ListPendingAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, long? classId, long? sectionId, string? search, CancellationToken ct);
         Task<int> CountPendingStudentsAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, CancellationToken ct);
+        /// <summary>The same count for ONE VIEWED year: students on the same roster as the dashboard's "Total students" (Active, with an Active enrolment in that year, history shown whole for a non-current year).</summary>
+        Task<int> CountPendingStudentsInYearAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, long academicYearId, CancellationToken ct);
 
         /// <summary>The signed-in user's login id (tb_users.org_user_id), which is the employee id of a staff login.</summary>
         Task<string?> GetLoginIdAsync(string schoolId, long userId, CancellationToken ct);

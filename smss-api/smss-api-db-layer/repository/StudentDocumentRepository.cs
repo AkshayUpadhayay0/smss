@@ -84,19 +84,21 @@ namespace smss_api_db_layer.repository
         public void ClearTracking() => _db.ChangeTracker.Clear();
 
         // ---------------------------------------------------------------- pending (derived, never stored)
-        private async Task<Dictionary<string, List<string>>> MissingByStudentAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, CancellationToken ct)
+        private async Task<Dictionary<string, List<string>>> MissingByStudentAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, CancellationToken ct, long? viewedYearId = null)
         {
             var missing = new Dictionary<string, List<string>>();
             // who is on the list: ACTIVE students with an ACTIVE enrolment in the school's current-flagged year (a student who passed out or left, or who is deactivated, stays on no list)
-            var currentYearId = await _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
+            // viewedYearId (the School Admin dashboard) swaps in the roster rule of the year views: the year asked for, and the same live rule as its "Total students"
+            var currentYearId = viewedYearId ?? await _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
             if (currentYearId == null) return missing;
+            var enrolments = viewedYearId == null ? _db.StudentEnrollments.LiveOutcome(_db.AcademicYears) : _db.StudentEnrollments.LiveForYear(_db.AcademicYears);
             foreach (var t in await GetRequiredTypesAsync(schoolId, activeTypeStatusId, ct))
             {
                 var typeId = t.TypeId;
                 var from = t.RequiredFrom;
                 var ids = await _db.Students.AsNoTracking()
                     .Where(s => s.SchoolId == schoolId && s.StatusId == activeStudentStatusId && s.AdmissionDate >= from
-                                && _db.StudentEnrollments.LiveOutcome(_db.AcademicYears).Any(e => e.SchoolId == schoolId && e.StudentId == s.StudentId && e.AcademicYearId == currentYearId && e.StatusId == activeStudentStatusId))
+                                && enrolments.Any(e => e.SchoolId == schoolId && e.StudentId == s.StudentId && e.AcademicYearId == currentYearId && e.StatusId == activeStudentStatusId))
                     .Where(s => !_db.StudentDocuments.Any(d => d.SchoolId == schoolId && d.StudentId == s.StudentId && d.DocumentTypeId == typeId && d.VoidedAt == null))
                     .Select(s => s.StudentId).ToListAsync(ct);
                 foreach (var id in ids)
@@ -110,6 +112,9 @@ namespace smss_api_db_layer.repository
 
         public async Task<int> CountPendingStudentsAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, CancellationToken ct) =>
             (await MissingByStudentAsync(schoolId, activeStudentStatusId, activeTypeStatusId, ct)).Count;
+
+        public async Task<int> CountPendingStudentsInYearAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, long academicYearId, CancellationToken ct) =>
+            (await MissingByStudentAsync(schoolId, activeStudentStatusId, activeTypeStatusId, ct, academicYearId)).Count;
 
         public async Task<List<PendingStudentRow>> ListPendingAsync(string schoolId, int activeStudentStatusId, int activeTypeStatusId, long? classId, long? sectionId, string? search, CancellationToken ct)
         {

@@ -9,7 +9,7 @@ namespace smss_api_db_layer.@interface
     public record NoticeRow(long NoticeId, string Title, string Body, string Audience, long CreatedBy, string? CreatedByName, DateTime PublishedAt, DateTime UpdatedAt, int StatusId, bool IsRead);
 
     /// <summary>Dates filter on the day the notice was published (inclusive, in the school's time zone, already converted to UTC instants). Inactive (deleted) notices are never returned.</summary>
-    public record NoticeFilter(IReadOnlyCollection<string>? Audiences = null, DateTime? PublishedFromUtc = null, DateTime? PublishedToExclusiveUtc = null, bool UnreadOnly = false);
+    public record NoticeFilter(IReadOnlyCollection<string>? Audiences = null, DateTime? PublishedFromUtc = null, DateTime? PublishedToExclusiveUtc = null, bool UnreadOnly = false, int? Take = null);
 
     // Every method takes the school id: another school's notices and people can never be reached through this repository.
     public interface INoticeRepository

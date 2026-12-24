@@ -18,7 +18,7 @@ namespace smss_api_tests
         {
             var fake = Fake.Of<ISchoolAdminDashboardService>(new() { ["GetAsync"] = Fake.Ok(new SchoolAdminDashboardDto { TotalStudents = 7 }) });
             svc = fake;
-            return Fake.WithUser(new DashboardController(fake), user);
+            return Fake.WithUser(new DashboardController(fake, Fake.Of<ISchoolAdminTrendsService>(), Fake.Of<ISchoolAdminAlertsService>(), Fake.Of<ISchoolAdminListsService>()), user);
         }
 
         [Fact]
@@ -26,7 +26,7 @@ namespace smss_api_tests
         {
             string? seen = null;
             var fake = Fake.Of<ISchoolAdminDashboardService>(new() { ["GetAsync"] = (Func<object?[], object?>)(a => { seen = (string?)a[0]; return Fake.Ok(new SchoolAdminDashboardDto()); }) });
-            var c = Fake.WithUser(new DashboardController(fake), Fake.User("SCH-A", 1, "School Admin"));
+            var c = Fake.WithUser(new DashboardController(fake, Fake.Of<ISchoolAdminTrendsService>(), Fake.Of<ISchoolAdminAlertsService>(), Fake.Of<ISchoolAdminListsService>()), Fake.User("SCH-A", 1, "School Admin"));
             Assert.Equal(200, Fake.Code(await c.SchoolAdmin(null, default)));
             Assert.Equal("SCH-A", seen);
         }
@@ -64,6 +64,10 @@ namespace smss_api_tests
             public Task<int> NewAdmissionsAsync(string s, int a, DateOnly f, DateOnly t, CancellationToken ct) => throw new InvalidOperationException("boom");
             public Task<DashboardEmployeeRow> EmployeesAsync(string s, int a, CancellationToken ct) => throw new InvalidOperationException("boom");
             public Task<int> ActiveVehiclesAsync(string s, int a, CancellationToken ct) => throw new InvalidOperationException("boom");
+            public Task<int> PendingAdmissionsAsync(string s, CancellationToken ct) => throw new InvalidOperationException("boom");
+            public Task<TimeOnly?> FirstPeriodStartAsync(string s, int a, CancellationToken ct) => throw new InvalidOperationException("boom");
+            public Task<List<DashboardAdmissionRow>> RecentAdmissionsAsync(string s, int t, CancellationToken ct) => throw new InvalidOperationException("boom");
+            public Task<DashboardOverdueRow> OverdueFeesAsync(string s, long y, DateOnly today, CancellationToken ct) => throw new InvalidOperationException("boom");
             public Task<bool> WhatsAppMissingAsync(string s, CancellationToken ct) => throw new InvalidOperationException("boom");
         }
 

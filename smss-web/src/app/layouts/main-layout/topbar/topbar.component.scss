@@ -325,3 +325,12 @@
     display: none;
   }
 }
+
+// Phones: let the left side shrink (the year picker gives way) so the right-hand buttons are never pushed off the screen.
+@media (max-width: 480px) {
+  .topbar { gap: var(--space-2); }
+  .left { min-width: 0; gap: var(--space-2); flex: 1 1 auto; }
+  .right { flex: none; gap: var(--space-1); }
+  .year, .year-pick { min-width: 0; }
+  .year-pick select { max-width: 6.5rem; }
+}

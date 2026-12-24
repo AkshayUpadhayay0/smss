@@ -52,6 +52,7 @@ namespace smss_api_db_layer.repository
             if (f.PublishedFromUtc != null) q = q.Where(n => n.PublishedAt >= f.PublishedFromUtc);
             if (f.PublishedToExclusiveUtc != null) q = q.Where(n => n.PublishedAt < f.PublishedToExclusiveUtc);
             if (f.UnreadOnly) q = q.Where(n => !_db.NoticeReads.Any(r => r.NoticeId == n.NoticeId && r.UserId == readerUserId));
+            if (f.Take != null) q = q.OrderByDescending(n => n.PublishedAt).ThenByDescending(n => n.NoticeId).Take(f.Take.Value);   // the newest N, cut in the database
             var rows = await Rows(q, readerUserId).ToListAsync(ct);
             return rows.OrderByDescending(r => r.PublishedAt).ThenByDescending(r => r.NoticeId).ToList();   // most recently published first
         }
