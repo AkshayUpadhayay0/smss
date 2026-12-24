@@ -261,6 +261,15 @@ namespace smss_api_tests
 
         private static async Task<List<string>> Open(TaxDb db, string school) => (await Features(db).GetOpenCodesAsync(school, default)).Data!.OrderBy(x => x).ToList();
 
+        /// <summary>The website states these modules as paid (FeatureCodes.PaidByDefault is checked against its list by the web build), so they must be exactly what a new school has locked.</summary>
+        [DbFact]
+        public void The_paid_list_is_exactly_the_features_a_new_school_has_locked()
+        {
+            using var db = new TaxDb();
+            Assert.Equal(string.Join(",", FeatureCodes.PaidByDefault.OrderBy(c => c, StringComparer.Ordinal)),
+                db.Scalar<string>("select string_agg(feature_code, ',' order by feature_code collate \"C\") from lut_features where not is_default"));
+        }
+
         [DbFact]
         public async Task A_new_school_has_only_the_default_features_and_a_school_that_existed_at_the_migration_has_all()
         {

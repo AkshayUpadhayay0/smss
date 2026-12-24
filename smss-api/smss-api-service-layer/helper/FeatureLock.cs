@@ -26,6 +26,12 @@ namespace smss_api_service_layer.helper
         public const string LiveTracking = "LIVE_TRACKING";
         public const string Inventory = "INVENTORY";
 
+        /// <summary>
+        /// The paid modules: locked for a school until SMSS switches them on (lut_features.is_default = false, scripts 38 and 39). Nothing here gates a call (the
+        /// database row does); it is what the website's free/paid list is checked against (smss-web/scripts/plan-rules.mjs).
+        /// </summary>
+        public static readonly IReadOnlyList<string> PaidByDefault = new[] { Examinations, Finance, Inventory, SectionChange, TransferCertificates };
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             Students, Promotion, StudentLeaving, SectionChange, TransferCertificates, FeeSetup, Fees, Finance, Timetable, Attendance,

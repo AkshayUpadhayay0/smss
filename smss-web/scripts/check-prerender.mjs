@@ -35,7 +35,7 @@ for (const path of PUBLIC_PATHS) {
   if (h1s.length !== 1) problems.push(`${path}: ${h1s.length} h1 elements`);
   if (!html.includes(`<link rel="canonical" href="${canonical}">`)) problems.push(`${path}: canonical is not ${canonical}`);
   if (!html.includes('<meta name="robots" content="index, follow">')) problems.push(`${path}: not indexable`);
-  if (path.startsWith('/software/') && !html.includes('"BreadcrumbList"')) problems.push(`${path}: no BreadcrumbList`);
+  if ((path.startsWith('/software/') || path === '/free-school-management-software') && !html.includes('"BreadcrumbList"')) problems.push(`${path}: no BreadcrumbList`);
   if (!sitemap.includes(`<loc>${canonical}</loc>`)) problems.push(`${path}: not in sitemap.xml`);
 }
 if (problems.length) {

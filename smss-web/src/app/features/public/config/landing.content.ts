@@ -1,8 +1,10 @@
+import { FEATURES as CODES } from '../../../core/config/features';
 import { IconName } from '../../../shared/components/icon/icons';
+import { paidNames } from './plans';
 
 /**
  * The words of the home page. There are deliberately NO prices. A paid feature (one that is locked for a school until SMSS switches it on) is marked:
- * keep the marks and OTHER_PAID in step with the locked-by-default list in the API.
+ * which modules are paid is decided in ./plans.ts; keep the marks in step with it.
  */
 export interface NavLink {
   label: string;
@@ -69,7 +71,7 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 /** Paid features that have no card of their own. */
-export const OTHER_PAID = 'Inventory, Transfer certificates and Section change';
+export const OTHER_PAID = paidNames([CODES.EXAMINATIONS, CODES.FINANCE]);
 
 export const STEPS: { title: string; text: string }[] = [
   { title: 'Register your school', text: 'Fill in a short form and confirm your email. You get the School Admin login right away.' },

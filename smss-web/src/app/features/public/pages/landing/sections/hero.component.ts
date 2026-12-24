@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DashboardPreviewComponent } from './dashboard-preview.component';
 
@@ -20,9 +20,7 @@ import { DashboardPreviewComponent } from './dashboard-preview.component';
           <a class="lp-btn lp-btn-line" routerLink="/" fragment="contact">Book a personal demo</a>
           <a class="lp-link" routerLink="/" fragment="modules">Explore the platform</a>
         </div>
-        @if (trialDays(); as days) {
-          <p class="trial" data-trial><strong>{{ days }}-day free trial.</strong> Nothing to install.</p>
-        }
+        <p class="trial"><a class="lp-link" routerLink="/free-school-management-software">Core modules are free forever.</a> Nothing to install.</p>
         <p class="proof"><strong>Made for the people behind every school</strong>Admins · Teachers · Accountants · Families</p>
       </div>
       <app-dashboard-preview />
@@ -36,12 +34,9 @@ import { DashboardPreviewComponent } from './dashboard-preview.component';
     .lp-lead { max-width: 480px; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-top: 1.8rem; }
     .trial { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--lp-muted); }
-    .trial strong { color: #15803d; }
     .proof { margin: 2.2rem 0 0; font-size: 0.8rem; color: var(--lp-muted); }
     .proof strong { display: block; color: var(--lp-ink); }
     @media (max-width: 950px) { .hero { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
-export class HeroComponent {
-  readonly trialDays = input<number | null>(null);
-}
+export class HeroComponent {}

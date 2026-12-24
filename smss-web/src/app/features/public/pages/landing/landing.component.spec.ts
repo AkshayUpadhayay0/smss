@@ -7,7 +7,6 @@ import { MAP_CONFIG } from '../../../../core/config/map.config';
 import { LEAFLET_LOADER } from '../../../../core/utils/leaflet-loader';
 import { LandingComponent } from './landing.component';
 
-const SETTINGS = `${environment.apiUrl}/api/public/site-settings`;
 const MAP = `${environment.apiUrl}/api/public/school-map`;
 const ok = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data });
 
@@ -64,7 +63,7 @@ describe('LandingComponent', () => {
     expect(card('Examinations').querySelector('.lp-paid')!.textContent).toBe('Paid');
     expect(card('Fees & finance').querySelector('.lp-paid')!.textContent).toBe('Finance is paid');
     expect(card('Attendance').querySelector('.lp-paid')).toBeNull();
-    expect(text(f)).toContain('Also paid: Inventory, Transfer certificates and Section change.');
+    expect(text(f)).toContain('Also paid: Inventory, Section change and Transfer certificates.');
   });
 
   it('filters the module cards', async () => {
@@ -76,18 +75,10 @@ describe('LandingComponent', () => {
     expect(cards()).toBe(2);
   });
 
-  it('takes the trial length from the pricing setting, and says nothing without one', async () => {
-    let f = await open();
-    expect(el(f).querySelector('[data-trial]')).toBeNull();
-    http.expectOne(SETTINGS).flush(ok({ trialDays: 45 }));
-    f.detectChanges();
-    expect(el(f).querySelector('[data-trial]')!.textContent).toContain('45-day free trial');
-
-    TestBed.resetTestingModule();
-    f = await open();
-    http.expectOne(SETTINGS).flush(ok({ trialDays: null }));
-    f.detectChanges();
-    expect(el(f).querySelector('[data-trial]')).toBeNull();
+  it('promises no trial period for the product and links to what is free', async () => {
+    const f = await open();
+    expect(text(f)).not.toMatch(/free trial|day trial/i);
+    expect(el(f).querySelector('a[href="/free-school-management-software"]')!.textContent).toContain('free forever');
   });
 
   it('draws one red location pin per point, nothing clickable, on the hybrid layers with attribution', async () => {

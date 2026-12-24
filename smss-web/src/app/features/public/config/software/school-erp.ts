@@ -1,3 +1,4 @@
+import { paidNames } from '../plans';
 import { SoftwarePage } from './page.model';
 
 export const SCHOOL_ERP: SoftwarePage = {
@@ -23,7 +24,7 @@ export const SCHOOL_ERP: SoftwarePage = {
     },
     {
       heading: 'Paid modules',
-      text: 'Examinations and report cards, school finance (salaries, expenses, income and the cash book), inventory, transfer certificates and section change are paid. They are switched on for a school by SMSS.',
+      text: `${paidNames()} are paid. They are switched on for a school by SMSS. The other modules are free.`,
     },
   ],
   faq: [

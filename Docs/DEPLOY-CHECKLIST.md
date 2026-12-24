@@ -70,7 +70,7 @@ Restart the API after changing settings.
 3. From `smss-web`: `npm ci`, then **`npm run build`** (never bare `ng build`: only `npm run build` generates `robots.txt` and `sitemap.xml` and checks the prerendered pages). Build from a full git clone: the sitemap dates each page by its last commit, and leaves the date out in a shallow clone.
 4. Upload `dist/smss-web/browser/` to the web host. The host must:
    - serve with gzip or brotli;
-   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/register`, `/software/school-erp`, `/software/fee-management`, `/software/attendance`, `/software/admissions`, `/software/report-cards`, `/software/bus-tracking`, `/privacy-policy`, `/terms`) from their own `index.html` (nginx: `Docs/nginx-website.conf`);
+   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/register`, `/free-school-management-software`, `/software/school-erp`, `/software/fee-management`, `/software/attendance`, `/software/admissions`, `/software/report-cards`, `/software/bus-tracking`, `/privacy-policy`, `/terms`) from their own `index.html` (nginx: `Docs/nginx-website.conf`);
    - answer every other unknown URL (including `/login` and every signed-in route) with **`index.csr.html`**, not `index.html`;
    - use HTTPS.
 5. Check: `https://<site>/privacy-policy` opens without signing in and is the new policy; `https://<site>/robots.txt` and `/sitemap.xml` exist and use your domain.
