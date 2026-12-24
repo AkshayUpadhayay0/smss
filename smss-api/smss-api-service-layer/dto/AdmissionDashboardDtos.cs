@@ -5,7 +5,10 @@ namespace smss_api_service_layer.dto
     {
         /// <summary>The application list: the status counts, "new this week" and the latest applications.</summary>
         public const string Applications = "applications";
+        /// <summary>Enrolled students missing a required document.</summary>
         public const string Documents = "documents";
+        /// <summary>Open applications missing a required document.</summary>
+        public const string ApplicationDocuments = "applicationDocuments";
     }
 
     public class AdmissionStatusCountDto
@@ -33,10 +36,14 @@ namespace smss_api_service_layer.dto
         public int? TotalApplications { get; set; }
         /// <summary>Applications dated in the last 7 days (today and the 6 days before).</summary>
         public int? NewThisWeek { get; set; }
-        /// <summary>Open applications (added, not yet confirmed) missing at least one required document.</summary>
+        /// <summary>ENROLLED students missing at least one required document: the same figure as the Pending documents page (the same service call).</summary>
         public int? MissingDocumentsCount { get; set; }
+        /// <summary>The first 10 of them, in the page's order (by name).</summary>
+        public List<PendingStudentDocumentsRowDto> MissingDocuments { get; set; } = new();
+        /// <summary>Open applications (added, not yet confirmed) missing at least one required document.</summary>
+        public int? ApplicationsMissingDocumentsCount { get; set; }
         /// <summary>The newest of those, at most 10.</summary>
-        public List<AdmissionMissingDocumentsDto> MissingDocuments { get; set; } = new();
+        public List<AdmissionMissingDocumentsDto> ApplicationsMissingDocuments { get; set; } = new();
         /// <summary>The latest 10 applications, newest first.</summary>
         public List<DashboardAdmissionDto> RecentApplications { get; set; } = new();
         public List<string> PartsUnavailable { get; set; } = new();

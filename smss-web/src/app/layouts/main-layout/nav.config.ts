@@ -123,8 +123,10 @@ export const NAV_ITEMS: NavItem[] = [
     flatWhenSingle: true,
     children: [
       { label: 'Students', route: '/students' },
+      { label: 'Students', route: '/student-directory' },
       { label: 'My Students', route: '/my-students' },
       { label: 'Admissions', route: '/admissions' },
+      { label: 'Pending documents', route: '/student-documents' },
       { label: 'Add Existing Student', route: '/students/onboard-existing' },
       { label: 'Import Students', route: '/students/import' },
       { label: 'Student Login', route: '/students/student-logins' },
@@ -238,7 +240,9 @@ export function withoutRoutes(items: NavItem[], hidden: (route: string) => boole
 export function visibleNav(roles: readonly string[], hasEmployeeRecord = true): NavItem[] {
   return NAV_ITEMS.flatMap((item): NavItem[] => {
     if (item.children) {
-      const children = item.children.filter((c) => canAccess(c.route, roles));
+      // a login holding two roles may reach two pages with the same name (the Students list and the directory): the first one listed wins
+      const allowed = item.children.filter((c) => canAccess(c.route, roles));
+      const children = allowed.filter((c, i) => allowed.findIndex((o) => o.label === c.label) === i);
       if (!children.length) return [];
       if (children.length === 1 && item.flatWhenSingle) return [{ label: children[0].label, icon: item.icon, route: children[0].route }];
       return [{ ...item, children }];

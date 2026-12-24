@@ -55,6 +55,9 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/students/import': [ROLES.SCHOOL_ADMIN],
   '/students/student-logins': [ROLES.SCHOOL_ADMIN],
   '/students/guardian-logins': [ROLES.SCHOOL_ADMIN],
+  // The read-only directory of currently enrolled students (identification fields only; the API re-checks). Admission Staff may not open /students.
+  '/student-directory': [ROLES.ADMISSION_STAFF],
+  '/student-directory/:studentId': [ROLES.ADMISSION_STAFF],
   // A Teacher's own students (read-only; the API scopes them to the sections they are class teacher of or teach in)
   '/my-students': [ROLES.TEACHER],
   '/my-students/:studentId': [ROLES.TEACHER],

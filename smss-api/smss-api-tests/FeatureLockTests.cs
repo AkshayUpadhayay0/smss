@@ -47,7 +47,7 @@ namespace smss_api_tests
             [typeof(InventoryDashboardController)] = FeatureCodes.Inventory,
             [typeof(PromotionController)] = FeatureCodes.Promotion, [typeof(StudentLeavingController)] = FeatureCodes.StudentLeaving,
             [typeof(SectionChangesController)] = FeatureCodes.SectionChange, [typeof(TransferCertificatesController)] = FeatureCodes.TransferCertificates,
-            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
+            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentDirectoryController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
             [typeof(FeeTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeStructureController)] = FeatureCodes.FeeSetup, [typeof(FeeConcessionController)] = FeatureCodes.FeeSetup,
             [typeof(TaxTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeRepairController)] = FeatureCodes.FeeSetup,
             [typeof(FeeDashboardController)] = FeatureCodes.Fees, [typeof(FeeReportsController)] = FeatureCodes.Fees, [typeof(FeeSectionStatusController)] = FeatureCodes.Fees, [typeof(StudentFeeController)] = FeatureCodes.Fees,

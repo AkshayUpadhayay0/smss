@@ -42,6 +42,7 @@ const ROUTE_FEATURES: readonly (readonly [string, FeatureCode])[] = [
   ['/admissions', FEATURES.STUDENTS],
   ['/my-students', FEATURES.STUDENTS],
   ['/student-documents', FEATURES.STUDENTS],
+  ['/student-directory', FEATURES.STUDENTS],
   ['/parent-details', FEATURES.STUDENTS],
   ['/duplicate-parents', FEATURES.STUDENTS],
   ['/promotion', FEATURES.PROMOTION],

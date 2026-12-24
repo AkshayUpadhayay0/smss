@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { canAccess } from '../../../../core/config/route-roles';
+import { AuthService } from '../../../../core/services/auth.service';
 import { Breadcrumb, ButtonComponent, CardComponent, IconComponent, InputComponent, ModalComponent, PageHeaderComponent } from '../../../../shared/components';
 import { StudentDocumentsComponent } from '../../components/student-documents/student-documents.component';
 import { PendingStudentDocumentsRow } from '../../models/student-document.model';
@@ -66,7 +68,12 @@ export class PendingDocumentsComponent implements OnInit {
   private readonly service = inject(StudentDocumentService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly breadcrumbs: Breadcrumb[] = [{ label: 'Students', link: '/students' }, { label: 'Pending documents' }];
+  private readonly auth = inject(AuthService);
+  /** "Students" leads to the list this role may open; a role with none (the Principal) gets no link. */
+  protected readonly breadcrumbs: Breadcrumb[] = [
+    { label: 'Students', link: ['/students', '/student-directory'].find((url) => canAccess(url, this.auth.currentUserRoles())) },
+    { label: 'Pending documents' },
+  ];
   protected readonly rows = signal<PendingStudentDocumentsRow[]>([]);
   protected readonly total = signal(0);
   protected readonly loading = signal(true);

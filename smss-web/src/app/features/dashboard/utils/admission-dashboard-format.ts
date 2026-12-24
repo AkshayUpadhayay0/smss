@@ -4,7 +4,8 @@ import { DashStatCard, plural, statCard } from './role-dashboard-format';
 const down = (d: AdmissionDashboard, ...parts: AdmissionDashboardPart[]) => parts.some((p) => d.partsUnavailable.includes(p));
 
 /**
- * The three headline cards. Everything goes to /admissions, the one screen Admission Staff work in. A card whose part could not load says "Unavailable", never 0; a real 0 is
+ * The three headline cards. The application cards go to /admissions and Missing documents (enrolled students) to /student-documents.
+ * A card whose part could not load says "Unavailable", never 0; a real 0 is
  * written out ("None this week", "All documents in").
  */
 export function buildAdmissionStats(d: AdmissionDashboard): DashStatCard[] {
@@ -26,8 +27,8 @@ export function buildAdmissionStats(d: AdmissionDashboard): DashStatCard[] {
         id: 'documents',
         label: 'Missing documents',
         value: d.missingDocumentsCount === 0 ? 'All documents in' : String(d.missingDocumentsCount ?? 0),
-        note: d.missingDocumentsCount === 0 ? 'Every open application is complete' : `${plural(d.missingDocumentsCount ?? 0, 'open application')} missing a required document`,
-        link: '/admissions',
+        note: d.missingDocumentsCount === 0 ? 'Every enrolled student is complete' : `${plural(d.missingDocumentsCount ?? 0, 'enrolled student')} missing a required document`,
+        link: '/student-documents',
         tone: 'danger',
       },
       down(d, 'documents') || d.missingDocumentsCount == null,
