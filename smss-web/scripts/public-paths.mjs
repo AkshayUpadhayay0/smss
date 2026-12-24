@@ -1,0 +1,21 @@
+// The public (prerendered, indexed) pages. Keep in step with PUBLIC_ROUTES and src/app/app.routes.server.ts.
+// `sources` are the files (relative to smss-web) that hold the page's words: the sitemap's lastmod is their last commit date.
+const P = 'src/app/features/public';
+const software = (slug) => ({ path: `/software/${slug}`, sources: [`${P}/config/software/${slug}.ts`] });
+
+export const PUBLIC_PAGES = [
+  { path: '/', sources: [`${P}/pages/landing`, `${P}/config/landing.content.ts`] },
+  { path: '/contact', sources: [`${P}/pages/form-page.component.ts`, `${P}/components/enquiry-form`] },
+  { path: '/request-demo', sources: [`${P}/pages/form-page.component.ts`, `${P}/components/enquiry-form`] },
+  { path: '/register', sources: [`${P}/pages/register`] },
+  software('school-erp'),
+  software('fee-management'),
+  software('attendance'),
+  software('admissions'),
+  software('report-cards'),
+  software('bus-tracking'),
+  { path: '/privacy-policy', sources: [`${P}/pages/privacy-policy.component.ts`] },
+  { path: '/terms', sources: [`${P}/pages/legal-page.component.ts`] },
+];
+
+export const PUBLIC_PATHS = PUBLIC_PAGES.map((p) => p.path);

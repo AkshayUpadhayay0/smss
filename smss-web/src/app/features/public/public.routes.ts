@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { SITE_CONFIG } from '../../core/config/site.config';
 import { publicGuard } from '../../core/guards/auth.guard';
 import { SeoData } from '../../core/services/seo.service';
+import { SOFTWARE_PAGES, SoftwarePage } from './config/software';
 
 const abs = (path: string) => SITE_CONFIG.url + path;
 
@@ -11,7 +12,7 @@ const organization = {
   name: SITE_CONFIG.name,
   legalName: SITE_CONFIG.legalName,
   url: abs('/'),
-  logo: abs('/favicon.ico'),
+  logo: abs('/smss-logo.png'),
   email: SITE_CONFIG.email,
   telephone: SITE_CONFIG.phone,
   contactPoint: [{ '@type': 'ContactPoint', contactType: 'sales', email: SITE_CONFIG.email, telephone: SITE_CONFIG.phone, areaServed: 'IN', availableLanguage: ['en'] }],
@@ -30,6 +31,22 @@ const softwareApplication = {
 };
 
 const seo = (data: SeoData): { seo: SeoData } => ({ seo: { index: true, ...data } });
+
+const crumb = (position: number, name: string, path: string) => ({ '@type': 'ListItem', position, name, item: abs(path) });
+
+/** Matches the breadcrumb shown on the page: Home > School ERP > this page. */
+function breadcrumbs(page: SoftwarePage) {
+  const trail = [{ name: 'Home', path: '/' }];
+  if (page.slug !== 'school-erp') trail.push({ name: 'School ERP', path: '/software/school-erp' });
+  trail.push({ name: page.name, path: `/software/${page.slug}` });
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: trail.map((t, i) => crumb(i + 1, t.name, t.path)) };
+}
+
+const softwareRoutes: Routes = SOFTWARE_PAGES.map((page) => ({
+  path: `software/${page.slug}`,
+  loadComponent: () => import('./pages/software/software-page.component').then((m) => m.SoftwarePageComponent),
+  data: { page, ...seo({ title: page.title, description: page.description, path: `/software/${page.slug}`, jsonLd: [breadcrumbs(page)] }) },
+}));
 
 /**
  * The public marketing site, inside the public layout. Mounted at the root by app.routes.ts, BEFORE the signed-in app.
@@ -70,6 +87,7 @@ export const PUBLIC_ROUTES: Routes = [
     loadComponent: () => import('./pages/register/register.component').then((m) => m.RegisterComponent),
     data: { ...seo({ title: `Register Your School | ${SITE_CONFIG.name}`, description: `Set up your school on ${SITE_CONFIG.name}. Fill in a short form, confirm your email and sign in.`, path: '/register' }) },
   },
+  ...softwareRoutes,
   {
     path: 'privacy-policy',
     loadComponent: () => import('./pages/privacy-policy.component').then((m) => m.PrivacyPolicyComponent),

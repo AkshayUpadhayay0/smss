@@ -1,10 +1,14 @@
 // Writes public/robots.txt and public/sitemap.xml. Runs before `npm run build`.
 //  - The site URL comes from src/environments/environment.ts (the production build's environment): the domain is set in ONE place.
+//  - sitemap.xml dates each page by the last commit of the files holding its words (scripts/public-paths.mjs); unknown = no date.
 //  - robots.txt disallows every signed-in route, derived from ROUTE_ROLES (src/app/core/config/route-roles.ts), so a new
-//    authenticated screen is covered automatically. The public paths below must match src/app/app.routes.server.ts.
+//    authenticated screen is covered automatically. A public path that such a rule would also block stops the build.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PUBLIC_PAGES, PUBLIC_PATHS } from './public-paths.mjs';
+import { robotsClashes, sitemapXml } from './seo-rules.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -32,7 +36,6 @@ const match = /siteUrl:\s*'([^']+)'/.exec(read('src/environments/environment.ts'
 if (!match) throw new Error('siteUrl not found in src/environments/environment.ts');
 const site = match[1].replace(/\/+$/, '');
 
-const PUBLIC_PATHS = ['/', '/contact', '/request-demo', '/register', '/privacy-policy', '/terms'];
 // Authenticated root segments that are not (or not only) keys of ROUTE_ROLES
 const EXTRA_PRIVATE = ['/login', '/parent'];   // /parent = the one-time-link pages (set / reset password, forgot id): never for search engines
 
@@ -45,16 +48,26 @@ for (const m of routeRoles[1].matchAll(/^\s*'(\/[^']*)'\s*:/gm)) {
   if (first) segments.add('/' + first);
 }
 for (const p of EXTRA_PRIVATE) segments.add(p);
-const overlap = PUBLIC_PATHS.filter((p) => p !== '/' && segments.has(p));
-if (overlap.length) throw new Error(`Public paths also listed as authenticated routes: ${overlap.join(', ')}`);
 const disallowed = [...segments].sort();
+const clashes = robotsClashes(PUBLIC_PATHS, disallowed);
+if (clashes.length) {
+  console.error(['', 'BUILD STOPPED: robots.txt would hide public pages (Disallow matches by prefix):', ...clashes.map((c) => '  - ' + c), ''].join('\n'));
+  process.exit(1);
+}
 
-const today = new Date().toISOString().slice(0, 10);
-const sitemap =
-  '<?xml version="1.0" encoding="UTF-8"?>\n' +
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-  PUBLIC_PATHS.map((p) => `  <url>\n    <loc>${site}${p}</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n`).join('') +
-  '</urlset>\n';
+// The last commit of the page's files; today when they have uncommitted changes. No git or a shallow clone would give wrong dates, so then there is none.
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+function lastModified(sources) {
+  try {
+    if (git('rev-parse', '--is-shallow-repository') === 'true') return null;
+    const paths = [...sources, ':(exclude)*.spec.ts'];
+    if (git('status', '--porcelain', '--', ...paths)) return new Date().toISOString().slice(0, 10);
+    return git('log', '-1', '--format=%cs', '--', ...paths) || null;
+  } catch {
+    return null;
+  }
+}
+const sitemap = sitemapXml(site, PUBLIC_PAGES.map((p) => ({ path: p.path, lastmod: lastModified(p.sources) })));
 
 const robots =
   'User-agent: *\n' +

@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { SITE_CONFIG } from '../../../core/config/site.config';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PUBLIC_NAV } from '../config/landing.content';
+import { SOFTWARE_PAGES } from '../config/software';
 
 /** Announcement bar, header and footer around every public page. Separate from the signed-in app's layout. */
 @Component({
@@ -69,6 +70,15 @@ import { PUBLIC_NAV } from '../config/landing.content';
           </ul>
         </nav>
 
+        <nav aria-label="Software">
+          <h2>Software</h2>
+          <ul>
+            @for (p of software; track p.slug) {
+              <li><a [routerLink]="['/software', p.slug]">{{ p.name }}</a></li>
+            }
+          </ul>
+        </nav>
+
         <div>
           <h2>Contact</h2>
           <ul>
@@ -89,6 +99,7 @@ import { PUBLIC_NAV } from '../config/landing.content';
 export class PublicLayoutComponent {
   protected readonly site = SITE_CONFIG;
   protected readonly nav = PUBLIC_NAV;
+  protected readonly software = SOFTWARE_PAGES;
   protected readonly menuOpen = signal(false);
 
   constructor() {

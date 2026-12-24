@@ -67,13 +67,16 @@ Restart the API after changing settings.
 ## 3. Web: set values, build, deploy
 1. `smss-web/src/environments/environment.ts` (the production build): `siteUrl` = the public website origin (default `https://smss-erp.digital`), `apiUrl` = the API origin (default `https://api.smss-erp.digital`). Both without a trailing slash.
 2. `smss-web/src/app/core/config/site.config.ts`: set `DEVELOPER_NAME` to the exact developer name from the Play Console. **`npm run build` stops with a message until you do.**
-3. From `smss-web`: `npm ci`, then **`npm run build`** (never bare `ng build`: only `npm run build` generates `robots.txt` and `sitemap.xml`).
+3. From `smss-web`: `npm ci`, then **`npm run build`** (never bare `ng build`: only `npm run build` generates `robots.txt` and `sitemap.xml` and checks the prerendered pages). Build from a full git clone: the sitemap dates each page by its last commit, and leaves the date out in a shallow clone.
 4. Upload `dist/smss-web/browser/` to the web host. The host must:
    - serve with gzip or brotli;
-   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/privacy-policy`, `/terms`) from their own `index.html`;
+   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/register`, `/software/school-erp`, `/software/fee-management`, `/software/attendance`, `/software/admissions`, `/software/report-cards`, `/software/bus-tracking`, `/privacy-policy`, `/terms`) from their own `index.html` (nginx: `Docs/nginx-website.conf`);
    - answer every other unknown URL (including `/login` and every signed-in route) with **`index.csr.html`**, not `index.html`;
    - use HTTPS.
 5. Check: `https://<site>/privacy-policy` opens without signing in and is the new policy; `https://<site>/robots.txt` and `/sitemap.xml` exist and use your domain.
+
+### Social sharing picture (`smss-web/public/og-image.png`)
+1200 x 630 PNG or JPG, under 300 KB, with the brand mark (`public/smss-icon.svg`), a short headline and the product name, readable at thumbnail size and with nothing important within 60 px of the edges. If `smss-icon.svg` changes, also redo `public/smss-logo.png` (512 x 512, used in the structured data).
 
 ## 4. API: build and deploy
 `dotnet publish smss-api/smss-api/smss-api.csproj -c Release -o <folder>`, copy the folder to the server, set the environment variables (section 2), run the SQL (section 1) first, then start the API. If you run it from Visual Studio locally, stop and restart debugging.

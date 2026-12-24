@@ -246,8 +246,8 @@ A marketing site lives inside the SAME Angular app. Visitors submit Contact Us /
 
 **SEO / prerender (public pages only)**
 - `@angular/ssr` with `outputMode: "static"`: `/`, `/contact`, `/request-demo`, `/privacy-policy`, `/terms` are prerendered to HTML at build time
-  (`app.routes.server.ts`; no Node server in production). `/login` and the whole signed-in app stay client-rendered. A new public page needs entries in
-  PUBLIC_ROUTES, `app.routes.server.ts` AND `PUBLIC_PATHS` in `scripts/seo-files.mjs`.
+  (`app.routes.server.ts`; no Node server in production), as are `/register` and the six `/software/...` pages (words in `public/config/software/`). `/login` and the whole signed-in app stay client-rendered. A new public page needs entries in
+  PUBLIC_ROUTES, `app.routes.server.ts` AND `scripts/public-paths.mjs`. robots.txt blocks by prefix, so keep feature pages under `/software/` (the build fails on a clash). Host config: `Docs/nginx-website.conf`.
 - **Hosting requirement:** unknown URLs (every signed-in route and `/login`) must fall back to **`index.csr.html`**, NOT `index.html` (which is the prerendered home page).
   Serve with gzip/brotli (the framework chunk is ~320 KB raw; Lighthouse performance is ~77 without compression, ~97 with).
 - `SeoService` (`core/services/seo.service.ts`) sets title, description, canonical, Open Graph, Twitter and robots from route `data.seo`;

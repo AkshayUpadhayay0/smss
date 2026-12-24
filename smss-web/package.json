@@ -4,7 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "node scripts/seo-files.mjs && ng build",
+    "build": "node scripts/seo-files.mjs && ng build && node scripts/check-prerender.mjs",
+    "test:seo": "node --test scripts/seo-rules.test.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
