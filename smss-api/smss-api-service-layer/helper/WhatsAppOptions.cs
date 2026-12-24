@@ -30,6 +30,9 @@ namespace smss_api_service_layer.helper
         public string TemplateParentLoginHelp { get; set; } = ParentTemplateCodes.LoginHelp;
         public string TemplateParentStudentLoginReady { get; set; } = ParentTemplateCodes.StudentLoginReady;
         public string TemplateSchoolRegistered { get; set; } = ParentTemplateCodes.SchoolWelcome;
+        public string TemplateStudentReady { get; set; } = ParentTemplateCodes.StudentReady;
+        public string TemplateParentStudentAbsent { get; set; } = ParentTemplateCodes.StudentAbsent;
+        public string TemplateParentFeeDue { get; set; } = ParentTemplateCodes.FeeDue;
 
         public bool IsCloudSender => Enabled && string.Equals(Sender, "Cloud", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(AccessToken) && !string.IsNullOrWhiteSpace(PhoneNumberId);
         public bool WebhookEnabled => Enabled && !string.IsNullOrWhiteSpace(AppSecret);
@@ -42,6 +45,9 @@ namespace smss_api_service_layer.helper
             ParentTemplateCodes.LoginHelp => Pick(TemplateParentLoginHelp, code),
             ParentTemplateCodes.StudentLoginReady => Pick(TemplateParentStudentLoginReady, code),
             ParentTemplateCodes.SchoolWelcome => Pick(TemplateSchoolRegistered, code),
+            ParentTemplateCodes.StudentReady => Pick(TemplateStudentReady, code),
+            ParentTemplateCodes.StudentAbsent => Pick(TemplateParentStudentAbsent, code),
+            ParentTemplateCodes.FeeDue => Pick(TemplateParentFeeDue, code),
             _ => code,
         };
         private static string Pick(string? configured, string code) => string.IsNullOrWhiteSpace(configured) ? code : configured.Trim();
@@ -70,5 +76,26 @@ namespace smss_api_service_layer.helper
 
         /// <summary>The most links a guardian can be sent per purpose in 24 hours: the first one plus ResendLimitPer24Hours resends.</summary>
         public int MaxLinksPer24Hours => Math.Max(1, ResendLimitPer24Hours) + 1;
+    }
+
+    /// <summary>
+    /// The ParentNotices settings (section "ParentNotices"): the automatic WhatsApp notices to a student's PRIMARY guardian (absence today, fee due this month). EVERYTHING is off by default: the global switch
+    /// <see cref="Enabled"/> is false, and every school must also switch each notice on itself (School Admin, notification settings). WhatsApp:Enabled / Sender still decide whether anything leaves the server.
+    /// </summary>
+    public class ParentNoticesOptions
+    {
+        public const string Section = "ParentNotices";
+        /// <summary>The global switch. False = the job does nothing at all, whatever a school has chosen.</summary>
+        public bool Enabled { get; set; }
+        /// <summary>How often the job looks for work. A school's send time is a time of day; this is only how late after it a message can be.</summary>
+        public int TickMinutes { get; set; } = 5;
+        /// <summary>How many times one message is tried (the first send plus retries after a FAILED delivery).</summary>
+        public int MaxAttempts { get; set; } = 3;
+        /// <summary>The most messages one school gets handled in one tick; the rest follow at the next tick (keeps one big school from holding the job).</summary>
+        public int MaxPerSchoolPerTick { get; set; } = 500;
+
+        public int SafeTickMinutes => Math.Clamp(TickMinutes, 1, 60);
+        public short SafeMaxAttempts => (short)Math.Clamp(MaxAttempts, 1, 10);
+        public int SafeMaxPerSchoolPerTick => Math.Clamp(MaxPerSchoolPerTick, 1, 5000);
     }
 }

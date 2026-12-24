@@ -147,9 +147,10 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<UnreadCountDto>(ex, "counting unread notices"); }
         }
 
-        public async Task<ApiResponse<List<NoticeDto>>> ListAsync(string? schoolId, NoticeCaller caller, string? audience, DateOnly? from, DateOnly? to, CancellationToken ct)
+        public async Task<ApiResponse<List<NoticeDto>>> ListAsync(string? schoolId, NoticeCaller caller, string? audience, DateOnly? from, DateOnly? to, CancellationToken ct, int? take = null)
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<List<NoticeDto>>(400, TenantMessages.NoSchool, null);
+            if (take is < 1 or > 100) return Result<List<NoticeDto>>(400, "take must be between 1 and 100.", null);
             try
             {
                 var rangeError = RangeError(from, to);
@@ -163,7 +164,7 @@ namespace smss_api_service_layer.service
                 }
                 var activeId = await _repo.GetStatusIdByNameAsync(StatusNames.Active, StatusNames.GeneralType, ct);
                 if (activeId == null) return ConfigError<List<NoticeDto>>();
-                var rows = await _repo.ListAsync(schoolId, caller.UserId, Filter(audiences, from, to, false), activeId.Value, ct);
+                var rows = await _repo.ListAsync(schoolId, caller.UserId, Filter(audiences, from, to, false) with { Take = take }, activeId.Value, ct);
                 return Result(200, "Successfully fetched", rows.Select(r => ToDto(r, "Active")).ToList());
             }
             catch (Exception ex) { return Error<List<NoticeDto>>(ex, "listing notices"); }

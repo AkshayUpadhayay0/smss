@@ -45,28 +45,49 @@
       }
     </app-card>
 
-    <!-- ============================================================ missing documents -->
+    <!-- ============================================================ enrolled students missing documents (the Pending documents page) -->
     <app-card>
-      <div class="panel-head"><h3>Missing documents</h3><a routerLink="/admissions">View all</a></div>
+      <div class="panel-head"><h3>Missing documents</h3><a routerLink="/student-documents" data-link="pending-documents">View all</a></div>
       @if (documentsDown()) {
-        <p class="muted">This could not be loaded.</p>
+        <p class="muted">Unavailable. This could not be loaded.</p>
       } @else if (d.missingDocuments.length === 0) {
-        <p class="muted" data-empty="documents">Every open application has its required documents.</p>
+        <p class="muted" data-empty="documents">Every enrolled student has the required documents.</p>
       } @else {
-        <ul class="list" aria-label="Applications missing documents">
-          @for (m of d.missingDocuments; track m.admissionId) {
+        <ul class="list" aria-label="Students missing documents">
+          @for (m of d.missingDocuments; track m.studentId) {
             <li>
-              <a class="body" [routerLink]="['/admissions', m.admissionId]">
-                <strong>{{ m.applicantFullName }}</strong>
-                <small>{{ m.applicationNumber }} · missing {{ m.missingDocuments.join(', ') }}</small>
+              <a class="body" routerLink="/student-documents">
+                <strong>{{ m.fullName }}</strong>
+                <small>{{ m.admissionNumber }}@if (m.className) { · {{ m.className }}@if (m.sectionName) { – {{ m.sectionName }} } } · missing {{ m.missing.join(', ') }}</small>
               </a>
-              <span class="pill" [class]="statusTone(m.statusName)">{{ statusLabel(m.statusName) }}</span>
             </li>
           }
         </ul>
       }
     </app-card>
   </div>
+
+  <!-- ============================================================ open applications missing documents -->
+  <app-card>
+    <div class="panel-head"><h3>Applications missing documents</h3><a routerLink="/admissions">View all</a></div>
+    @if (applicationDocumentsDown()) {
+      <p class="muted">Unavailable. This could not be loaded.</p>
+    } @else if (d.applicationsMissingDocuments.length === 0) {
+      <p class="muted" data-empty="application-documents">Every open application has its required documents.</p>
+    } @else {
+      <ul class="list" aria-label="Applications missing documents">
+        @for (m of d.applicationsMissingDocuments; track m.admissionId) {
+          <li>
+            <a class="body" [routerLink]="['/admissions', m.admissionId]">
+              <strong>{{ m.applicantFullName }}</strong>
+              <small>{{ m.applicationNumber }} · missing {{ m.missingDocuments.join(', ') }}</small>
+            </a>
+            <span class="pill" [class]="statusTone(m.statusName)">{{ statusLabel(m.statusName) }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </app-card>
 
   <!-- ============================================================ last 10 applications -->
   <app-card>

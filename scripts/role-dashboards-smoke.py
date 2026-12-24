@@ -188,9 +188,9 @@ for school in a.schools:
         from tb_admissions a join lut_status l on l.sid=a.status_id where a.school_id='{school}' and l.stype='ADMISSION_STATUS' and l.sname in ('APPLICATION_SUBMITTED','UNDER_REVIEW','APPROVED')
         order by a.application_date desc, a.admission_id desc""")
     missing = [(int(m[0]), [x for x in m[1].split(';') if x]) for m in missing if m[1]]
-    check('admission: applications missing documents (count)', d['missingDocumentsCount'] == len(missing), f"{d['missingDocumentsCount']} vs {len(missing)}")
-    check('admission: missing documents list (ids, newest first, at most 10)', [m['admissionId'] for m in d['missingDocuments']] == [m[0] for m in missing[:10]])
-    check('admission: which documents are missing', all(sorted(x['missingDocuments']) == sorted(dict(missing)[x['admissionId']]) for x in d['missingDocuments']))
+    check('admission: applications missing documents (count)', d['applicationsMissingDocumentsCount'] == len(missing), f"{d['applicationsMissingDocumentsCount']} vs {len(missing)}")
+    check('admission: missing documents list (ids, newest first, at most 10)', [m['admissionId'] for m in d['applicationsMissingDocuments']] == [m[0] for m in missing[:10]])
+    check('admission: which documents are missing', all(sorted(x['missingDocuments']) == sorted(dict(missing)[x['admissionId']]) for x in d['applicationsMissingDocuments']))
     recent = [int(x[0]) for x in rows(f"select admission_id from tb_admissions where school_id='{school}' order by application_date desc, admission_id desc limit 10")]
     check('admission: last 10 applications (ids, newest first)', [x['admissionId'] for x in d['recentApplications']] == recent, f"{[x['admissionId'] for x in d['recentApplications']]} vs {recent}")
 

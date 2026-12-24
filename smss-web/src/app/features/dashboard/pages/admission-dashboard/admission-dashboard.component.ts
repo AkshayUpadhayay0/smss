@@ -11,8 +11,8 @@ import { AdmissionDashboardService } from '../../services/admission-dashboard.se
 import { buildAdmissionStats } from '../../utils/admission-dashboard-format';
 
 /**
- * The Admission Staff /dashboard: applications by status, how many arrived this week, which open applications are missing a required document, and the last 10 applications,
- * with a link to Admissions. One request (GET /api/AdmissionDashboard/summary), read-only. A part the server could not load says "Unavailable" rather than showing 0.
+ * The Admission Staff /dashboard: applications by status, how many arrived this week, which enrolled students and which open applications are missing a required document,
+ * and the last 10 applications, with a link to Admissions. One request (GET /api/AdmissionDashboard/summary), read-only. A part the server could not load says "Unavailable" rather than showing 0.
  */
 @Component({
   selector: 'app-admission-dashboard',
@@ -39,6 +39,7 @@ export class AdmissionDashboardComponent implements OnInit {
   });
   protected readonly applicationsDown = computed(() => this.data()?.partsUnavailable.includes('applications') ?? false);
   protected readonly documentsDown = computed(() => this.data()?.partsUnavailable.includes('documents') ?? false);
+  protected readonly applicationDocumentsDown = computed(() => this.data()?.partsUnavailable.includes('applicationDocuments') ?? false);
 
   protected statusLabel(status: string): string {
     return STATUS_META[status as AdmissionStatus]?.label ?? status;

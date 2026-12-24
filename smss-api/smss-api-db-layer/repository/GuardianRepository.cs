@@ -54,14 +54,20 @@ namespace smss_api_db_layer.repository
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
 
         /// <summary>Active guardians who are the primary guardian of at least one ACTIVE student with an ACTIVE enrolment in the current-flagged year and lack a WhatsApp number or an email.</summary>
-        private IQueryable<long> IncompleteIds(string schoolId, int activeStatusId, long currentYearId) =>
-            (from l in _db.StudentGuardians.AsNoTracking()
+        private IQueryable<long> IncompleteIds(string schoolId, int activeStatusId, long currentYearId, bool yearView = false)
+        {
+            var enrolments = yearView ? _db.StudentEnrollments.LiveForYear(_db.AcademicYears) : _db.StudentEnrollments.LiveOutcome(_db.AcademicYears);
+            return (from l in _db.StudentGuardians.AsNoTracking()
              where l.IsPrimary
              join g in _db.Guardians.AsNoTracking() on l.GuardianId equals g.GuardianId
              where g.SchoolId == schoolId && g.StatusId == activeStatusId && (g.WhatsAppNumber == null || g.Email == null || g.Email.Trim() == "")
              join s in _db.Students.AsNoTracking() on l.StudentId equals s.StudentId
-             where s.SchoolId == schoolId && s.StatusId == activeStatusId && _db.StudentEnrollments.LiveOutcome(_db.AcademicYears).Any(e => e.SchoolId == schoolId && e.StudentId == s.StudentId && e.AcademicYearId == currentYearId && e.StatusId == activeStatusId)
+             where s.SchoolId == schoolId && s.StatusId == activeStatusId && enrolments.Any(e => e.SchoolId == schoolId && e.StudentId == s.StudentId && e.AcademicYearId == currentYearId && e.StatusId == activeStatusId)
              select g.GuardianId).Distinct();
+        }
+
+        public Task<int> CountIncompletePrimaryInYearAsync(string schoolId, int activeStatusId, long academicYearId, CancellationToken ct) =>
+            IncompleteIds(schoolId, activeStatusId, academicYearId, true).CountAsync(ct);
 
         public async Task<int> CountIncompletePrimaryAsync(string schoolId, int activeStatusId, CancellationToken ct)
         {

@@ -52,6 +52,8 @@ export interface SchoolAdminDashboard {
   /** Late fee collected this month on the viewed year's installments (not voided, without its tax); null = could not be read (the tile says Unavailable). */
   lateFeeCollectedThisMonth: number | null;
   feeOutstandingThisMonth: number;
+  /** The year-wide unpaid balance of the viewed year (the Fee dashboard's own figure); null = could not be read (the card says Unavailable, never 0). */
+  feeOutstandingYear: number | null;
 
   incomeThisMonth: number;
   incomeThisSession: number | null;
@@ -68,6 +70,8 @@ export interface SchoolAdminDashboard {
   attendanceMarkedToday: number;
   attendancePresentToday: number;
   newAdmissionsThisSession: number | null;
+  /** Applications still open in the admission pipeline (submitted, under review or approved); null = could not be counted (the card says Unavailable, never 0). */
+  pendingAdmissions: number | null;
   /** Students missing at least one required document; null = it could not be worked out (the tile says Unavailable, never 0). */
   studentsWithPendingDocuments: number | null;
   /** Primary guardians still lacking a WhatsApp number or an email ("Parent details to complete"); null = it could not be worked out (the tile says Unavailable, never 0). */

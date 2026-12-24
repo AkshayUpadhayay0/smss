@@ -12,5 +12,12 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'register', renderMode: RenderMode.Prerender },
   { path: 'privacy-policy', renderMode: RenderMode.Prerender },
   { path: 'terms', renderMode: RenderMode.Prerender },
+  { path: 'free-school-management-software', renderMode: RenderMode.Prerender },
+  { path: 'software/school-erp', renderMode: RenderMode.Prerender },
+  { path: 'software/fee-management', renderMode: RenderMode.Prerender },
+  { path: 'software/attendance', renderMode: RenderMode.Prerender },
+  { path: 'software/admissions', renderMode: RenderMode.Prerender },
+  { path: 'software/report-cards', renderMode: RenderMode.Prerender },
+  { path: 'software/bus-tracking', renderMode: RenderMode.Prerender },
   { path: '**', renderMode: RenderMode.Client },
 ];

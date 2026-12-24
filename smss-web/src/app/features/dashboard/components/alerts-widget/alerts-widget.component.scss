@@ -1,0 +1,52 @@
+:host { display: block; min-width: 0; height: 100%; }
+
+// Header badge: tinted background and dark text; the words carry the meaning, the hue only helps.
+.badge {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  border: 1px solid var(--edge, var(--color-border));
+  background: var(--tint, var(--color-surface-muted));
+
+  &.warn { --tint: var(--color-warning-soft); --edge: color-mix(in srgb, var(--color-warning) 55%, transparent); }
+  &.good { --tint: var(--color-success-soft); --edge: color-mix(in srgb, var(--color-success) 55%, transparent); }
+}
+
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+
+.row {
+  --tint: var(--color-surface-muted);
+  --ink: var(--color-text-muted);
+
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  background: var(--tint);
+  color: var(--color-text);
+  min-width: 0;
+
+  // The whole row is the tap target (or just the row, when it has no link).
+  .body {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+    border-radius: inherit;
+  }
+  a.body:hover .text { text-decoration: underline; }
+  a.body:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .mark { display: inline-flex; flex: none; color: var(--ink); }
+  .go { flex: none; color: var(--color-text); }
+
+  &.attention { --tint: var(--color-warning-soft); --ink: var(--color-warning); }
+  &.ok { --tint: var(--color-success-soft); --ink: var(--color-success); }
+  &.unavailable { --tint: var(--color-surface-muted); --ink: var(--color-text-muted); }
+}

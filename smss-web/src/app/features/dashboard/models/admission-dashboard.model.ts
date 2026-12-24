@@ -2,12 +2,22 @@ import { DashboardAdmission } from './dashboard-shared.model';
 
 /** GET /api/AdmissionDashboard/summary (Admission Staff only). Mirrors AdmissionDashboardDtos.cs. */
 
-export type AdmissionDashboardPart = 'applications' | 'documents';
+/** 'documents' = enrolled students; 'applicationDocuments' = open applications. */
+export type AdmissionDashboardPart = 'applications' | 'documents' | 'applicationDocuments';
 
 export interface AdmissionStatusCount {
   /** APPLICATION_SUBMITTED (Application added) / ADMITTED (Confirmed) / REJECTED / CANCELLED */
   statusName: string;
   count: number;
+}
+
+export interface EnrolledMissingDocuments {
+  studentId: string;
+  fullName: string;
+  admissionNumber: string;
+  className: string | null;
+  sectionName: string | null;
+  missing: string[];
 }
 
 export interface AdmissionMissingDocuments {
@@ -26,9 +36,12 @@ export interface AdmissionDashboard {
   totalApplications: number | null;
   /** Dated in the last 7 days, today included. */
   newThisWeek: number | null;
-  /** Open applications missing at least one required document. */
+  /** Enrolled students missing at least one required document: the same figure as the Pending documents page. */
   missingDocumentsCount: number | null;
-  missingDocuments: AdmissionMissingDocuments[];
+  missingDocuments: EnrolledMissingDocuments[];
+  /** Open applications missing at least one required document. */
+  applicationsMissingDocumentsCount: number | null;
+  applicationsMissingDocuments: AdmissionMissingDocuments[];
   recentApplications: DashboardAdmission[];
   partsUnavailable: AdmissionDashboardPart[];
 }

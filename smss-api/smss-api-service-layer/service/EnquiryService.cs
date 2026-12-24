@@ -14,11 +14,13 @@ namespace smss_api_service_layer.service
 
         private readonly IEnquiryRepository _repo;
         private readonly ILogger<EnquiryService> _logger;
+        private readonly ITeamNotifier? _team;
 
-        public EnquiryService(IEnquiryRepository repo, ILogger<EnquiryService> logger)
+        public EnquiryService(IEnquiryRepository repo, ILogger<EnquiryService> logger, ITeamNotifier? team = null)
         {
             _repo = repo;
             _logger = logger;
+            _team = team;
         }
 
         // ---------------------------------------------------------------- public submit
@@ -54,6 +56,8 @@ namespace smss_api_service_layer.service
                 };
                 await _repo.AddAsync(entity, ct);
                 await _repo.SaveChangesAsync(ct);
+                _team?.Enquiry(new TeamEnquiryNotice(entity.EnquiryType == EnquiryTypes.Demo, entity.FullName, entity.Designation, entity.SchoolName, entity.Email,
+                    entity.Phone, entity.City, entity.StudentCountRange, entity.Subject, entity.Message, entity.PreferredDemoDate, entity.PreferredTimeSlot));
                 return Result<object>(201, ThanksMessage, null);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { return Error<object>(ex, "saving a public enquiry"); }

@@ -27,6 +27,6 @@ namespace smss_api_service_layer.@interface
         Task<ApiResponse<List<NoticeDto>>> GetMyAsync(string? schoolId, NoticeCaller caller, bool unreadOnly, DateOnly? from, DateOnly? to, CancellationToken ct);
         Task<ApiResponse<UnreadCountDto>> GetUnreadCountAsync(string? schoolId, NoticeCaller caller, CancellationToken ct);
         /// <summary>School Admin / Principal: every notice of the school whatever its audience, filterable.</summary>
-        Task<ApiResponse<List<NoticeDto>>> ListAsync(string? schoolId, NoticeCaller caller, string? audience, DateOnly? from, DateOnly? to, CancellationToken ct);
+        Task<ApiResponse<List<NoticeDto>>> ListAsync(string? schoolId, NoticeCaller caller, string? audience, DateOnly? from, DateOnly? to, CancellationToken ct, int? take = null);
     }
 }

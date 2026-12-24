@@ -198,6 +198,18 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<int>(ex, "counting guardians to complete"); }
         }
 
+        public async Task<ApiResponse<int>> CountIncompleteInYearAsync(string? schoolId, long academicYearId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(schoolId)) return Result<int>(400, TenantMessages.NoSchool, 0);
+            try
+            {
+                var activeId = await _repo.GetGeneralStatusIdAsync(StatusNames.Active, ct);
+                if (activeId == null) return ConfigError<int>("Active status is missing in lut_status");
+                return Result(200, "Successfully fetched", await _repo.CountIncompletePrimaryInYearAsync(schoolId, activeId.Value, academicYearId, ct));
+            }
+            catch (Exception ex) { return Error<int>(ex, "counting guardians to complete"); }
+        }
+
         // ---------------------------------------------------------------- the bulk action
         public async Task<ApiResponse<BulkWhatsAppResultDto>> UseMobileAsWhatsAppAsync(string? schoolId, IReadOnlyCollection<long> guardianIds, long userId, CancellationToken ct)
         {

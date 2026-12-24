@@ -51,12 +51,13 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   // Every school role may OPEN it (the API hands non-admins a limited, read-only profile); only the School Admin sees Edit (the API enforces it too).
   '/school-profile': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/students': [ROLES.SCHOOL_ADMIN],
-  // Bringing students in without an application (Add Existing Student, Excel import): School Admin and Admission Staff (the API re-checks: CanOnboardStudents). Not the Principal.
-  '/students/onboard-existing': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
-  '/students/import': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
-  // Student / Guardian login screens: School Admin and Admission Staff (the API re-checks: CanManageEmployees). Resetting a password stays School Admin only.
-  '/students/student-logins': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
-  '/students/guardian-logins': [ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF],
+  '/students/onboard-existing': [ROLES.SCHOOL_ADMIN],
+  '/students/import': [ROLES.SCHOOL_ADMIN],
+  '/students/student-logins': [ROLES.SCHOOL_ADMIN],
+  '/students/guardian-logins': [ROLES.SCHOOL_ADMIN],
+  // The read-only directory of currently enrolled students (identification fields only; the API re-checks). Admission Staff may not open /students.
+  '/student-directory': [ROLES.ADMISSION_STAFF],
+  '/student-directory/:studentId': [ROLES.ADMISSION_STAFF],
   // A Teacher's own students (read-only; the API scopes them to the sections they are class teacher of or teach in)
   '/my-students': [ROLES.TEACHER],
   '/my-students/:studentId': [ROLES.TEACHER],

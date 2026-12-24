@@ -7,7 +7,7 @@ const childLabels = (roles: string[]) => (group(roles)?.children ?? []).map((c) 
 
 describe('visibleNav: Students group', () => {
   it('School Admin gets the collapsible group with every student child, and no flat copies', () => {
-    expect(childLabels([ROLES.SCHOOL_ADMIN])).toEqual(['Students', 'Admissions', 'Add Existing Student', 'Import Students', 'Student Login', 'Guardian Login', 'Student Leave']);
+    expect(childLabels([ROLES.SCHOOL_ADMIN])).toEqual(['Students', 'Admissions', 'Pending documents', 'Add Existing Student', 'Import Students', 'Student Login', 'Guardian Login', 'Student Leave']);
     const flat = visibleNav([ROLES.SCHOOL_ADMIN]).filter((i) => !i.children).map((i) => i.label);
     for (const l of ['Admissions', 'Add Existing Student', 'Student Leave', 'My Students']) expect(flat).not.toContain(l);
   });
@@ -16,17 +16,13 @@ describe('visibleNav: Students group', () => {
     expect(childLabels([ROLES.TEACHER])).toEqual(['My Students', 'Student Leave', 'Fee Status']);
   });
 
-  it('Admission Staff see the Students group: Admissions, Add Existing Student, Import Students, Student Login, Guardian Login - and nothing else of it', () => {
-    expect(childLabels([ROLES.ADMISSION_STAFF])).toEqual(['Admissions', 'Add Existing Student', 'Import Students', 'Student Login', 'Guardian Login']);
+  it('Admission Staff get the directory, Admissions and Pending documents; the Principal gets the last two', () => {
+    expect(group([ROLES.ADMISSION_STAFF])?.children).toEqual([{ label: 'Students', route: '/student-directory' }, { label: 'Admissions', route: '/admissions' }, { label: 'Pending documents', route: '/student-documents' }]);
+    expect(childLabels([ROLES.PRINCIPAL])).toEqual(['Admissions', 'Pending documents']);
   });
 
-  it('a role that would see one child gets it as a flat item (Principal -> Admissions)', () => {
-    for (const role of [ROLES.PRINCIPAL]) {
-      expect(group([role])).toBeUndefined();
-      const item = visibleNav([role]).find((i) => i.label === 'Admissions');
-      expect(item?.route).toBe('/admissions');
-      expect(item?.children).toBeUndefined();
-    }
+  it('a login with both School Admin and Admission Staff sees one "Students" item, the full list', () => {
+    expect(group([ROLES.SCHOOL_ADMIN, ROLES.ADMISSION_STAFF])?.children?.filter((c) => c.label === 'Students').map((c) => c.route)).toEqual(['/students']);
   });
 
   it('roles with no student pages see nothing of the group', () => {
@@ -37,7 +33,7 @@ describe('visibleNav: Students group', () => {
   });
 
   it('every child route is still guarded by the same ROUTE_ROLES (presentation only)', () => {
-    expect(group([ROLES.SCHOOL_ADMIN])?.children?.map((c) => c.route)).toEqual(['/students', '/admissions', '/students/onboard-existing', '/students/import', '/students/student-logins', '/students/guardian-logins', '/leave/students']);
+    expect(group([ROLES.SCHOOL_ADMIN])?.children?.map((c) => c.route)).toEqual(['/students', '/admissions', '/student-documents', '/students/onboard-existing', '/students/import', '/students/student-logins', '/students/guardian-logins', '/leave/students']);
   });
 });
 

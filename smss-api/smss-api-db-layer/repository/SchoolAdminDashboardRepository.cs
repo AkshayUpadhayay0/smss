@@ -1,6 +1,7 @@
 ﻿using smss_api_db_layer.helper;
 using Microsoft.EntityFrameworkCore;
 using smss_api_db_layer.context;
+using smss_api_db_layer.entity;
 using smss_api_db_layer.@interface;
 
 namespace smss_api_db_layer.repository
@@ -50,6 +51,35 @@ namespace smss_api_db_layer.repository
             return new DashboardFeeMonthRow(withDues, notPaid, outstanding);
         }
 
+        public async Task<DashboardOverdueRow> OverdueFeesAsync(string schoolId, long academicYearId, DateOnly today, CancellationToken ct)
+        {
+            var overdue = from d in _db.StudentFeeDues.AsNoTracking()
+                          join i in _db.StudentFeeItems.AsNoTracking() on d.StudentFeeItemId equals i.StudentFeeItemId
+                          where d.SchoolId == schoolId && i.SchoolId == schoolId && i.AcademicYearId == academicYearId && d.AmountPaid < d.AmountDue && d.DueDate < today
+                          select d;
+            var students = await overdue.Select(d => d.StudentId).Distinct().CountAsync(ct);
+            var amount = await overdue.SumAsync(d => (decimal?)(d.AmountDue - d.AmountPaid), ct) ?? 0m;
+            return new DashboardOverdueRow(students, amount);
+        }
+
+        public async Task<TimeOnly?> FirstPeriodStartAsync(string schoolId, int activeStatusId, CancellationToken ct) =>
+            await (from p in _db.Periods.AsNoTracking()
+                   join sc in _db.PeriodSchedules.AsNoTracking() on p.ScheduleId equals sc.ScheduleId
+                   where p.SchoolId == schoolId && sc.SchoolId == schoolId && sc.IsDefault && sc.StatusId == activeStatusId && p.StatusId == activeStatusId && p.SlotType == SlotTypes.Period
+                   select (TimeOnly?)p.StartTime).MinAsync(ct);
+
+        public async Task<List<DashboardAdmissionRow>> RecentAdmissionsAsync(string schoolId, int take, CancellationToken ct)
+        {
+            var rows = await (from a in _db.Admissions.AsNoTracking()
+                              join st in _db.LutStatus.AsNoTracking() on a.StatusId equals st.Sid
+                              join c in _db.Classes.AsNoTracking() on a.AppliedClassId equals c.ClassId
+                              where a.SchoolId == schoolId && c.SchoolId == schoolId
+                              orderby a.ApplicationDate descending, a.AdmissionId descending
+                              select new { a.AdmissionId, a.ApplicationNumber, a.ApplicantFirstName, a.ApplicantMiddleName, a.ApplicantLastName, c.ClassName, a.ApplicationDate, Code = st.Sname })
+                             .Take(take).ToListAsync(ct);
+            return rows.Select(r => new DashboardAdmissionRow(r.AdmissionId, r.ApplicationNumber, r.ApplicantFirstName, r.ApplicantMiddleName, r.ApplicantLastName, r.ClassName, DateOnly.FromDateTime(r.ApplicationDate), r.Code)).ToList();
+        }
+
         public async Task<decimal> CollectedAsync(string schoolId, long academicYearId, DateTime? fromUtc, DateTime? toUtcExclusive, CancellationToken ct) =>
             await (from a in _db.FeePaymentAllocations.AsNoTracking()
                    join p in _db.FeePayments.AsNoTracking() on a.PaymentId equals p.PaymentId
@@ -83,6 +113,15 @@ namespace smss_api_db_layer.repository
                                 select new { Cat = g.Key, N = g.Count() }).ToListAsync(ct);
             int Of(int c) => groups.Where(g => g.Cat == c).Sum(g => g.N);
             return new DashboardEmployeeRow(groups.Sum(g => g.N), Of(1), Of(2), Of(3), Of(4));
+        }
+
+        /// <summary>The open part of the pipeline. Today the pipeline has two steps, so this is the APPLICATION_SUBMITTED count; the older review / approved names are kept so a school that still holds such rows counts them.</summary>
+        private static readonly string[] OpenAdmissionStatuses = { "APPLICATION_SUBMITTED", "UNDER_REVIEW", "APPROVED" };
+
+        public async Task<int> PendingAdmissionsAsync(string schoolId, CancellationToken ct)
+        {
+            var open = await _db.LutStatus.AsNoTracking().Where(s => s.Stype == "ADMISSION_STATUS" && OpenAdmissionStatuses.Contains(s.Sname)).Select(s => s.Sid).ToListAsync(ct);
+            return open.Count == 0 ? 0 : await _db.Admissions.AsNoTracking().CountAsync(a => a.SchoolId == schoolId && open.Contains(a.StatusId), ct);
         }
 
         public Task<bool> WhatsAppMissingAsync(string schoolId, CancellationToken ct) =>

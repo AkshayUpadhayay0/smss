@@ -305,12 +305,12 @@ describe('app routes', () => {
     describe('Admission Staff login', () => {
       beforeEach(() => seedSession({ user: makeUser({ orgUserId: 'DPS001EM009', userType: 'Employee', displayName: 'Asha Staff', roles: ['Admission Staff'], schoolId: 'DPS261013001', schoolName: 'Delhi Public School' }) }));
 
-      it('the menu is Dashboard, Employees, Students, Promotion, Student Leaving, Change Section, Transfer Certificates, Calendar, My Notices and My Leave - nothing else', async () => {
+      it('the menu is Dashboard, the Students group, Calendar and My Notices - nothing else', async () => {
         const { harness } = await go('/dashboard');
-        expect(nav(harness)).toBe('Dashboard | Employees | Students | Promotion | Student Leaving | Change Section | Transfer Certificates | Calendar | My Notices | My Leave');
+        expect(nav(harness)).toBe('Dashboard | Students | Calendar | My Notices');
       });
 
-      it.each(['/admissions', '/admissions/new', '/admissions/7', '/admissions/7/edit', '/leave/my', '/students/onboard-existing', '/students/import', '/student-leaving', '/promotion', '/promotion/pending', '/section-change', '/transfer-certificates', '/employees', '/employees/new', '/employees/staff-logins', '/students/student-logins', '/students/guardian-logins'])('%s opens', async (path) => {
+      it.each(['/admissions', '/admissions/new', '/admissions/7', '/admissions/7/edit', '/student-directory', '/student-directory/DPS001ST001', '/student-documents'])('%s opens', async (path) => {
         const { url } = await go(path);
         expect(url).toBe(path);
         expect(TestBed.inject(ToastService).toasts().filter((t) => t.title === 'Access denied')).toHaveLength(0);

@@ -103,6 +103,7 @@ export const PRIVACY_TOC: TocEntry[] = [
           <li>To check a school registration request, set up the school, and send the applicant the sign-in details or the result.</li>
           <li>To keep the service secure, to prevent spam and misuse, and to fix problems.</li>
         </ul>
+        <p>When you send us an enquiry or confirm a school registration, we email the details you entered to our own team so that we can respond to you.</p>
         <p>We do not use your information for advertising and we do not sell it. For website enquiries and registration requests, our basis is your consent, which you can withdraw at any time (see section 10).</p>
       </section>
 
@@ -158,7 +159,8 @@ export const PRIVACY_TOC: TocEntry[] = [
           <li><strong>Esri</strong>, which supplies the satellite pictures, roads and place names for the map of schools on our website's home page. When that map comes into view, your browser requests them from Esri's servers, which therefore receive its IP address and the map area being viewed.</li>
           <li><strong>OpenStreetMap</strong>, which supplies the map pictures for the student's "Where is my bus" screen. Your browser or device requests map tiles from the OpenStreetMap servers, which therefore receive its IP address and the map area being viewed. The bus's exact position is not sent to OpenStreetMap; it is drawn on the map inside the app.</li>
           <li><strong>Google Fonts</strong>, which supplies the website's typeface. Your browser fetches it from Google, which receives its IP address.</li>
-          <li><strong>Hosting and email providers</strong>, which store the data and send the emails the platform sends, such as sign-in details to a school.</li>
+          <li><strong>Hosting providers</strong>, which store the data.</li>
+          <li><strong>Google (Gmail)</strong>, our email provider, which we use for sending and receiving email: for example sign-in details sent to a school, and the enquiry and registration details emailed to our team. Google receives those messages, including the addresses and contents.</li>
         </ul>
       </section>
 

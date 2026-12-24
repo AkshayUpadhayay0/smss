@@ -7,8 +7,9 @@ using smss_api_service_layer.@interface;
 namespace smss_api_service_layer.service
 {
     /// <summary>
-    /// The Admission Staff dashboard, read-only. The application list comes from the Admission service (the same read the Admissions screen uses), so the counts equal that screen;
-    /// the "missing documents" figure comes from a small read-only repository. A part that fails is named in PartsUnavailable, never shown as 0.
+    /// The Admission Staff dashboard, read-only. The application list comes from the Admission service (the same read the Admissions screen uses), so the counts equal that screen.
+    /// "Missing documents" is the enrolled students, from the same service call as the Pending documents page, so the two agree; open applications missing documents are a separate
+    /// figure from a small read-only repository. A part that fails is named in PartsUnavailable, never shown as 0.
     /// </summary>
     public class AdmissionDashboardService : IAdmissionDashboardService
     {
@@ -21,11 +22,12 @@ namespace smss_api_service_layer.service
 
         private readonly IAdmissionService _admissions;
         private readonly IAdmissionDashboardRepository _repo;
+        private readonly IStudentDocumentService _documents;
         private readonly ILogger<AdmissionDashboardService> _logger;
 
-        public AdmissionDashboardService(IAdmissionService admissions, IAdmissionDashboardRepository repo, ILogger<AdmissionDashboardService> logger)
+        public AdmissionDashboardService(IAdmissionService admissions, IAdmissionDashboardRepository repo, IStudentDocumentService documents, ILogger<AdmissionDashboardService> logger)
         {
-            _admissions = admissions; _repo = repo; _logger = logger;
+            _admissions = admissions; _repo = repo; _documents = documents; _logger = logger;
         }
 
         public async Task<ApiResponse<AdmissionDashboardDto>> GetSummaryAsync(string? schoolId, CancellationToken ct)
@@ -57,15 +59,27 @@ namespace smss_api_service_layer.service
 
                 try
                 {
+                    var pending = await _documents.ListPendingAsync(schoolId, null, null, null, ct);   // the Pending documents page's own call
+                    if (pending.Status && pending.Data != null)
+                    {
+                        dto.MissingDocumentsCount = pending.Data.TotalStudents;
+                        dto.MissingDocuments = pending.Data.Students.Take(RecentRows).ToList();
+                    }
+                    else Down(AdmissionDashboardParts.Documents, dto, null, $"{pending.StatusCode}: {pending.Message}");
+                }
+                catch (Exception ex) { Down(AdmissionDashboardParts.Documents, dto, ex); }
+
+                try
+                {
                     var missing = await _repo.GetMissingDocumentsAsync(schoolId, OpenStatuses, ct);
-                    dto.MissingDocumentsCount = missing.Count;
-                    dto.MissingDocuments = missing.Take(RecentRows).Select(m => new AdmissionMissingDocumentsDto
+                    dto.ApplicationsMissingDocumentsCount = missing.Count;
+                    dto.ApplicationsMissingDocuments = missing.Take(RecentRows).Select(m => new AdmissionMissingDocumentsDto
                     {
                         AdmissionId = m.AdmissionId, ApplicationNumber = m.ApplicationNumber, ApplicantFullName = m.ApplicantName,
                         StatusName = m.StatusName, ApplicationDate = m.ApplicationDate, MissingDocuments = m.MissingDocuments
                     }).ToList();
                 }
-                catch (Exception ex) { Down(AdmissionDashboardParts.Documents, dto, ex); }
+                catch (Exception ex) { Down(AdmissionDashboardParts.ApplicationDocuments, dto, ex); }
 
                 return Result(200, "Successfully fetched", dto);
             }

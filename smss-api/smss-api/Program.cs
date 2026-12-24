@@ -89,6 +89,8 @@ builder.Services.AddScoped<ILeavingRepository, LeavingRepository>();
 builder.Services.AddScoped<ILeavingService, LeavingService>();
 builder.Services.AddScoped<IStudentSearchRepository, StudentSearchRepository>();
 builder.Services.AddScoped<IStudentSearchService, StudentSearchService>();
+builder.Services.AddScoped<IStudentDirectoryRepository, StudentDirectoryRepository>();
+builder.Services.AddScoped<IStudentDirectoryService, StudentDirectoryService>();
 builder.Services.AddScoped<ITransferCertificateRepository, TransferCertificateRepository>();
 builder.Services.AddScoped<ITransferCertificateService, TransferCertificateService>();
 builder.Services.AddScoped<ISectionChangeRepository, SectionChangeRepository>();
@@ -131,6 +133,9 @@ builder.Services.AddScoped<IFeeStructureRepository, FeeStructureRepository>();
 builder.Services.AddScoped<IFeeStructureService, FeeStructureService>();
 builder.Services.AddScoped<ISchoolAdminDashboardRepository, SchoolAdminDashboardRepository>();
 builder.Services.AddScoped<ISchoolAdminDashboardService, SchoolAdminDashboardService>();
+builder.Services.AddScoped<ISchoolAdminTrendsService, SchoolAdminTrendsService>();
+builder.Services.AddScoped<ISchoolAdminAlertsService, SchoolAdminAlertsService>();
+builder.Services.AddScoped<ISchoolAdminListsService, SchoolAdminListsService>();
 builder.Services.AddScoped<IOnboardingRepository, OnboardingRepository>();
 builder.Services.AddScoped<IOnboardingService, OnboardingService>();
 builder.Services.AddScoped<IFeeConcessionRepository, FeeConcessionRepository>();
@@ -231,6 +236,13 @@ builder.Services.AddSingleton<IFcmSender, FcmSender>();
 builder.Services.AddScoped<IFeeReminderService, FeeReminderService>();
 builder.Services.AddHostedService<smss_api.Helpers.FeeReminderHostedService>();
 
+// Parent notices: automatic WhatsApp messages to a student's PRIMARY guardian (absence today; more kinds follow). OFF by default twice: ParentNotices:Enabled is false, and each school switches each notice on itself.
+// Nothing leaves the server unless WhatsApp:Enabled and WhatsApp:Sender=Cloud are also set. Docs/configuration.md, "Parent notices".
+builder.Services.Configure<ParentNoticesOptions>(builder.Configuration.GetSection(ParentNoticesOptions.Section));
+builder.Services.AddScoped<IParentAlertRepository, ParentAlertRepository>();
+builder.Services.AddScoped<IParentAlertService, ParentAlertService>();
+builder.Services.AddHostedService<smss_api.Helpers.ParentAlertsHostedService>();
+
 builder.Services.AddScoped<IEnquiryRepository, EnquiryRepository>();
 builder.Services.AddScoped<IEnquiryService, EnquiryService>();
 builder.Services.AddScoped<ISchoolRegistrationRequestRepository, SchoolRegistrationRequestRepository>();
@@ -268,6 +280,8 @@ builder.Services.AddSingleton<IContactThrottle, ContactThrottle>();
 builder.Services.AddSingleton<BackgroundTaskQueue>();
 builder.Services.AddSingleton<IBackgroundTaskQueue>(sp => sp.GetRequiredService<BackgroundTaskQueue>());
 builder.Services.AddHostedService<smss_api.Helpers.QueuedWorkRunner>();
+// Emails our team about new enquiries and confirmed registrations (Notifications:InternalRecipients; empty = nothing is sent). A singleton: it holds the daily count.
+builder.Services.AddSingleton<smss_api_service_layer.@interface.ITeamNotifier, TeamNotifier>();
 builder.Services.AddScoped<IParentAccountService, ParentAccountService>();
 builder.Services.AddScoped<IStudentAccessService, StudentAccessService>();
 builder.Services.AddScoped<IFamilyService, FamilyService>();
@@ -348,37 +362,18 @@ builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Public enquiry form: a fixed window per client IP (appsettings RateLimiting:PublicEnquiries). Over the limit -> 429 in the project's response shape.
-var enquiryLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicEnquiries:PermitLimit") ?? 5);
-var enquiryWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicEnquiries:WindowMinutes") ?? 10));
 var publicSiteLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:PermitLimit") ?? 60);
 var publicSiteWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPartnerSchools:WindowMinutes") ?? 1));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(smss_api.Controllers.PublicEnquiriesController.RateLimitPolicy, httpContext =>
-        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-            smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
-            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = enquiryLimit, Window = enquiryWindow, QueueLimit = 0, AutoReplenishment = true }));
+    // The public forms (enquiry, registration code, code check): Helpers/PublicFormRateLimits.cs
+    smss_api.Helpers.PublicFormRateLimits.AddPublicFormPolicies(options, builder.Configuration);
     // Public school map and site settings: read-only and cached, so a more generous per-IP window than the enquiry form (appsettings RateLimiting:PublicPartnerSchools)
     options.AddPolicy(smss_api.Controllers.PublicSiteController.RateLimitPolicy, httpContext =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
             _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = publicSiteLimit, Window = publicSiteWindow, QueueLimit = 0, AutoReplenishment = true }));
-    // The public registration form: sending a code (which costs an email) is tighter than typing it in (appsettings RateLimiting:PublicRegistration, PublicRegistrationVerify)
-    foreach (var (policy, key, defaultPermits) in new[]
-    {
-        (smss_api.Controllers.PublicSchoolRegistrationsController.SendRateLimitPolicy, "RateLimiting:PublicRegistration", 5),
-        (smss_api.Controllers.PublicSchoolRegistrationsController.VerifyRateLimitPolicy, "RateLimiting:PublicRegistrationVerify", 20),
-    })
-    {
-        var permits = Math.Max(1, builder.Configuration.GetValue<int?>(key + ":PermitLimit") ?? defaultPermits);
-        var window = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>(key + ":WindowMinutes") ?? 10));
-        options.AddPolicy(policy, httpContext =>
-            System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-                smss_api_service_layer.helper.ClientAddress.PartitionKey(httpContext.Connection.RemoteIpAddress),
-                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0, AutoReplenishment = true }));
-    }
     // Public parent / student account endpoints (set-password, check-link, forgot): per client address (appsettings RateLimiting:ParentAuth). The per-contact and per-guardian limits are in ParentAccountService.
     var parentAuthLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:ParentAuth:PermitLimit") ?? 10);
     var parentAuthWindow = TimeSpan.FromMinutes(Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:ParentAuth:WindowMinutes") ?? 10));

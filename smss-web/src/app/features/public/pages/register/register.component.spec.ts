@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
+import { FREE_UNTIL_SUBSCRIPTION } from '../../config/plans';
 import { RegisterComponent, currentStartYear } from './register.component';
 
 const URL = `${environment.apiUrl}/api/public/school-registrations`;
@@ -61,6 +62,10 @@ describe('RegisterComponent', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('says how long it stays free before anything is typed', () => {
+    expect(text(open())).toContain(FREE_UNTIL_SUBSCRIPTION);
+  });
 
   it('asks for the registration fields only, and sends nothing while they are empty', () => {
     const f = open();

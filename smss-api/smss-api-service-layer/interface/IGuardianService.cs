@@ -17,6 +17,8 @@ namespace smss_api_service_layer.@interface
         Task<ApiResponse<List<SiblingStudentDto>>> SearchSiblingsAsync(string? schoolId, long? classId, string? search, int limit, CancellationToken ct);
         /// <summary>How many guardians need their details completed (the dashboard tiles).</summary>
         Task<ApiResponse<int>> CountIncompleteAsync(string? schoolId, CancellationToken ct);
+        /// <summary>The same count on the roster of ONE viewed academic year (the School Admin dashboard: the same students as its "Total students").</summary>
+        Task<ApiResponse<int>> CountIncompleteInYearAsync(string? schoolId, long academicYearId, CancellationToken ct);
         /// <summary>For the selected guardians only: use the mobile number as the WhatsApp number. Skips those that already have one, never touches email, logs every change (source BULK), all or nothing.</summary>
         Task<ApiResponse<BulkWhatsAppResultDto>> UseMobileAsWhatsAppAsync(string? schoolId, IReadOnlyCollection<long> guardianIds, long userId, CancellationToken ct);
     }

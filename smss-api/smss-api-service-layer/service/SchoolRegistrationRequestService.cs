@@ -33,9 +33,10 @@ namespace smss_api_service_layer.service
         private readonly IEmailService _email;
         private readonly IConfiguration _config;
         private readonly ILogger<SchoolRegistrationRequestService> _logger;
+        private readonly ITeamNotifier? _team;
 
         public SchoolRegistrationRequestService(ISchoolRegistrationRequestRepository repo, ISchoolRegistrationRepository schools, ISchoolRegistrationService registration,
-            IEmailService email, IConfiguration config, ILogger<SchoolRegistrationRequestService> logger)
+            IEmailService email, IConfiguration config, ILogger<SchoolRegistrationRequestService> logger, ITeamNotifier? team = null)
         {
             _repo = repo;
             _schools = schools;
@@ -43,6 +44,7 @@ namespace smss_api_service_layer.service
             _email = email;
             _config = config;
             _logger = logger;
+            _team = team;
         }
 
         // appsettings SchoolRegistration:*
@@ -148,9 +150,11 @@ namespace smss_api_service_layer.service
                 if (taken.Count > 0) return Result<object>(409, SchoolContactTakenMessage, null);
 
                 var marked = await _repo.TryMarkVerifiedAsync(row.RequestId, now, ct);
-                if (!marked || !AutoApprove) return Verified(VerifiedMessage, null);
+                if (!marked) return Verified(VerifiedMessage, null);   // another call confirmed it, and it sends the team email
 
-                var created = await TryCreateAtOnceAsync(row);
+                var created = AutoApprove ? await TryCreateAtOnceAsync(row) : null;
+                _team?.Registration(new TeamRegistrationNotice(created != null, row.SchoolName, row.SchoolCode, row.AcademicStartYear, row.SchoolMobile,
+                    row.WhatsAppNumber, row.ContactType, row.ContactName, row.ContactEmail!, row.ContactMobile));
                 return created == null ? Verified(VerifiedMessage, null) : Verified(CreatedMessage, created);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)

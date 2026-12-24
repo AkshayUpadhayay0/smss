@@ -48,6 +48,29 @@ namespace smss_api_service_layer.helper
 
         private static string Enc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
 
+        // ---------------- to our own team. The subjects are fixed text; everything a visitor typed is HTML-encoded ----------------
+        public static (string Subject, string Html) TeamEnquiry(smss_api_service_layer.@interface.TeamEnquiryNotice n, string? adminLink) =>
+            (n.IsDemo ? "SMSS: new demo request" : "SMSS: new contact enquiry", TeamHtml(
+                n.IsDemo ? "A new demo request was received." : "A new contact enquiry was received.", adminLink,
+                ("Name", n.FullName), ("Designation", n.Designation), ("School", n.SchoolName), ("Email", n.Email), ("Phone", n.Phone), ("City", n.City),
+                ("Students", n.StudentCountRange), ("Subject", n.Subject),
+                ("Preferred date", n.PreferredDemoDate?.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)),
+                ("Preferred time", n.PreferredTimeSlot), ("Message", n.Message)));
+
+        public static (string Subject, string Html) TeamRegistration(smss_api_service_layer.@interface.TeamRegistrationNotice n, string? adminLink) =>
+            (n.SchoolCreated ? "SMSS: new school registration (created)" : "SMSS: new school registration (waiting for review)", TeamHtml(
+                n.SchoolCreated ? "A school registered and has been created." : "A school registration is waiting for review.", adminLink,
+                ("School", n.SchoolName), ("UDISE code", n.SchoolCode), ("Academic year starts", n.AcademicStartYear.ToString()), ("School mobile", n.SchoolMobile),
+                ("WhatsApp", n.WhatsAppNumber), ("Contact", n.ContactName), ("Contact type", n.ContactType), ("Contact email", n.ContactEmail), ("Contact mobile", n.ContactMobile)));
+
+        private static string TeamHtml(string intro, string? adminLink, params (string Label, string? Value)[] fields)
+        {
+            var rows = string.Concat(fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).Select(f =>
+                $"<li><strong>{f.Label}:</strong> {string.Join("<br>", f.Value!.Split('\n').Select(l => Enc(l.TrimEnd('\r'))))}</li>"));
+            var link = adminLink == null ? "" : $"<p><a href=\"{Enc(adminLink)}\">Open in SMSS</a></p>";
+            return $"<p>{intro}</p><ul>{rows}</ul>{link}";
+        }
+
         /// <summary>The self-service registration's email code. It deliberately contains nothing the visitor typed.</summary>
         public static (string Subject, string Html) RegistrationCode(string code, int minutes) =>
             ("Your SMSS verification code", $@"

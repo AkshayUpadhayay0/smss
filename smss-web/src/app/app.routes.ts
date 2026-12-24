@@ -52,6 +52,7 @@ export const routes: Routes = [
       { path: '', loadChildren: () => import('./features/student-leaving/student-leaving.routes').then((m) => m.STUDENT_LEAVING_ROUTES) },
       { path: '', loadChildren: () => import('./features/student-documents/student-documents.routes').then((m) => m.STUDENT_DOCUMENTS_ROUTES) },
       { path: '', loadChildren: () => import('./features/student-onboarding/student-onboarding.routes').then((m) => m.STUDENT_ONBOARDING_ROUTES) },
+      { path: '', loadChildren: () => import('./features/student-directory/student-directory.routes').then((m) => m.STUDENT_DIRECTORY_ROUTES) },
       // after student-onboarding: '/students/onboard-existing' must match before '/students/:studentId'
       { path: '', loadChildren: () => import('./features/students/students.routes').then((m) => m.STUDENTS_ROUTES) },
       { path: '', loadChildren: () => import('./features/school-setup/school-setup.routes').then((m) => m.SCHOOL_SETUP_ROUTES) },

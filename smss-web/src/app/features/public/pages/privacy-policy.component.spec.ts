@@ -34,7 +34,7 @@ describe('PrivacyPolicyComponent', () => {
   it('shows the last-updated date from the constant', () => {
     const el = render();
     expect(el.querySelector('time')!.getAttribute('datetime')).toBe(PRIVACY_LAST_UPDATED);
-    expect(el.querySelector('time')!.textContent).toContain('16 December 2026');   // the date as written, in any time zone
+    expect(el.querySelector('time')!.textContent).toContain('24 December 2026');   // the date as written, in any time zone
   });
 
   it('takes the developer name and contact details from the config', () => {
@@ -80,6 +80,8 @@ describe('PrivacyPolicyComponent', () => {
       'OpenStreetMap',
       'Esri',
       'Google Fonts',
+      'Google (Gmail)',
+      'we email the details you entered to our own team so that we can respond to you',
     ])
       expect(text).toContain(needle);
   });

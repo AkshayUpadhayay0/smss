@@ -1,8 +1,10 @@
+import { FEATURES as CODES } from '../../../core/config/features';
 import { IconName } from '../../../shared/components/icon/icons';
+import { FREE_UNTIL_SUBSCRIPTION, paidNames } from './plans';
 
 /**
  * The words of the home page. There are deliberately NO prices. A paid feature (one that is locked for a school until SMSS switches it on) is marked:
- * keep the marks and OTHER_PAID in step with the locked-by-default list in the API.
+ * which modules are paid is decided in ./plans.ts; keep the marks in step with it.
  */
 export interface NavLink {
   label: string;
@@ -69,7 +71,7 @@ export const MODULES: ModuleInfo[] = [
 ];
 
 /** Paid features that have no card of their own. */
-export const OTHER_PAID = 'Inventory, Transfer certificates and Section change';
+export const OTHER_PAID = paidNames([CODES.EXAMINATIONS, CODES.FINANCE]);
 
 export const STEPS: { title: string; text: string }[] = [
   { title: 'Register your school', text: 'Fill in a short form and confirm your email. You get the School Admin login right away.' },
@@ -109,5 +111,6 @@ export const FAQ: { question: string; answer: string }[] = [
   { question: 'Can SMSS manage more than one school?', answer: 'Yes. SMSS is designed for a multi-school setup, with separate school workspaces and role-based access.' },
   { question: 'Can we import our existing student data?', answer: 'SMSS supports data import workflows. The exact format and migration steps can be confirmed during your onboarding discussion.' },
   { question: 'Can teachers and parents use the platform?', answer: 'Yes. Access can be organised by role, so staff, students and guardians can use the areas relevant to them.' },
+  { question: 'Is SMSS free?', answer: `It is free to start: registering costs nothing and needs no credit card. Some modules are paid add-ons. ${FREE_UNTIL_SUBSCRIPTION} A subscription is billed per student.` },
   { question: 'How do we get started?', answer: 'Register your school free on this website: confirm your email and you get the School Admin login right away. Or request a demo first.' },
 ];

@@ -25,7 +25,13 @@ namespace smss_api_tests
             App(12, "APPLICATION_SUBMITTED", 2),
         };
 
-        private static AdmissionDashboardService Service(Dictionary<string, object?>? admissions = null, Dictionary<string, object?>? repo = null) =>
+        private static PendingStudentDocumentsDto Pending(int total) => new()
+        {
+            TotalStudents = total,
+            Students = Enumerable.Range(1, total).Select(i => new PendingStudentDocumentsRowDto { StudentId = "S" + i, FullName = "Student " + i, AdmissionNumber = "A" + i, Missing = new() { "Birth Certificate" } }).ToList(),
+        };
+
+        private static AdmissionDashboardService Service(Dictionary<string, object?>? admissions = null, Dictionary<string, object?>? repo = null, Dictionary<string, object?>? documents = null) =>
             new(Fake.Of<IAdmissionService>(admissions ?? new() { ["GetAllAsync"] = Fake.Ok(Sample()) }),
                 Fake.Of<IAdmissionDashboardRepository>(repo ?? new()
                 {
@@ -35,6 +41,7 @@ namespace smss_api_tests
                         new(3, "APS26-0003", "Applicant 3", "APPLICATION_SUBMITTED", Day(6), new() { "Birth Certificate", "Transfer Certificate" }),
                     }
                 }),
+                Fake.Of<IStudentDocumentService>(documents ?? new() { ["ListPendingAsync"] = Fake.Ok(Pending(3)) }),
                 NullLogger<AdmissionDashboardService>.Instance);
 
         [Fact]
@@ -85,12 +92,35 @@ namespace smss_api_tests
         }
 
         [Fact]
-        public async Task Missing_documents_are_counted_and_listed_with_what_is_missing()
+        public async Task Open_applications_missing_documents_are_counted_and_listed_with_what_is_missing()
         {
             var d = (await Service().GetSummaryAsync(School, default)).Data!;
-            Assert.Equal(2, d.MissingDocumentsCount);
-            Assert.Equal(new long[] { 11, 3 }, d.MissingDocuments.Select(m => m.AdmissionId));
-            Assert.Equal(new[] { "Birth Certificate", "Transfer Certificate" }, d.MissingDocuments[1].MissingDocuments);
+            Assert.Equal(2, d.ApplicationsMissingDocumentsCount);
+            Assert.Equal(new long[] { 11, 3 }, d.ApplicationsMissingDocuments.Select(m => m.AdmissionId));
+            Assert.Equal(new[] { "Birth Certificate", "Transfer Certificate" }, d.ApplicationsMissingDocuments[1].MissingDocuments);
+        }
+
+        [Fact]
+        public async Task Missing_documents_is_the_pending_documents_call_for_the_whole_school()
+        {
+            object?[]? asked = null;
+            var d = (await Service(documents: new() { ["ListPendingAsync"] = new Func<object?[], object?>(a => { asked = a; return Fake.Ok(Pending(14)); }) }).GetSummaryAsync(School, default)).Data!;
+            Assert.Equal((School, (object?)null, (object?)null, (object?)null), ((string)asked![0]!, asked[1], asked[2], asked[3]));   // no class, section or search filter
+            Assert.Equal(14, d.MissingDocumentsCount);
+            Assert.Equal(Enumerable.Range(1, 10).Select(i => "S" + i), d.MissingDocuments.Select(m => m.StudentId));   // the first ten, the count is of all
+        }
+
+        [Fact]
+        public async Task A_refused_or_throwing_pending_call_is_unavailable_never_zero()
+        {
+            foreach (var bad in new object[] { new ApiResponse<PendingStudentDocumentsDto> { Status = false, StatusCode = 500, Message = "x" }, new InvalidOperationException("boom") })
+            {
+                var d = (await Service(documents: new() { ["ListPendingAsync"] = bad }).GetSummaryAsync(School, default)).Data!;
+                Assert.Equal(new[] { "documents" }, d.PartsUnavailable);
+                Assert.Null(d.MissingDocumentsCount);
+                Assert.Empty(d.MissingDocuments);
+                Assert.Equal(2, d.ApplicationsMissingDocumentsCount);
+            }
         }
 
         [Fact]
@@ -108,27 +138,29 @@ namespace smss_api_tests
             Assert.Equal(new[] { "applications" }, d.PartsUnavailable);
             Assert.Null(d.TotalApplications); Assert.Null(d.NewThisWeek);
             Assert.Empty(d.ByStatus); Assert.Empty(d.RecentApplications);
-            Assert.Equal(2, d.MissingDocumentsCount);
+            Assert.Equal(2, d.ApplicationsMissingDocumentsCount);
+            Assert.Equal(3, d.MissingDocumentsCount);
         }
 
         [Fact]
-        public async Task A_throwing_document_query_marks_documents_unavailable_not_zero()
+        public async Task A_throwing_application_document_query_marks_only_that_part_unavailable()
         {
             var d = (await Service(repo: new() { ["GetMissingDocumentsAsync"] = new InvalidOperationException("boom") }).GetSummaryAsync(School, default)).Data!;
-            Assert.Equal(new[] { "documents" }, d.PartsUnavailable);
-            Assert.Null(d.MissingDocumentsCount);
+            Assert.Equal(new[] { "applicationDocuments" }, d.PartsUnavailable);
+            Assert.Null(d.ApplicationsMissingDocumentsCount);
+            Assert.Equal(3, d.MissingDocumentsCount);
             Assert.Equal(12, d.TotalApplications);
         }
 
         [Fact]
         public async Task No_applications_is_empty_not_unavailable()
         {
-            var d = (await Service(new() { ["GetAllAsync"] = Fake.Ok(new List<AdmissionResponseDto>()) }, new() { ["GetMissingDocumentsAsync"] = new List<AdmissionMissingDocsRow>() }).GetSummaryAsync(School, default)).Data!;
+            var d = (await Service(new() { ["GetAllAsync"] = Fake.Ok(new List<AdmissionResponseDto>()) }, new() { ["GetMissingDocumentsAsync"] = new List<AdmissionMissingDocsRow>() }, new() { ["ListPendingAsync"] = Fake.Ok(Pending(0)) }).GetSummaryAsync(School, default)).Data!;
             Assert.Empty(d.PartsUnavailable);
-            Assert.Equal((0, 0, 0), (d.TotalApplications, d.NewThisWeek, d.MissingDocumentsCount));
+            Assert.Equal((0, 0, 0, 0), (d.TotalApplications, d.NewThisWeek, d.MissingDocumentsCount, d.ApplicationsMissingDocumentsCount));
             Assert.Equal(4, d.ByStatus.Count);
             Assert.All(d.ByStatus, s => Assert.Equal(0, s.Count));
-            Assert.Empty(d.RecentApplications); Assert.Empty(d.MissingDocuments);
+            Assert.Empty(d.RecentApplications); Assert.Empty(d.MissingDocuments); Assert.Empty(d.ApplicationsMissingDocuments);
         }
 
         [Fact]

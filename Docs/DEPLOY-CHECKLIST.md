@@ -43,6 +43,8 @@ Set these on the server. Never put real values in git.
 | `ConnectionStrings__DefaultConnection` | production PostgreSQL connection string (**secret**). |
 | `Jwt__Key` | a new random string of 32+ characters (**secret**); `Jwt__Issuer` `smss-api`, `Jwt__Audience` `smss-web`; `Jwt__ExpiryMinutes` 15, `Jwt__RefreshTokenDays` 1, `Jwt__RememberMeRefreshTokenDays` 14 (the mobile app signs in with remember-me, so its refresh token lasts 14 days). |
 | `Email__SenderAppPassword`, `Email__SenderEmail`, `Email__SenderName`, `Email__SmtpHost`, `Email__SmtpPort` | SMTP account that sends school login emails (**password is a secret**). |
+| `Notifications__InternalRecipients__0` (`__1`, ...) | the team addresses that are emailed about new demo / contact enquiries and confirmed school registrations. Empty by default: nothing is sent. Set them only on the server. The link in the email is built from `Email__LoginUrl`. |
+| `Notifications__DailyEmailLimit` | default 50 notification emails a day (one per recipient); beyond it they are only logged. The count is in memory, so a restart starts it again. |
 | `Email__LoginUrl` | the web app's sign-in page, e.g. `https://<site>/login`. |
 | `Cors__AllowedOrigins__0` (`__1`, ...) | the website origin(s): `https://smss-erp.digital` and the `www` form if used. Scheme + host only. The API refuses to start without one outside Development, and `*` is rejected. The school map and the public forms fail in the browser without it. |
 | `ForwardedHeaders__KnownProxies__0` (or `KnownNetworks__0`) | the address of the reverse proxy / load balancer in front of the API. Without it every visitor shares one rate-limit bucket and the stored IP is the proxy's. `ForwardedHeaders__ForwardLimit` stays 1. |
@@ -65,13 +67,16 @@ Restart the API after changing settings.
 ## 3. Web: set values, build, deploy
 1. `smss-web/src/environments/environment.ts` (the production build): `siteUrl` = the public website origin (default `https://smss-erp.digital`), `apiUrl` = the API origin (default `https://api.smss-erp.digital`). Both without a trailing slash.
 2. `smss-web/src/app/core/config/site.config.ts`: set `DEVELOPER_NAME` to the exact developer name from the Play Console. **`npm run build` stops with a message until you do.**
-3. From `smss-web`: `npm ci`, then **`npm run build`** (never bare `ng build`: only `npm run build` generates `robots.txt` and `sitemap.xml`).
+3. From `smss-web`: `npm ci`, then **`npm run build`** (never bare `ng build`: only `npm run build` generates `robots.txt` and `sitemap.xml` and checks the prerendered pages). Build from a full git clone: the sitemap dates each page by its last commit, and leaves the date out in a shallow clone.
 4. Upload `dist/smss-web/browser/` to the web host. The host must:
    - serve with gzip or brotli;
-   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/privacy-policy`, `/terms`) from their own `index.html`;
+   - serve the prerendered pages (`/`, `/contact`, `/request-demo`, `/register`, `/free-school-management-software`, `/software/school-erp`, `/software/fee-management`, `/software/attendance`, `/software/admissions`, `/software/report-cards`, `/software/bus-tracking`, `/privacy-policy`, `/terms`) from their own `index.html` (nginx: `Docs/nginx-website.conf`);
    - answer every other unknown URL (including `/login` and every signed-in route) with **`index.csr.html`**, not `index.html`;
    - use HTTPS.
 5. Check: `https://<site>/privacy-policy` opens without signing in and is the new policy; `https://<site>/robots.txt` and `/sitemap.xml` exist and use your domain.
+
+### Social sharing picture (`smss-web/public/og-image.png`)
+1200 x 630 PNG or JPG, under 300 KB, with the brand mark (`public/smss-icon.svg`), a short headline and the product name, readable at thumbnail size and with nothing important within 60 px of the edges. If `smss-icon.svg` changes, also redo `public/smss-logo.png` (512 x 512, used in the structured data).
 
 ## 4. API: build and deploy
 `dotnet publish smss-api/smss-api/smss-api.csproj -c Release -o <folder>`, copy the folder to the server, set the environment variables (section 2), run the SQL (section 1) first, then start the API. If you run it from Visual Studio locally, stop and restart debugging.
@@ -87,3 +92,7 @@ Restart the API after changing settings.
 - Submit a test enquiry; sign in as the Super Admin and open Enquiries.
 - Open the driver app, accept the disclosure, start and end a duty with a throwaway driver (never a real driver).
 - Confirm `Bootstrap__Enabled` is `false` and the committed secrets are NOT the ones in use.
+
+## To complete before launch
+
+- [ ] **Terms of Use** (`smss-web/src/app/features/public/pages/legal-page.component.ts`): still placeholder text. Write and review the real terms, including the free-to-start and subscription rule. Until then `/terms` is noindex and left out of the sitemap; afterwards remove `index: false` from its route and move it from `NOINDEX_PATHS` to `PUBLIC_PAGES` in `smss-web/scripts/public-paths.mjs`.

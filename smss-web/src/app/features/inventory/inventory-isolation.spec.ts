@@ -13,7 +13,7 @@ const ROLE_SETS: Record<string, string[]> = {
 const INVENTORY_ROUTES = ['/inventory', '/inventory/items', '/inventory/add-stock', '/inventory/adjustments', '/inventory/issues', '/inventory/suppliers', '/inventory/guide'];
 const isInventory = (route: string) => route === '/inventory' || route.startsWith('/inventory/');
 /** Pages added after Inventory, on purpose, by other modules. The frozen golden predates them, so they are set aside here (never added to the golden). */
-const ADDED_AFTER_INVENTORY = ['/employees/staff-logins', '/students/student-logins', '/students/guardian-logins', '/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book', '/feature-locked', '/school-registrations'];
+const ADDED_AFTER_INVENTORY = ['/employees/staff-logins', '/students/student-logins', '/students/guardian-logins', '/family', '/family/children/:studentId', '/family/notices', '/family/calendar', '/family/account', '/family/account/change-password', '/school-setup/notifications', '/school-setup/academic-setup', '/student-documents', '/parent-details', '/duplicate-parents', '/promotion', '/promotion/pending', '/transfer-certificates', '/student-leaving', '/section-change', '/fee-setup/late-fee', '/fee-reports/late-fee', '/schools/:schoolId/whatsapp', '/finance/reports', '/finance/payroll', '/finance/expenses', '/finance/income', '/finance/transactions', '/finance/cash-book', '/feature-locked', '/school-registrations', '/student-directory', '/student-directory/:studentId'];
 /** Top-level menu items that are not part of the frozen golden: Inventory itself and the later flat Promotion item (School Admin and Principal). */
 const AFTER_INVENTORY_ITEMS = ['Inventory', 'Promotion', 'Student Leaving', 'Change Section', 'Transfer Certificates', 'Finance', 'Registration Requests'];
 /** Stage 7a, on purpose: a parent no longer opens the staff Calendar, My Notices and School Profile pages (they have the parent shell: /family/calendar, /family/notices); the frozen golden for the Guardian is read without them. */
@@ -36,7 +36,13 @@ const movedLabels = (name: string) => [...(name === ROLES.GUARDIAN ? PARENT_MOVE
 const forGuardian = <T extends { route: string | null; label: string }>(name: string, items: T[]) => items.filter((i) => !movedRoutes(name).includes(i.route ?? '') && !movedLabels(name).includes(i.label));
 /** A group that exists for a role only because of a later page (the Accountant's Fee Setup holds just the read-only Late Fee): set aside like the page itself. */
 const onlyLater = (i: ReturnType<typeof visibleNav>[number]) => !!i.children?.length && i.children.every((c) => ADDED_AFTER_INVENTORY.includes(c.route ?? ''));
-const shape = (items: ReturnType<typeof visibleNav>) => items.map((i) => ({ label: i.label, route: i.route ?? null, children: i.children?.filter((c) => !ADDED_AFTER_INVENTORY.includes(c.route ?? '')).map((c) => `${c.label}|${c.route}`) ?? null }));
+/** The Students group shows a single item flat. Where only one of its children predates Inventory (Admissions, for the Principal and Admission Staff), it is read as that flat item again. */
+const asBefore = (items: ReturnType<typeof visibleNav>): ReturnType<typeof visibleNav> =>
+  items.map((i) => {
+    const old = i.children?.filter((c) => !ADDED_AFTER_INVENTORY.includes(c.route));
+    return i.label === 'Students' && old?.length === 1 ? { label: old[0].label, icon: i.icon, route: old[0].route } : i;
+  });
+const shape = (items: ReturnType<typeof visibleNav>) => asBefore(items).map((i) => ({ label: i.label, route: i.route ?? null, children: i.children?.filter((c) => !ADDED_AFTER_INVENTORY.includes(c.route ?? '')).map((c) => `${c.label}|${c.route}`) ?? null }));
 
 describe('Inventory leaves every other role exactly as it was', () => {
   it('the golden snapshot covers every pre-existing role', () => {
@@ -49,8 +55,8 @@ describe('Inventory leaves every other role exactly as it was', () => {
       const golden = PRE_INVENTORY_GOLDEN[name];
 
       it('sees the same menu, apart from the new Inventory group', () => {
-        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i) && !(gainedLeave(name) && i.label === 'My Leave')))).toEqual(withOnboarding(name, forGuardian(name, golden.menu as { route: string | null; label: string }[])));
-        expect(visibleNav(roles, false).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)).flatMap((l: string) => (gainedOnboarding(name) && l === 'Admissions' ? ['Employees', 'Students'] : [l])));
+        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
+        expect(asBefore(visibleNav(roles, false)).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)));
       });
 
       it('can open exactly the same routes, apart from the /inventory ones', () => {

@@ -112,6 +112,8 @@ namespace smss_api_db_layer.context
         public DbSet<TbUserDevice> UserDevices { get; set; } = null!;
         public DbSet<TbSchoolNotificationSettings> SchoolNotificationSettings { get; set; } = null!;
         public DbSet<TbPushNotificationLog> PushNotificationLog { get; set; } = null!;
+        // Parent notices (Docs/smss-parent-alerts-b-RUN-ME.sql)
+        public DbSet<TbParentAlertLog> ParentAlertLog { get; set; } = null!;
         public DbSet<TbSchoolReportCardSettings> SchoolReportCardSettings { get; set; } = null!;
         public DbSet<TbPeriod> Periods { get; set; } = null!;
         public DbSet<TbPeriodSchedule> PeriodSchedules { get; set; } = null!;

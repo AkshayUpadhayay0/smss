@@ -47,7 +47,7 @@ namespace smss_api_tests
             [typeof(InventoryDashboardController)] = FeatureCodes.Inventory,
             [typeof(PromotionController)] = FeatureCodes.Promotion, [typeof(StudentLeavingController)] = FeatureCodes.StudentLeaving,
             [typeof(SectionChangesController)] = FeatureCodes.SectionChange, [typeof(TransferCertificatesController)] = FeatureCodes.TransferCertificates,
-            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
+            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentDirectoryController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
             [typeof(FeeTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeStructureController)] = FeatureCodes.FeeSetup, [typeof(FeeConcessionController)] = FeatureCodes.FeeSetup,
             [typeof(TaxTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeRepairController)] = FeatureCodes.FeeSetup,
             [typeof(FeeDashboardController)] = FeatureCodes.Fees, [typeof(FeeReportsController)] = FeatureCodes.Fees, [typeof(FeeSectionStatusController)] = FeatureCodes.Fees, [typeof(StudentFeeController)] = FeatureCodes.Fees,
@@ -71,6 +71,7 @@ namespace smss_api_tests
             (FeatureCodes.Students, "GuardiansController", "Duplicates MergePreview Merge Update Incomplete IncompleteCount BulkWhatsApp"),
             (FeatureCodes.Students, "ParentAccountsController", "Resend Reset BulkPreview BulkCreate"),
             (FeatureCodes.Fees, "FeePaymentController", "GetConcessions RecordPayment VoidPayment"),
+            (FeatureCodes.Attendance, "DashboardController", "AttendanceTrend"), (FeatureCodes.Fees, "DashboardController", "FeeTrend"), (FeatureCodes.Students, "DashboardController", "RecentAdmissions"),
             (FeatureCodes.Fees, "LateFeeController", "Report Preview"), (FeatureCodes.FeeSetup, "LateFeeController", "GetRule SaveRule PreviewRule DeleteVersion"),
         }.SelectMany(x => x.Item3.Split(' ').Select(a => (Key: $"{x.Item2}.{a}", Code: x.Item1))).ToDictionary(x => x.Key, x => x.Code);
 
@@ -119,7 +120,7 @@ namespace smss_api_tests
             var neverLocked = new[]
             {
                 "AcademicSetupController", "AcademicYearController", "AccountantDashboardController", "AdmissionDashboardController", "AdmissionTypesController", "AuthController", "ClassSubjectsController",
-                "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController", "DashboardController",
+                "ClassTeacherController", "ClassesController", "CompanyEmployeeController", "CompanyExpenseController", "CompanyFinanceController", "CompanySalaryController",
                 "DeviceController", "DocumentTypeController", "EmployeeDepartmentsController", "EmployeeDesignationsController", "HomeController", "IdCardSettingsController", "MasterDataController",
                 "MasterImportController", "NotificationLogController", "NotificationSettingsController", "OnboardingController", "ParentAuthController", "PasswordResetController", "PeriodController",
                 "PeriodSchedulesController", "PrincipalDashboardController", "PublicEnquiriesController", "PublicSchoolRegistrationsController", "PublicSiteController", "SchoolFeaturesController", "SchoolRegistrationController", "SchoolsController",
@@ -259,6 +260,15 @@ namespace smss_api_tests
         }
 
         private static async Task<List<string>> Open(TaxDb db, string school) => (await Features(db).GetOpenCodesAsync(school, default)).Data!.OrderBy(x => x).ToList();
+
+        /// <summary>The website states these modules as paid (FeatureCodes.PaidByDefault is checked against its list by the web build), so they must be exactly what a new school has locked.</summary>
+        [DbFact]
+        public void The_paid_list_is_exactly_the_features_a_new_school_has_locked()
+        {
+            using var db = new TaxDb();
+            Assert.Equal(string.Join(",", FeatureCodes.PaidByDefault.OrderBy(c => c, StringComparer.Ordinal)),
+                db.Scalar<string>("select string_agg(feature_code, ',' order by feature_code collate \"C\") from lut_features where not is_default"));
+        }
 
         [DbFact]
         public async Task A_new_school_has_only_the_default_features_and_a_school_that_existed_at_the_migration_has_all()

@@ -17,7 +17,9 @@ function admissionDashboard(over: Partial<AdmissionDashboard> = {}): AdmissionDa
     today: '2026-11-14',
     byStatus: STATUSES.map((s, i) => ({ statusName: s, count: [7, 3, 1, 1][i] })),
     totalApplications: 12, newThisWeek: 5, missingDocumentsCount: 2,
-    missingDocuments: [{ admissionId: 3, applicationNumber: 'APS26-0003', applicantFullName: 'Asha Verma', statusName: 'APPLICATION_SUBMITTED', applicationDate: '2026-11-08T00:00:00', missingDocuments: ['Birth Certificate', 'Transfer Certificate'] }],
+    missingDocuments: [{ studentId: 'APS001ST004', fullName: 'Kiran Shah', admissionNumber: 'ADMNO20260004', className: 'Class 1', sectionName: 'A', missing: ['Birth Certificate'] }],
+    applicationsMissingDocumentsCount: 1,
+    applicationsMissingDocuments: [{ admissionId: 3, applicationNumber: 'APS26-0003', applicantFullName: 'Asha Verma', statusName: 'APPLICATION_SUBMITTED', applicationDate: '2026-11-08T00:00:00', missingDocuments: ['Birth Certificate', 'Transfer Certificate'] }],
     recentApplications: [{ admissionId: 12, applicationNumber: 'APS26-0012', applicantFullName: 'Ravi Rao', appliedClassName: 'Class 1', statusName: 'APPLICATION_SUBMITTED', applicationDate: '2026-11-12T00:00:00' }],
     partsUnavailable: [],
     ...over,
@@ -51,7 +53,9 @@ describe('AdmissionDashboardComponent', () => {
     expect(http.match(() => true)).toHaveLength(0);
     expect(card('total').textContent).toContain('12');
     expect(card('new').textContent).toContain('5');
-    expect(card('documents').textContent).toContain('2 open applications missing a required document');
+    expect(card('documents').textContent).toContain('2 enrolled students missing a required document');
+    expect(card('documents').getAttribute('href')).toBe('/student-documents');
+    expect(el().querySelector('[data-link="pending-documents"]')?.getAttribute('href')).toBe('/student-documents');
   });
 
   it('lists the four statuses with their counts, in order', () => {
@@ -63,8 +67,10 @@ describe('AdmissionDashboardComponent', () => {
     expect(rows[1].textContent).toContain('Confirmed');
   });
 
-  it('lists the applications missing documents, with what is missing, and the last applications', () => {
+  it('lists the students and the applications missing documents, with what is missing, and the last applications', () => {
     open(admissionDashboard());
+    expect(text()).toContain('Kiran Shah');
+    expect(text()).toContain('missing Birth Certificate');
     expect(text()).toContain('Asha Verma');
     expect(text()).toContain('missing Birth Certificate, Transfer Certificate');
     expect(text()).toContain('Ravi Rao');
@@ -78,14 +84,14 @@ describe('AdmissionDashboardComponent', () => {
   });
 
   it('real zeros are written out, not left as a bare 0', () => {
-    open(admissionDashboard({ newThisWeek: 0, missingDocumentsCount: 0, missingDocuments: [] }));
+    open(admissionDashboard({ newThisWeek: 0, missingDocumentsCount: 0, missingDocuments: [], applicationsMissingDocumentsCount: 0, applicationsMissingDocuments: [] }));
     expect(card('new').textContent).toContain('None this week');
     expect(card('documents').textContent).toContain('All documents in');
     expect(el().querySelector('[data-empty="documents"]')).not.toBeNull();
   });
 
   it('no applications at all says so in each place', () => {
-    open(admissionDashboard({ byStatus: STATUSES.map((s) => ({ statusName: s, count: 0 })), totalApplications: 0, newThisWeek: 0, missingDocumentsCount: 0, missingDocuments: [], recentApplications: [] }));
+    open(admissionDashboard({ byStatus: STATUSES.map((s) => ({ statusName: s, count: 0 })), totalApplications: 0, newThisWeek: 0, missingDocumentsCount: 0, missingDocuments: [], applicationsMissingDocumentsCount: 0, applicationsMissingDocuments: [], recentApplications: [] }));
     expect(el().querySelector('[data-empty="applications"]')).not.toBeNull();
     expect(el().querySelector('[data-empty="recent"]')).not.toBeNull();
     expect(el().querySelector('[data-empty="documents"]')).not.toBeNull();
@@ -108,6 +114,13 @@ describe('AdmissionDashboardComponent', () => {
     expect(card('documents').textContent).toContain('Unavailable');
     expect(text()).not.toContain('All documents in');
     expect(el().querySelector('[data-empty="documents"]')).toBeNull();
+  });
+
+  it('unavailable application documents do not affect the enrolled figure', () => {
+    open(admissionDashboard({ applicationsMissingDocumentsCount: null, applicationsMissingDocuments: [], partsUnavailable: ['applicationDocuments'] }));
+    expect(card('documents').textContent).toContain('2');
+    expect(text()).toContain('Unavailable');
+    expect(el().querySelector('[data-empty="application-documents"]')).toBeNull();
   });
 
   it('a failed request offers Try again', () => {

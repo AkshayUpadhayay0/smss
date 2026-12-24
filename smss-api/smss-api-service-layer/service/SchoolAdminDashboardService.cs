@@ -22,10 +22,11 @@ namespace smss_api_service_layer.service
         private readonly ILateFeeReportRepository? _lateFees;
         private readonly ISchoolLedgerRepository? _ledger;
         private readonly IFeatureAccessService? _features;
+        private readonly IFeeReportService? _feeReport;
 
-        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null, ISchoolLedgerRepository? ledger = null, IFeatureAccessService? features = null)
+        public SchoolAdminDashboardService(ISchoolAdminDashboardRepository repo, ISchoolDashboardRepository attendance, ILogger<SchoolAdminDashboardService> logger, IStudentDocumentService? documents = null, IGuardianService? guardians = null, ILateFeeReportRepository? lateFees = null, ISchoolLedgerRepository? ledger = null, IFeatureAccessService? features = null, IFeeReportService? feeReport = null)
         {
-            _features = features;
+            _features = features; _feeReport = feeReport;
             _repo = repo; _attendance = attendance; _logger = logger; _documents = documents; _guardians = guardians; _lateFees = lateFees; _ledger = ledger;
         }
 
@@ -71,13 +72,24 @@ namespace smss_api_service_layer.service
                         var monthEndExclusive = SchoolClock.StartOfDayUtc(monthEnd.AddDays(1));
                         var upTo = today >= monthStart && today <= monthEnd ? SchoolClock.StartOfDayUtc(today.AddDays(1)) : monthEndExclusive;
                         dto.FeeCollectedThisMonth = await _repo.CollectedAsync(schoolId, year.AcademicYearId, SchoolClock.StartOfDayUtc(monthStart), upTo, ct);
-                        dto.IncomeThisMonth = dto.FeeCollectedThisMonth;   // no other-income table exists: income = fee collection only (a late fee is shown on its own tile, never added here)
+                        dto.IncomeThisMonth = dto.FeeCollectedThisMonth;   // this "Fees received" is fee collection only (a late fee is on its own tile, never added here). Other income does exist (tb_school_incomes) and is in Net this month, which reads the ledger.
                         if (_lateFees != null)
                         {
                             try { dto.LateFeeCollectedThisMonth = await _lateFees.GetLateFeeCollectedAsync(schoolId, year.AcademicYearId, SchoolClock.StartOfDayUtc(monthStart), upTo, ct); }
                             catch (Exception ex) { _logger.LogWarning(ex, "School Admin dashboard: could not read the late fee collected this month"); dto.LateFeeCollectedThisMonth = null; }
                         }
                         dto.IncomeThisSession = await _repo.CollectedAsync(schoolId, year.AcademicYearId, null, null, ct);
+                        // the year-wide unpaid balance: the Fee dashboard's own figure, so this card and the Principal's agree
+                        if (_feeReport != null)
+                        {
+                            try
+                            {
+                                var feeYear = await _feeReport.GetDashboardAsync(schoolId, year.AcademicYearId, null, null, 7, false, ct);
+                                if (feeYear.Status && feeYear.Data != null) dto.FeeOutstandingYear = feeYear.Data.TotalOutstanding;
+                                else _logger.LogWarning("School Admin dashboard: could not read the year-wide outstanding ({StatusCode})", feeYear.StatusCode);
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogWarning(ex, "School Admin dashboard: could not read the year-wide outstanding"); }   // the card says Unavailable
+                        }
                     }
                 }
                 dto.FinanceLocked = _features != null && !await _features.IsOpenAsync(schoolId, FeatureCodes.Finance, ct);
@@ -89,11 +101,12 @@ namespace smss_api_service_layer.service
                 dto.AttendanceMarkedToday = att?.Marked ?? 0;
                 dto.AttendancePresentToday = att?.Present ?? 0;
 
+                // pending documents and parent details count the SAME students as "Total students" (Active, enrolled in the viewed year); with no year there is no roster, so the older whole-school count stands
                 if (_documents != null)
                 {
                     try
                     {
-                        var pending = await _documents.CountPendingAsync(schoolId, ct);
+                        var pending = year != null ? await _documents.CountPendingInYearAsync(schoolId, year.AcademicYearId, ct) : await _documents.CountPendingAsync(schoolId, ct);
                         if (pending.Status) dto.StudentsWithPendingDocuments = pending.Data;
                         else _logger.LogWarning("School admin dashboard: could not count pending documents ({StatusCode}: {Message})", pending.StatusCode, pending.Message);
                     }
@@ -104,7 +117,7 @@ namespace smss_api_service_layer.service
                 {
                     try
                     {
-                        var incomplete = await _guardians.CountIncompleteAsync(schoolId, ct);
+                        var incomplete = year != null ? await _guardians.CountIncompleteInYearAsync(schoolId, year.AcademicYearId, ct) : await _guardians.CountIncompleteAsync(schoolId, ct);
                         if (incomplete.Status) dto.ParentDetailsToComplete = incomplete.Data;
                         else _logger.LogWarning("School admin dashboard: could not count parent details to complete ({StatusCode}: {Message})", incomplete.StatusCode, incomplete.Message);
                     }
@@ -120,6 +133,8 @@ namespace smss_api_service_layer.service
                     Other = emp.Total - emp.Teachers - emp.Accountants - emp.AdmissionStaff - emp.Drivers,
                 };
                 dto.ActiveVehicles = await _repo.ActiveVehiclesAsync(schoolId, active, ct);
+                try { dto.PendingAdmissions = await _repo.PendingAdmissionsAsync(schoolId, ct); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogWarning(ex, "School Admin dashboard: could not count the pending admissions"); }   // the card says Unavailable; the rest is unaffected
                 dto.WhatsAppMissing = await _repo.WhatsAppMissingAsync(schoolId, ct);
 
                 return Result(200, "Successfully fetched", dto);

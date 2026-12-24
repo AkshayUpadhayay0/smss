@@ -15,8 +15,8 @@ const PREVIEW_URL = `${URL}/fee-reminders/preview`;
 const env = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data });
 const failure = (statusCode: number, message: string) => ({ status: false, statusCode, message, data: null });
 
-const DEFAULTS: NotificationSettings = { feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, lastFeeReminderRunDate: null };
-const SAVED: NotificationSettings = { feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, lastFeeReminderRunDate: '2026-11-18' };
+const DEFAULTS: NotificationSettings = { feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, lastFeeReminderRunDate: null, absentAlertEnabled: false, absentAlertSendTime: '11:00', lastAbsentAlertRunDate: null, feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', lastFeeDueAlertRunMonth: null };
+const SAVED: NotificationSettings = { feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, lastFeeReminderRunDate: '2026-11-18', absentAlertEnabled: true, absentAlertSendTime: '10:00', lastAbsentAlertRunDate: '2026-11-18', feeDueAlertEnabled: true, feeDueAlertDay: 5, feeDueAlertSendTime: '09:30', lastFeeDueAlertRunMonth: '2026-11-01' };
 const PREVIEW: FeeReminderPreview = { date: '2026-11-19', graceDays: 3, studentsToRemind: 5, withDevice: 3, withoutDevice: 2 };
 
 describe('NotificationSettingsComponent', () => {
@@ -119,6 +119,64 @@ describe('NotificationSettingsComponent', () => {
     });
   });
 
+  describe('absence messages to parents', () => {
+    it('are off at 11:00 by default and send only what the school switched on', () => {
+      open(DEFAULTS);
+      expect(cmp()['form'].controls.absentAlertEnabled.value).toBe(false);
+      expect(field('absentAlertSendTime').value).toBe('11:00');
+      expect(el().textContent).toContain('Absence messages are off');
+
+      cmp()['form'].controls.absentAlertEnabled.setValue(true);
+      type('absentAlertSendTime', '10:15');
+      expect(button('Save settings')!.disabled).toBe(false);
+      button('Save settings')!.click();
+      const req = http.expectOne(URL);
+      expect(req.request.body).toEqual({ feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, absentAlertEnabled: true, absentAlertSendTime: '10:15', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00' });
+      req.flush(env({ ...DEFAULTS, absentAlertEnabled: true, absentAlertSendTime: '10:15' }));
+    });
+
+    it('refuses a time that is not HH:mm', () => {
+      open(DEFAULTS);
+      type('absentAlertSendTime', '25:00');
+      expect(cmp()['form'].controls.absentAlertSendTime.valid).toBe(false);
+      expect(button('Save settings')!.disabled).toBe(true);
+    });
+  });
+
+  describe('fee due messages to parents', () => {
+    it('are off, on day 1 at 10:00 by default, and the exact request carries the school\'s choice', () => {
+      open(DEFAULTS);
+      expect(cmp()['form'].controls.feeDueAlertEnabled.value).toBe(false);
+      expect(field('feeDueAlertDay').value).toBe('1');
+      expect(field('feeDueAlertSendTime').value).toBe('10:00');
+      expect(el().textContent).toContain('Fee due messages are off');
+
+      cmp()['form'].controls.feeDueAlertEnabled.setValue(true);
+      type('feeDueAlertDay', '7');
+      type('feeDueAlertSendTime', '09:15');
+      button('Save settings')!.click();
+      const req = http.expectOne(URL);
+      expect(req.request.body).toEqual({
+        feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, absentAlertEnabled: false, absentAlertSendTime: '11:00',
+        feeDueAlertEnabled: true, feeDueAlertDay: 7, feeDueAlertSendTime: '09:15',
+      });
+      req.flush(env({ ...DEFAULTS, feeDueAlertEnabled: true, feeDueAlertDay: 7, feeDueAlertSendTime: '09:15' }));
+    });
+
+    it('refuses a day outside 1 to 28 and a time that is not HH:mm', () => {
+      open(DEFAULTS);
+      for (const bad of ['0', '29', '31', '', '1.5', 'x']) {
+        type('feeDueAlertDay', bad);
+        expect(cmp()['form'].controls.feeDueAlertDay.valid).toBe(false);
+      }
+      type('feeDueAlertDay', '28');
+      expect(cmp()['form'].controls.feeDueAlertDay.valid).toBe(true);
+      type('feeDueAlertSendTime', '24:00');
+      expect(cmp()['form'].controls.feeDueAlertSendTime.valid).toBe(false);
+      expect(button('Save settings')!.disabled).toBe(true);
+    });
+  });
+
   describe('saving', () => {
     it('is disabled until something changes, then PUTs the exact request and shows a clean state', () => {
       open(DEFAULTS);
@@ -133,7 +191,7 @@ describe('NotificationSettingsComponent', () => {
       button('Save settings')!.click();
       const req = http.expectOne(URL);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3 });
+      expect(req.request.body).toEqual({ feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, absentAlertEnabled: false, absentAlertSendTime: '11:00', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00' });
       fixture.detectChanges();
       expect(button('Saving')!.disabled).toBe(true); // loading state: no double submit
       req.flush(env(SAVED));

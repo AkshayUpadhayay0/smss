@@ -30,6 +30,8 @@ namespace smss_api_db_layer.@interface
         /// <summary>Primary guardians of ACTIVE students that lack a WhatsApp number or an email, with each one's students and their class and section in the viewed year.</summary>
         Task<List<IncompleteGuardianRow>> ListIncompletePrimaryAsync(string schoolId, int activeStatusId, long? viewedYearId, CancellationToken ct);
         Task<int> CountIncompletePrimaryAsync(string schoolId, int activeStatusId, CancellationToken ct);
+        /// <summary>The same count for ONE VIEWED year: primary guardians of the students on that year's roster (the dashboard's "Total students" rule).</summary>
+        Task<int> CountIncompletePrimaryInYearAsync(string schoolId, int activeStatusId, long academicYearId, CancellationToken ct);
         /// <summary>
         /// Active students of this school, enrolled in the viewed year, optionally of one class and matching a name, with their ACTIVE (not merged) guardians. At most <paramref name="limit"/> students.
         /// The mobile numbers are returned whole here; the SERVICE masks them before anything leaves the API.

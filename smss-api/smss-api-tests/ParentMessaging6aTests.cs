@@ -328,6 +328,8 @@ namespace smss_api_tests
             {
                 ParentTemplates.AccountReady("g", "c", "s", "id", 72, "t"), ParentTemplates.ChildAdded("g", "c", "s", "id"),
                 ParentTemplates.LoginHelp("g", "s", "id", 60, "t"), ParentTemplates.StudentLoginReady("g", "st", "s", "id", 72, "t"),
+                ParentTemplates.StudentReady("st", "s", "id"), ParentTemplates.StudentAbsent("g", "st", "s", new DateOnly(2026, 12, 3)),
+                ParentTemplates.FeeDue("g", "st", "s", new DateOnly(2026, 12, 1), 100m, new DateOnly(2026, 12, 10)),
             };
             foreach (var c in built) Assert.Equal(ParentTemplates.BodyVariableCount(c.TemplateCode), c.BodyParameters.Count);
             Assert.Null(built[1].ButtonParameter);                                        // the child-added button is a fixed link
