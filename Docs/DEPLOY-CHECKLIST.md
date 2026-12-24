@@ -43,6 +43,8 @@ Set these on the server. Never put real values in git.
 | `ConnectionStrings__DefaultConnection` | production PostgreSQL connection string (**secret**). |
 | `Jwt__Key` | a new random string of 32+ characters (**secret**); `Jwt__Issuer` `smss-api`, `Jwt__Audience` `smss-web`; `Jwt__ExpiryMinutes` 15, `Jwt__RefreshTokenDays` 1, `Jwt__RememberMeRefreshTokenDays` 14 (the mobile app signs in with remember-me, so its refresh token lasts 14 days). |
 | `Email__SenderAppPassword`, `Email__SenderEmail`, `Email__SenderName`, `Email__SmtpHost`, `Email__SmtpPort` | SMTP account that sends school login emails (**password is a secret**). |
+| `Notifications__InternalRecipients__0` (`__1`, ...) | the team addresses that are emailed about new demo / contact enquiries and confirmed school registrations. Empty by default: nothing is sent. Set them only on the server. The link in the email is built from `Email__LoginUrl`. |
+| `Notifications__DailyEmailLimit` | default 50 notification emails a day (one per recipient); beyond it they are only logged. The count is in memory, so a restart starts it again. |
 | `Email__LoginUrl` | the web app's sign-in page, e.g. `https://<site>/login`. |
 | `Cors__AllowedOrigins__0` (`__1`, ...) | the website origin(s): `https://smss-erp.digital` and the `www` form if used. Scheme + host only. The API refuses to start without one outside Development, and `*` is rejected. The school map and the public forms fail in the browser without it. |
 | `ForwardedHeaders__KnownProxies__0` (or `KnownNetworks__0`) | the address of the reverse proxy / load balancer in front of the API. Without it every visitor shares one rate-limit bucket and the stored IP is the proxy's. `ForwardedHeaders__ForwardLimit` stays 1. |

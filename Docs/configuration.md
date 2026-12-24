@@ -116,6 +116,14 @@ proxy_set_header X-Forwarded-Proto $scheme;
 A proxy on another address (another machine, or Docker's bridge) must be listed in `ForwardedHeaders:KnownProxies` / `KnownNetworks`. A second hop in front (a CDN) also needs `ForwardLimit` 2 and its ranges.
 Check on the server: `select ip_address, created_at from tb_enquiries order by created_at desc limit 5;` after sending the contact form from your phone. It must show the phone's public address, not `127.0.0.1` or the server's own.
 
+## Team notification emails (24 Dec 2026)
+| Setting | Required | Default | Note |
+|---|---|---|---|
+| `Notifications:InternalRecipients` | no | empty | Array (env `Notifications__InternalRecipients__0`, `__1`, ...). Who is emailed about a new demo / contact enquiry and a confirmed school registration. Empty: nothing is sent and a warning is logged. Never put an address in a tracked file. |
+| `Notifications:DailyEmailLimit` | no | `50` | Emails per day, one per recipient; beyond it they are only logged. Kept in memory. |
+
+Sent from the background queue, one message per recipient, each limited to 20 seconds. The link in the email uses the origin of `Email:LoginUrl`.
+
 ## WhatsApp and parent accounts (stage 6a, 26 Nov 2026)
 
 Everything is **off or empty in the committed file**; with the defaults nothing is ever sent to Meta (the log-only sender writes a delivery-log row with status `LOGGED` and sends nothing) and the webhook answers 404. Secrets go in user-secrets (Development) or environment variables (server) only; `TrackedConfigHasNoSecretsTests` fails the build if a committed file holds a value under a secret-looking key. No secret is ever logged, put in the delivery log, or put in a message.
