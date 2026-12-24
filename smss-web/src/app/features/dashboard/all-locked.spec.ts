@@ -98,10 +98,14 @@ describe('Every module locked', () => {
 
   afterEach(() => clearSessions());
 
+  const NONE = { sent: 0, delivered: 0, read: 0, failed: 0, byPurpose: [] };
+  /** The WhatsApp card is never locked. */
+  const NO_WHATSAPP = { sendingEnabled: true, thisMonthStart: '2026-12-01', lastMonthStart: '2026-11-01', thisMonth: NONE, lastMonth: NONE, allTime: NONE };
+
   it('School Admin: the head count and a note', () => {
     // the server leaves out every locked item; class teachers belong to School Setup, which is never locked, so that one alert is all that is left
     const alerts = { today: '2026-12-10', session: null, items: [{ code: 'SECTIONS_WITHOUT_CLASS_TEACHER', severity: 'ATTENTION', count: 2, amount: null }] };
-    const f = render(DashboardPageComponent, 'School Admin', { '/api/Dashboard/school-admin': schoolAdminDashboard({ financeLocked: true }), '/api/Dashboard/school-admin/alerts': alerts });
+    const f = render(DashboardPageComponent, 'School Admin', { '/api/Dashboard/school-admin': schoolAdminDashboard({ financeLocked: true }), '/api/Dashboard/school-admin/alerts': alerts, '/api/Dashboard/school-admin/whatsapp-usage': NO_WHATSAPP });
     expect(cards(f)).toEqual(['total-students']);
     expect(Array.from(el(f).querySelectorAll('[data-alert]'), (r) => r.getAttribute('data-alert'))).toEqual(['SECTIONS_WITHOUT_CLASS_TEACHER']);
     expect(el(f).querySelector('app-chart')).toBeNull();

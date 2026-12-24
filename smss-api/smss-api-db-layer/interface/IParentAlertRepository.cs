@@ -45,6 +45,8 @@ namespace smss_api_db_layer.@interface
         /// Returns the alert id when this caller owns the notice, and null when it already exists in any other state (so the caller must NOT send).
         /// </summary>
         Task<long?> ClaimAsync(string schoolId, string studentId, long? guardianId, string alertType, DateOnly periodKey, string initialStatus, string? skipReason, short maxAttempts, CancellationToken ct);
+        /// <summary>The delivery-log row of the notice's previous attempt (null on the first try). A retry links its own row to it, so the message is counted once.</summary>
+        Task<long?> GetDeliveryIdAsync(string schoolId, long alertId, CancellationToken ct) => Task.FromResult<long?>(null);
         /// <summary>Records what happened to a claimed notice.</summary>
         Task CompleteAsync(long alertId, string status, string? skipReason, long? deliveryId, CancellationToken ct);
 

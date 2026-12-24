@@ -11,6 +11,7 @@ import { ChartHostComponent } from '../../components/chart/chart.component';
 import { AttendanceTrendWidgetComponent } from '../../components/attendance-trend-widget/attendance-trend-widget.component';
 import { AlertsWidgetComponent } from '../../components/alerts-widget/alerts-widget.component';
 import { FeeTrendWidgetComponent } from '../../components/fee-trend-widget/fee-trend-widget.component';
+import { WhatsAppMonthCardComponent } from '../../../whatsapp-usage/components/whatsapp-month-card.component';
 import { AdmissionsWidgetComponent } from '../../components/admissions-widget/admissions-widget.component';
 import { EventsWidgetComponent } from '../../components/events-widget/events-widget.component';
 import { NoticesWidgetComponent } from '../../components/notices-widget/notices-widget.component';
@@ -36,6 +37,10 @@ class StubEventsWidgetComponent {}
 class StubNoticesWidgetComponent {}
 @Component({ selector: 'app-admissions-widget', template: '<i data-widget="admissions"></i>', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubAdmissionsWidgetComponent {}
+
+/** The WhatsApp card loads its own data (it has its own spec): a marker only. */
+@Component({ selector: 'app-whatsapp-month-card', template: '<i></i>', changeDetection: ChangeDetectionStrategy.OnPush })
+class StubWhatsAppCardComponent {}
 
 /** The two trend widgets load their own data (they have their own specs): here they are markers only. */
 @Component({ selector: 'app-attendance-trend-widget', template: '<i data-widget="attendance"></i>', changeDetection: ChangeDetectionStrategy.OnPush })
@@ -64,7 +69,7 @@ describe('SchoolAdminDashboardComponent', () => {
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'S', userType: 'School Id', roles: ['School Admin'], schoolName: 'ZZ Demo School' }) });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
-    TestBed.overrideComponent(SchoolAdminDashboardComponent, { remove: { imports: [ChartHostComponent, AttendanceTrendWidgetComponent, FeeTrendWidgetComponent, AlertsWidgetComponent, EventsWidgetComponent, NoticesWidgetComponent, AdmissionsWidgetComponent] }, add: { imports: [StubChartComponent, StubAttendanceWidgetComponent, StubFeeWidgetComponent, StubAlertsWidgetComponent, StubEventsWidgetComponent, StubNoticesWidgetComponent, StubAdmissionsWidgetComponent] } });
+    TestBed.overrideComponent(SchoolAdminDashboardComponent, { remove: { imports: [ChartHostComponent, AttendanceTrendWidgetComponent, FeeTrendWidgetComponent, AlertsWidgetComponent, EventsWidgetComponent, NoticesWidgetComponent, AdmissionsWidgetComponent, WhatsAppMonthCardComponent] }, add: { imports: [StubChartComponent, StubAttendanceWidgetComponent, StubFeeWidgetComponent, StubAlertsWidgetComponent, StubEventsWidgetComponent, StubNoticesWidgetComponent, StubAdmissionsWidgetComponent, StubWhatsAppCardComponent] } });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SchoolAdminDashboardComponent);
     fixture.detectChanges();

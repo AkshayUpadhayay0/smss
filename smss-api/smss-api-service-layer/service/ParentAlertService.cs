@@ -199,14 +199,28 @@ namespace smss_api_service_layer.service
                 var alertId = await _repo.ClaimAsync(schoolId, studentId, guardian!.GuardianId, type, period, AlertTypes.Pending, null, maxAttempts, ct);
                 if (alertId == null) return;                                           // already claimed by another tick / instance: it sends, we do not
 
-                var (status, skip, deliveryId) = await SendAsync(build(number!), ct);
-                await _repo.CompleteAsync(alertId.Value, status, skip, deliveryId, ct);
+                // on a retry the new delivery row points at the failed attempt, so the message is counted once
+                var previous = await PreviousDeliveryAsync(schoolId, alertId.Value, ct);
+                var (status, skip, deliveryId) = await SendAsync(build(number!) with { ResendOfDeliveryId = previous }, ct);
+                // a failed try that wrote no row keeps the earlier one, so the next try still joins the same chain
+                await _repo.CompleteAsync(alertId.Value, status, skip, deliveryId ?? (status == AlertTypes.Failed ? previous : null), ct);
                 if (status == AlertTypes.Sent) counts.Sent++; else if (status == AlertTypes.Skipped) counts.Skipped++; else counts.Failed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 counts.Failed++;
                 _logger.LogWarning("A {Type} notice for school {SchoolId} could not be handled ({Error})", type, schoolId, ex.GetType().Name);   // the type only: its text could quote a number
+            }
+        }
+
+        /// <summary>Only for counting: if it cannot be read the notice is still sent, just not linked.</summary>
+        private async Task<long?> PreviousDeliveryAsync(string schoolId, long alertId, CancellationToken ct)
+        {
+            try { return await _repo.GetDeliveryIdAsync(schoolId, alertId, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning("The earlier attempt of a notice for school {SchoolId} could not be read ({Error})", schoolId, ex.GetType().Name);
+                return null;
             }
         }
 

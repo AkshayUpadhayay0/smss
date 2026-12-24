@@ -154,5 +154,6 @@
 
 <!-- Super Admin only: which paid features this school has -->
 @if (isAdminView()) {
+  <app-whatsapp-usage-card [schoolId]="schoolId()!" />
   <app-school-features [schoolId]="schoolId()!" />
 }

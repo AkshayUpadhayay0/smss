@@ -240,6 +240,8 @@ builder.Services.AddHostedService<smss_api.Helpers.FeeReminderHostedService>();
 // Nothing leaves the server unless WhatsApp:Enabled and WhatsApp:Sender=Cloud are also set. Docs/configuration.md, "Parent notices".
 builder.Services.Configure<ParentNoticesOptions>(builder.Configuration.GetSection(ParentNoticesOptions.Section));
 builder.Services.AddScoped<IParentAlertRepository, ParentAlertRepository>();
+builder.Services.AddScoped<IWhatsAppUsageRepository, WhatsAppUsageRepository>();   // WhatsApp message counts (dashboard and the Super Admin school profile)
+builder.Services.AddScoped<IWhatsAppUsageService, WhatsAppUsageService>();
 builder.Services.AddScoped<IParentAlertService, ParentAlertService>();
 builder.Services.AddHostedService<smss_api.Helpers.ParentAlertsHostedService>();
 

@@ -159,6 +159,10 @@ app-card {
   }
 }
 
+.whatsapp {
+  max-width: 26rem;
+}
+
 .trends {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));

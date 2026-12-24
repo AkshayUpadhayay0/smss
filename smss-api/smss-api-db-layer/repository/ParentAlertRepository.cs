@@ -136,6 +136,9 @@ namespace smss_api_db_layer.repository
                 .Select(l => (long?)l.AlertId).FirstOrDefaultAsync(ct);
         }
 
+        public Task<long?> GetDeliveryIdAsync(string schoolId, long alertId, CancellationToken ct) =>
+            _db.ParentAlertLog.AsNoTracking().Where(l => l.AlertId == alertId && l.SchoolId == schoolId).Select(l => l.DeliveryId).FirstOrDefaultAsync(ct);
+
         public Task CompleteAsync(long alertId, string status, string? skipReason, long? deliveryId, CancellationToken ct) =>
             _db.Database.ExecuteSqlInterpolatedAsync($@"UPDATE public.tb_parent_alert_log SET status = {status}, skip_reason = {skipReason}, delivery_id = {deliveryId}, updated_at = now() WHERE alert_id = {alertId}", ct);
 

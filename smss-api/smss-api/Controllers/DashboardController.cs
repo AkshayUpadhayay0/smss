@@ -57,6 +57,15 @@ namespace smss_api.Controllers
             return StatusCode(response.StatusCode, response);
         }
 
+        // GET api/Dashboard/school-admin/whatsapp-usage   (the school's own WhatsApp message counts. Never locked: it is part of the dashboard.)
+        [HttpGet("school-admin/whatsapp-usage")]
+        public async Task<IActionResult> WhatsAppUsage([FromServices] IWhatsAppUsageService usage, CancellationToken ct)
+        {
+            if (!User.IsSchoolAdmin()) return this.Forbidden("Only a School Admin can see the school dashboard.");
+            var response = await usage.GetAsync(User.GetSchoolId(), ct);
+            return StatusCode(response.StatusCode, response);
+        }
+
         // GET api/Dashboard/school-admin/alerts?academicYearId=   (Alerts & Reminders: counts only. NOT gated as a whole: each item checks its own feature lock and is left out when locked.)
         [HttpGet("school-admin/alerts")]
         public async Task<IActionResult> Alerts([FromQuery] long? academicYearId, CancellationToken ct)

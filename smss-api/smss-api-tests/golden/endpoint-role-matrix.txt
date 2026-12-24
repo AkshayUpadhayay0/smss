@@ -74,6 +74,7 @@ DashboardController.AttendanceTrend(Nullable`1,CancellationToken) => School Admi
 DashboardController.FeeTrend(Nullable`1,CancellationToken) => School Admin
 DashboardController.RecentAdmissions(Int32,CancellationToken) => School Admin
 DashboardController.SchoolAdmin(Nullable`1,CancellationToken) => School Admin
+DashboardController.WhatsAppUsage(IWhatsAppUsageService,CancellationToken) => School Admin
 DeviceController.Register(RegisterDeviceRequest,CancellationToken) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 DeviceController.Unregister(UnregisterDeviceRequest,CancellationToken) => Student|Guardian|Teacher|Accountant|Admission Staff|Store Keeper|Driver|Principal|School Admin
 DocumentTypeController.Create(String,CreateDocumentTypeRequestDto,CancellationToken) => School Admin

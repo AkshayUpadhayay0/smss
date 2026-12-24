@@ -508,3 +508,7 @@ Build these as the foundation BEFORE any feature screens:
 ## Student directory and pending documents (Dec 2026)
 - `/student-directory` and `/student-directory/:studentId` (`features/student-directory`, Admission Staff only, locked with STUDENTS): read-only look-up of currently enrolled students. API `GET /api/Student/directory` returns identification fields only (incl. date of birth and primary guardian name); an API test lists the exact JSON property names, so a new field is a deliberate change. Admission Staff still cannot open `/students`.
 - "Pending documents" is in the Students menu group for School Admin, Principal and Admission Staff. The Admission dashboard's "Missing documents" card and panel use the same service call as that page (enrolled students); open applications have their own "Applications missing documents" panel.
+
+## WhatsApp usage counts (Dec 2026; no new tables)
+- `features/whatsapp-usage/`: a card on the Super Admin school profile (`GET api/Schools/{id}/whatsapp-usage`) and a small one on the School Admin dashboard (`GET api/Dashboard/school-admin/whatsapp-usage`). Counts only; the client owns the purpose labels (`purposeLabel`).
+- One message = one count, by its latest attempt: a retry sets `resend_of_delivery_id` to the failed row (today only `ParentAlertService` retries). Any new automatic retry must do the same. Sent = SENT/DELIVERED/READ; LOGGED and SKIPPED count as neither; month = India calendar month.

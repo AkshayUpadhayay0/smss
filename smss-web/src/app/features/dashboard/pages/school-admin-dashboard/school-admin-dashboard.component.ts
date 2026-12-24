@@ -17,6 +17,7 @@ import { AttendanceTrendWidgetComponent } from '../../components/attendance-tren
 import { FeeTrendWidgetComponent } from '../../components/fee-trend-widget/fee-trend-widget.component';
 import { DashCardComponent } from '../../components/dash-card/dash-card.component';
 import { WelcomeBannerComponent } from '../../components/welcome-banner/welcome-banner.component';
+import { WhatsAppMonthCardComponent } from '../../../whatsapp-usage/components/whatsapp-month-card.component';
 import { SchoolAdminDashboard } from '../../models/school-admin-dashboard.model';
 import { SchoolAdminDashboardService } from '../../services/school-admin-dashboard.service';
 import { glanceCards, incomeExpenseOptions, isEmptyDashboard, kpiCards, moneyCards } from '../../utils/school-admin-dashboard-format';
@@ -28,7 +29,7 @@ import { readChartColors } from '../../utils/super-admin-charts';
  */
 @Component({
   selector: 'app-school-admin-dashboard',
-  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, ChartHostComponent, DashCardComponent, AttendanceTrendWidgetComponent, FeeTrendWidgetComponent, AlertsWidgetComponent, EventsWidgetComponent, NoticesWidgetComponent, AdmissionsWidgetComponent, WelcomeBannerComponent, PlanNoteComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, IconComponent, ChartHostComponent, DashCardComponent, AttendanceTrendWidgetComponent, FeeTrendWidgetComponent, AlertsWidgetComponent, EventsWidgetComponent, NoticesWidgetComponent, AdmissionsWidgetComponent, WelcomeBannerComponent, PlanNoteComponent, WhatsAppMonthCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './school-admin-dashboard.component.scss',
   templateUrl: './school-admin-dashboard.component.html',

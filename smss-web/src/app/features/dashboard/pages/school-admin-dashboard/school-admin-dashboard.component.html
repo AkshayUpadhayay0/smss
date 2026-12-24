@@ -48,6 +48,10 @@
   </section>
 }
 
+<section class="block whatsapp" aria-label="WhatsApp messages">
+  <app-whatsapp-month-card />
+</section>
+
 <!-- Everything below the key figures loads on its own and in parallel with them: each widget waits only for the viewing year, never for the main dashboard call. -->
 @if (yearKnown()) {
 <!-- ============================================================ Trends: each widget loads, fails and locks on its own -->
