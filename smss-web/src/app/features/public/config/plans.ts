@@ -5,6 +5,10 @@ import { FEATURES, FeatureCode } from '../../../core/config/features';
  * feature does not compile until it is put on one side. `paid` = locked for a newly registered school (lut_features.is_default = false); the API's copy
  * of that list is FeatureCodes.PaidByDefault and `npm run build` stops when the two differ (scripts/plan-rules.mjs).
  */
+/** The owner's billing promise, in one place: every page that states it uses these words. Change the notice period here. */
+export const NOTICE_DAYS = 30;
+export const FREE_UNTIL_SUBSCRIPTION = `You can use SMSS free until we set up a subscription with your school. We agree the terms with you first, and give you ${NOTICE_DAYS} days’ written notice before the first invoice. Nothing is charged automatically.`;
+
 export interface PlanModule {
   plan: 'core' | 'paid';
   name: string;

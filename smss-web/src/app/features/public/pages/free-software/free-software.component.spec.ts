@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FEATURES } from '../../../../core/config/features';
-import { PLAN_MODULES } from '../../config/plans';
-import { MODULES, OTHER_PAID } from '../../config/landing.content';
+import { FREE_UNTIL_SUBSCRIPTION, PLAN_MODULES } from '../../config/plans';
+import { FAQ, MODULES, OTHER_PAID } from '../../config/landing.content';
 import { SOFTWARE_PAGES } from '../../config/software';
 import { PUBLIC_ROUTES } from '../../public.routes';
 import { FreeSoftwarePageComponent } from './free-software.component';
@@ -44,12 +44,21 @@ describe('Free school management software page', () => {
   it('says what you can use, then the paid add-ons, then how use is charged', async () => {
     const el = await render();
     const headings = [...el.querySelectorAll('h2')].map((h) => h.textContent!.trim());
-    expect(headings.slice(0, 3)).toEqual(['What you can use from the start', '5 modules are paid add-ons', 'How continued use is charged']);
+    expect(headings.slice(0, 3)).toEqual(['What you can use from the start', '5 modules are paid add-ons', 'How use is charged']);
     const charging = el.querySelector('[data-charging]')!.textContent!;
     expect(charging).toContain('billed per student');
-    expect(charging).toContain('before the first invoice');
-    expect(charging).toContain('Nothing is charged automatically');
+    expect(el.querySelector('[data-rule]')!.textContent).toBe(FREE_UNTIL_SUBSCRIPTION);
     expect(el.textContent).not.toMatch(/free forever|storage quota/i);
+  });
+
+  it('states the same billing promise in both FAQs', async () => {
+    expect(FREE_UNTIL_SUBSCRIPTION).toBe(
+      'You can use SMSS free until we set up a subscription with your school. We agree the terms with you first, and give you 30 days’ written notice before the first invoice. Nothing is charged automatically.',
+    );
+    const el = await render();
+    expect(el.querySelector('.faq')!.textContent).toContain(FREE_UNTIL_SUBSCRIPTION);
+    expect(FAQ.find((f) => f.question === 'Is SMSS free?')!.answer).toContain(FREE_UNTIL_SUBSCRIPTION);
+    expect(el.textContent).not.toMatch(/continued use/i);
   });
 
   it('publishes no price or offer in its structured data', () => {

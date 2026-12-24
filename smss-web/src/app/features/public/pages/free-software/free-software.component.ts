@@ -49,7 +49,8 @@ import { FREE_PAGE } from './free-software.content';
       </section>
 
       <section data-charging>
-        <h2>How continued use is charged</h2>
+        <h2>How use is charged</h2>
+        <p data-rule>{{ page.rule }}</p>
         <ul>
           @for (c of page.charging; track c) {
             <li>{{ c }}</li>

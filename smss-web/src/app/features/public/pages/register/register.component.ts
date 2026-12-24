@@ -14,6 +14,7 @@ import { CONTACT_TYPES } from '../../../schools/models/school.model';
 import { UDISE_RE, mobileValidator, pattern, requiredTrimmed } from '../../../schools/utils/school-validators';
 import { EMAIL_PATTERN } from '../../models/enquiry.model';
 import { CreateSchoolRegistrationRequest, RegistrationCodeSent, RegistrationVerified } from '../../models/school-registration.model';
+import { FREE_UNTIL_SUBSCRIPTION } from '../../config/plans';
 import { PublicRegistrationService } from '../../services/public-registration.service';
 
 type Step = 'form' | 'code' | 'done';
@@ -42,6 +43,7 @@ export class RegisterComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly siteName = SITE_CONFIG.name;
+  protected readonly freeRule = FREE_UNTIL_SUBSCRIPTION;
   protected readonly contactTypes: SelectOption[] = CONTACT_TYPES.map((t) => ({ label: t, value: t }));
   protected readonly yearOptions: SelectOption[] = [-1, 0, 1].map((offset) => {
     const year = currentStartYear(new Date()) + offset;

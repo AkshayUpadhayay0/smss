@@ -24,7 +24,7 @@ export const SCHOOL_ERP: SoftwarePage = {
     },
     {
       heading: 'Paid add-ons',
-      text: `${paidNames()} are paid add-ons, switched on for a school by SMSS. The other modules can be used from the start; continued use is billed per student under a subscription.`,
+      text: `${paidNames()} are paid add-ons, switched on for a school by SMSS. The other modules can be used from the start; use is free until we set up a subscription with your school.`,
     },
   ],
   faq: [
