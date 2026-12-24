@@ -64,11 +64,48 @@ describe('push registration', () => {
     expect(t.calls.register).toHaveLength(1);
   });
 
-  it('does nothing for roles that are not Student or Teacher', async () => {
+  it.each(['Student', 'Teacher', 'Guardian', 'School Admin'])('registers a %s after sign-in, password change and app start', async (role) => {
+    const user = { roles: [role], isFirstLogin: false };
+    for (const step of ['afterSignIn', 'afterPasswordChange', 'afterRestore'] as const) {
+      const t = setup();
+      await t.lifecycle[step](user);
+      expect(t.calls.register).toHaveLength(1);
+    }
+  });
+
+  it.each(['Driver', 'Principal', 'Accountant', 'Super Admin', 'Admission Staff'])('does not register a %s', async (role) => {
     const t = setup();
-    await t.lifecycle.afterSignIn({ roles: ['Driver'], isFirstLogin: false });
-    await t.lifecycle.afterSignIn({ roles: ['School Admin'], isFirstLogin: false });
+    const user = { roles: [role], isFirstLogin: false };
+    await t.lifecycle.afterSignIn(user);
+    await t.lifecycle.afterPasswordChange(user);
+    await t.lifecycle.afterRestore(user);
     expect(t.calls.register).toHaveLength(0);
+  });
+
+  it('a parent on a temporary password (school reset) registers only after changing it', async () => {
+    const t = setup();
+    const locked = { roles: ['Guardian'], isFirstLogin: true };
+    await t.lifecycle.afterSignIn(locked);
+    await t.lifecycle.afterRestore(locked);
+    expect(t.calls.register).toHaveLength(0);
+    await t.lifecycle.afterPasswordChange({ roles: ['Guardian'], isFirstLogin: false });
+    expect(t.calls.register).toHaveLength(1);
+  });
+
+  it.each(['Guardian', 'School Admin'])('sign-out unregisters the token of a %s', async (role) => {
+    const t = setup();
+    await t.lifecycle.afterSignIn({ roles: [role], isFirstLogin: false });
+    await t.lifecycle.beforeSignOut();
+    expect(t.calls.unregister).toEqual(['tok-1']);
+    expect(t.hasRefresh()).toBe(false);
+  });
+
+  it('a parent who refuses the permission still signs in and out normally', async () => {
+    const t = setup({ permission: false, token: null });
+    await expect(t.lifecycle.afterSignIn({ roles: ['Guardian'], isFirstLogin: false })).resolves.toBeUndefined();
+    await expect(t.lifecycle.beforeSignOut()).resolves.toBeUndefined();
+    expect(t.calls.register).toHaveLength(0);
+    expect(t.calls.unregister).toHaveLength(0);
   });
 
   it('registers a teacher too, and again at app start (restore)', async () => {

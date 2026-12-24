@@ -1,4 +1,4 @@
-import { resolveRole } from '../../auth/roles';
+import { resolveRole, type AppRole } from '../../auth/roles';
 import type { PushService } from './pushCore';
 
 interface PushUser {
@@ -6,16 +6,18 @@ interface PushUser {
   isFirstLogin: boolean;
 }
 
+// Whose phones are registered for push: the Student, Teacher, parent (Guardian) and School Admin apps. A driver gets no notifications.
+const PUSH_ROLES: readonly AppRole[] = ['STUDENT', 'TEACHER', 'GUARDIAN', 'SCHOOL_ADMIN'];
+
 /**
- * When the session code talks to the push service. Push is for the Student and Teacher apps only. Every method resolves, never rejects.
+ * When the session code talks to the push service. Every method resolves, never rejects (a refused permission included).
  * A first-login account is skipped: the server answers 403 to everything but change-password until the temporary password is replaced,
  * so registration happens right after that change instead.
  */
 export function createPushLifecycle(push: PushService) {
   const wanted = (user: PushUser | null | undefined, ignoreFirstLogin = false) => {
     if (!user || (!ignoreFirstLogin && user.isFirstLogin)) return false;
-    const role = resolveRole(user.roles);
-    return role === 'STUDENT' || role === 'TEACHER';
+    return PUSH_ROLES.includes(resolveRole(user.roles));
   };
   const safe = async (fn: () => Promise<void>) => {
     try {

@@ -91,6 +91,11 @@ The tunnel is for development only, and only with throwaway accounts. Quick tunn
 - GUARDIAN (parent): `app/(family)` + `src/features/family/`, ranked LAST in `resolveRole` (the server never gives a Guardian the Student role). A parent signs in with the generated guardian id on the same login endpoint and always lands on the family screen. The app calls ONLY `GET /api/Family/*` (`src/api/family.ts`; asserted by a unit test): no writes, no homework attachments. Root-layout guards keep Guardian out of the staff/student groups and the other roles out of `(family)` (fail closed). Set-password and forgot-password stay on the web: the sign-in screen links to `<origin of EXPO_PUBLIC_PRIVACY_POLICY_URL>/parent/forgot` (`src/lib/webLinks.ts`; hidden when that URL is not set). Report-card PDFs use the authenticated download + share sheet (`openReportCardPdf`).
 - SUPER_ADMIN, PRINCIPAL, ACCOUNTANT (and Admission Staff) stay on the web.
 
+## Push notifications
+- `src/services/push/lifecycle.ts#PUSH_ROLES` decides whose phone is registered: Student, Teacher, Guardian, School Admin (not Driver). Registration runs after sign-in, after the in-app password change and at app start; sign-out unregisters. A refused permission never blocks anything.
+- A parent sets the first password on the web, so their first registration is at their first app sign-in.
+- Android only so far. Release checklist: `docs/release-android.md` (the package id there still needs the owner's confirmation).
+
 ## Design system (matches smss-web)
 Tokens in `src/theme/tokens.ts`: primary `#6D28D9`, deep `#4C1D95`, text `#5B21B6`, tint `#EDE9FE`/border `#C4B5FD`, background `#FAF9FF`,
 ink `#1E1B2E`. Inter 400/500/600/700. Radii: cards 18, inputs/buttons 14, chips 10–12. Touch targets ≥ 44. Body text ≥ 4.5:1 contrast.
