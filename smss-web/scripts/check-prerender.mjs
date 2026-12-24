@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PUBLIC_PATHS } from './public-paths.mjs';
+import { NOINDEX_PATHS, PUBLIC_PATHS } from './public-paths.mjs';
+import { bannedClaims } from './seo-rules.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist/smss-web/browser');
@@ -37,6 +38,18 @@ for (const path of PUBLIC_PATHS) {
   if (!html.includes('<meta name="robots" content="index, follow">')) problems.push(`${path}: not indexable`);
   if ((path.startsWith('/software/') || path === '/free-school-management-software') && !html.includes('"BreadcrumbList"')) problems.push(`${path}: no BreadcrumbList`);
   if (!sitemap.includes(`<loc>${canonical}</loc>`)) problems.push(`${path}: not in sitemap.xml`);
+}
+for (const path of [...PUBLIC_PATHS, ...NOINDEX_PATHS]) {
+  const file = join(out, path, 'index.html');
+  if (!existsSync(file)) {
+    if (NOINDEX_PATHS.includes(path)) problems.push(`${path}: no prerendered index.html`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  for (const claim of bannedClaims(html)) problems.push(`${path}: says "${claim}" (the product is free to start, not free for good)`);
+  if (!NOINDEX_PATHS.includes(path)) continue;
+  if (!html.includes('<meta name="robots" content="noindex, nofollow">')) problems.push(`${path}: should be noindex`);
+  if (sitemap.includes(`<loc>${site}${path}</loc>`)) problems.push(`${path}: noindex page is in sitemap.xml`);
 }
 if (problems.length) {
   console.error(['', 'BUILD STOPPED: prerendered pages are wrong.', ...problems.map((p) => '  - ' + p), ''].join('\n'));

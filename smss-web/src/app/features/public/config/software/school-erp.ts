@@ -23,8 +23,8 @@ export const SCHOOL_ERP: SoftwarePage = {
       text: 'Access follows the role: school admin, principal, teacher, accountant, admission staff, students and guardians each see their own screens. Every school has a private workspace.',
     },
     {
-      heading: 'Paid modules',
-      text: `${paidNames()} are paid. They are switched on for a school by SMSS. The other modules are free.`,
+      heading: 'Paid add-ons',
+      text: `${paidNames()} are paid add-ons, switched on for a school by SMSS. The other modules can be used from the start; continued use is billed per student under a subscription.`,
     },
   ],
   faq: [

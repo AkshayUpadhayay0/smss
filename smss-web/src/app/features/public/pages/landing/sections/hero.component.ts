@@ -20,7 +20,7 @@ import { DashboardPreviewComponent } from './dashboard-preview.component';
           <a class="lp-btn lp-btn-line" routerLink="/" fragment="contact">Book a personal demo</a>
           <a class="lp-link" routerLink="/" fragment="modules">Explore the platform</a>
         </div>
-        <p class="trial"><a class="lp-link" routerLink="/free-school-management-software">Core modules are free forever.</a> Nothing to install.</p>
+        <p class="trial"><a class="lp-link" routerLink="/free-school-management-software">Free to start, no credit card.</a> Nothing to install.</p>
         <p class="proof"><strong>Made for the people behind every school</strong>Admins · Teachers · Accountants · Families</p>
       </div>
       <app-dashboard-preview />

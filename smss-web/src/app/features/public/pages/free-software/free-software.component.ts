@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FREE_MODULES, PAID_MODULES } from '../../config/plans';
+import { CORE_MODULES, PAID_MODULES } from '../../config/plans';
 import { SOFTWARE_PAGES } from '../../config/software';
 import { FREE_PAGE } from './free-software.content';
 
-/** /free-school-management-software: what is free forever, what is paid. The lists come from config/plans.ts. Prerendered. */
+/** /free-school-management-software: free to start: the core modules, the paid add-ons and how use is charged. The lists come from config/plans.ts. Prerendered. */
 @Component({
   selector: 'app-free-software-page',
   imports: [RouterLink],
@@ -26,31 +26,33 @@ import { FREE_PAGE } from './free-software.content';
         <a class="lp-btn lp-btn-line" routerLink="/request-demo">Request a demo</a>
       </p>
 
-      <section data-free>
-        <h2>What is free forever</h2>
+      <section data-core>
+        <h2>What you can use from the start</h2>
         <ul>
-          @for (m of free; track m.name) {
+          @for (m of core; track m.name) {
             <li><strong>{{ m.name }}</strong>: {{ m.text }}</li>
           }
         </ul>
-        <p>Dashboards, the school profile, school setup (academic years, classes, sections and subjects) and student ID cards are free too.</p>
+        <p>Dashboards, the school profile, school setup (academic years, classes, sections and subjects) and student ID cards come with them.</p>
       </section>
 
       <section data-paid>
-        <h2>What is paid</h2>
-        <p>These are locked until SMSS switches them on for your school.</p>
+        <h2>{{ paid.length }} modules are paid add-ons</h2>
         <ul>
           @for (m of paid; track m.name) {
             <li><strong>{{ m.name }}</strong>: {{ m.text }}</li>
           }
         </ul>
+        @for (a of page.addOns; track a) {
+          <p>{{ a }}</p>
+        }
       </section>
 
-      <section>
-        <h2>What the free trial includes</h2>
+      <section data-charging>
+        <h2>How continued use is charged</h2>
         <ul>
-          @for (t of page.trial; track t) {
-            <li>{{ t }}</li>
+          @for (c of page.charging; track c) {
+            <li>{{ c }}</li>
           }
         </ul>
       </section>
@@ -93,7 +95,7 @@ import { FREE_PAGE } from './free-software.content';
 })
 export class FreeSoftwarePageComponent {
   protected readonly page = FREE_PAGE;
-  protected readonly free = FREE_MODULES;
+  protected readonly core = CORE_MODULES;
   protected readonly paid = PAID_MODULES;
   protected readonly related = FREE_PAGE.related.map((r) => ({ ...r, name: SOFTWARE_PAGES.find((p) => p.slug === r.slug)!.name }));
 }

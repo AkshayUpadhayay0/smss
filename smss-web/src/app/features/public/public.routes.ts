@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { SITE_CONFIG } from '../../core/config/site.config';
 import { publicGuard } from '../../core/guards/auth.guard';
 import { SeoData } from '../../core/services/seo.service';
-import { FREE_MODULES, paidNames } from './config/plans';
 import { SOFTWARE_PAGES, SoftwarePage } from './config/software';
 import { FREE_PAGE } from './pages/free-software/free-software.content';
 
@@ -30,19 +29,6 @@ const softwareApplication = {
   applicationCategory: 'EducationalApplication',
   operatingSystem: 'Web',
   publisher: { '@type': 'Organization', name: SITE_CONFIG.name, url: abs('/') },
-};
-
-/** A price of 0 for the free modules only: the paid ones are named as not part of the offer (they have no published price). */
-const freeOffer = {
-  ...softwareApplication,
-  url: abs(FREE_PAGE.path),
-  offers: {
-    '@type': 'Offer',
-    name: `${SITE_CONFIG.name} core modules`,
-    price: '0',
-    priceCurrency: 'INR',
-    description: `Free: ${FREE_MODULES.map((m) => m.name).join(', ')}. Not included: ${paidNames()} are paid modules, and WhatsApp message charges are separate.`,
-  },
 };
 
 const seo = (data: SeoData): { seo: SeoData } => ({ seo: { index: true, ...data } });
@@ -111,7 +97,6 @@ export const PUBLIC_ROUTES: Routes = [
       description: FREE_PAGE.description,
       path: FREE_PAGE.path,
       jsonLd: [
-        freeOffer,
         { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [crumb(1, 'Home', '/'), crumb(2, FREE_PAGE.name, FREE_PAGE.path)] },
       ],
     }),
@@ -124,6 +109,7 @@ export const PUBLIC_ROUTES: Routes = [
   {
     path: 'terms',
     loadComponent: () => import('./pages/legal-page.component').then((m) => m.LegalPageComponent),
-    data: { kind: 'terms', ...seo({ title: `Terms of Use | ${SITE_CONFIG.name}`, description: `The terms for using the ${SITE_CONFIG.name} website.`, path: '/terms' }) },
+    // noindex until the placeholder text is replaced (Docs/DEPLOY-CHECKLIST.md); then drop `index: false` and list it in scripts/public-paths.mjs
+    data: { kind: 'terms', ...seo({ index: false, title: `Terms of Use | ${SITE_CONFIG.name}`, description: `The terms for using the ${SITE_CONFIG.name} website.`, path: '/terms' }) },
   },
 ];

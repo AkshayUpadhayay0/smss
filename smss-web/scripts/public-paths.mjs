@@ -16,7 +16,9 @@ export const PUBLIC_PAGES = [
   software('report-cards'),
   software('bus-tracking'),
   { path: '/privacy-policy', sources: [`${P}/pages/privacy-policy.component.ts`] },
-  { path: '/terms', sources: [`${P}/pages/legal-page.component.ts`] },
 ];
+
+// Prerendered but kept out of search (noindex, not in the sitemap) until their words are final.
+export const NOINDEX_PATHS = ['/terms'];
 
 export const PUBLIC_PATHS = PUBLIC_PAGES.map((p) => p.path);

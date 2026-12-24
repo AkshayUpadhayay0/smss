@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PUBLIC_PAGES, PUBLIC_PATHS } from './public-paths.mjs';
+import { NOINDEX_PATHS, PUBLIC_PAGES, PUBLIC_PATHS } from './public-paths.mjs';
 import { robotsClashes, sitemapXml } from './seo-rules.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,7 @@ for (const m of routeRoles[1].matchAll(/^\s*'(\/[^']*)'\s*:/gm)) {
 }
 for (const p of EXTRA_PRIVATE) segments.add(p);
 const disallowed = [...segments].sort();
-const clashes = robotsClashes(PUBLIC_PATHS, disallowed);
+const clashes = robotsClashes([...PUBLIC_PATHS, ...NOINDEX_PATHS], disallowed);
 if (clashes.length) {
   console.error(['', 'BUILD STOPPED: robots.txt would hide public pages (Disallow matches by prefix):', ...clashes.map((c) => '  - ' + c), ''].join('\n'));
   process.exit(1);

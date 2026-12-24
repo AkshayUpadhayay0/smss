@@ -8,6 +8,6 @@ test('the website and the API list the same paid modules', () => {
 
 test('a difference between the two lists is seen', () => {
   const api = 'const string Finance = "FINANCE"; const string Fees = "FEES"; PaidByDefault = new[] { Finance, Fees };';
-  const site = "[FEATURES.FINANCE]: { plan: 'paid' }, [FEATURES.FEES]: { plan: 'free' },";
+  const site = "[FEATURES.FINANCE]: { plan: 'paid' }, [FEATURES.FEES]: { plan: 'core' },";
   assert.notDeepEqual(apiPaidCodes(api), webPaidCodes(site));
 });

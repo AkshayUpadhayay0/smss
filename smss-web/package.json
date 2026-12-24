@@ -5,7 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "node scripts/plan-rules.mjs && node scripts/seo-files.mjs && ng build && node scripts/check-prerender.mjs",
-    "test:seo": "node --test scripts/seo-rules.test.mjs scripts/plan-rules.test.mjs",
+    "test:seo": "node --test scripts/seo-rules.test.mjs scripts/plan-rules.test.mjs scripts/claims.test.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

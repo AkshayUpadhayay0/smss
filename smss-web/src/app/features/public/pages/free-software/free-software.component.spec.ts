@@ -15,13 +15,13 @@ describe('Free school management software page', () => {
     return fixture.nativeElement as HTMLElement;
   }
   const names = (el: HTMLElement, list: string) => [...el.querySelectorAll(`[${list}] li strong`)].map((s) => s.textContent!.trim()).sort();
-  const planned = (plan: 'free' | 'paid') => Object.values(FEATURES).filter((c) => PLAN_MODULES[c].plan === plan).map((c) => PLAN_MODULES[c].name).sort();
+  const planned = (plan: 'core' | 'paid') => Object.values(FEATURES).filter((c) => PLAN_MODULES[c].plan === plan).map((c) => PLAN_MODULES[c].name).sort();
 
-  it('lists every feature of the lock exactly once, as free or as paid', async () => {
+  it('lists every feature of the lock exactly once, as core or as paid', async () => {
     const el = await render();
-    expect(names(el, 'data-free')).toEqual(planned('free'));
+    expect(names(el, 'data-core')).toEqual(planned('core'));
     expect(names(el, 'data-paid')).toEqual(planned('paid'));
-    expect(names(el, 'data-free').length + names(el, 'data-paid').length).toBe(Object.values(FEATURES).length);
+    expect(names(el, 'data-core').length + names(el, 'data-paid').length).toBe(Object.values(FEATURES).length);
   });
 
   it('has one h1, both calls to action and links to the software pages', async () => {
@@ -41,13 +41,19 @@ describe('Free school management software page', () => {
     expect(SOFTWARE_PAGES.filter((p) => p.paid).map((p) => p.slug)).toEqual(['report-cards']);
   });
 
-  it('offers a price of 0 for the free modules only and names the paid ones as paid', () => {
+  it('says what you can use, then the paid add-ons, then how use is charged', async () => {
+    const el = await render();
+    const headings = [...el.querySelectorAll('h2')].map((h) => h.textContent!.trim());
+    expect(headings.slice(0, 3)).toEqual(['What you can use from the start', '5 modules are paid add-ons', 'How continued use is charged']);
+    const charging = el.querySelector('[data-charging]')!.textContent!;
+    expect(charging).toContain('billed per student');
+    expect(charging).toContain('before the first invoice');
+    expect(charging).toContain('Nothing is charged automatically');
+    expect(el.textContent).not.toMatch(/free forever|storage quota/i);
+  });
+
+  it('publishes no price or offer in its structured data', () => {
     const data = PUBLIC_ROUTES.find((r) => r.path === 'free-school-management-software')!.data!['seo'];
-    const app = (data.jsonLd as any[]).find((j) => j['@type'] === 'SoftwareApplication');
-    expect(app.offers.price).toBe('0');
-    const [free, paid] = app.offers.description.split('Not included:');
-    for (const c of Object.values(FEATURES)) {
-      expect(PLAN_MODULES[c].plan === 'free' ? free : paid).toContain(PLAN_MODULES[c].name);
-    }
+    expect(JSON.stringify(data.jsonLd)).not.toMatch(/Offer|"price/);
   });
 });

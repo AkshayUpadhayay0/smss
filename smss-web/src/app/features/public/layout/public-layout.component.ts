@@ -65,7 +65,7 @@ import { SOFTWARE_PAGES } from '../config/software';
               <li><a [routerLink]="link.route" [fragment]="link.fragment">{{ link.label }}</a></li>
             }
             <li><a routerLink="/register">Register free</a></li>
-            <li><a routerLink="/free-school-management-software">What is free</a></li>
+            <li><a routerLink="/free-school-management-software">Free to start</a></li>
             <li><a routerLink="/request-demo">Request a demo</a></li>
             <li><a routerLink="/login">Sign in</a></li>
           </ul>

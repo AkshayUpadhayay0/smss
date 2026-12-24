@@ -92,3 +92,7 @@ Restart the API after changing settings.
 - Submit a test enquiry; sign in as the Super Admin and open Enquiries.
 - Open the driver app, accept the disclosure, start and end a duty with a throwaway driver (never a real driver).
 - Confirm `Bootstrap__Enabled` is `false` and the committed secrets are NOT the ones in use.
+
+## To complete before launch
+
+- [ ] **Terms of Use** (`smss-web/src/app/features/public/pages/legal-page.component.ts`): still placeholder text. Write and review the real terms, including the free-to-start and subscription rule. Until then `/terms` is noindex and left out of the sitemap; afterwards remove `index: false` from its route and move it from `NOINDEX_PATHS` to `PUBLIC_PAGES` in `smss-web/scripts/public-paths.mjs`.

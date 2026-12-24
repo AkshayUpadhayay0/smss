@@ -78,7 +78,7 @@ describe('LandingComponent', () => {
   it('promises no trial period for the product and links to what is free', async () => {
     const f = await open();
     expect(text(f)).not.toMatch(/free trial|day trial/i);
-    expect(el(f).querySelector('a[href="/free-school-management-software"]')!.textContent).toContain('free forever');
+    expect(el(f).querySelector('a[href="/free-school-management-software"]')!.textContent).toContain('Free to start');
   });
 
   it('draws one red location pin per point, nothing clickable, on the hybrid layers with attribution', async () => {

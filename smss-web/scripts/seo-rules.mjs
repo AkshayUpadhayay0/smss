@@ -13,3 +13,10 @@ export function sitemapXml(site, pages) {
     '</urlset>\n'
   );
 }
+
+/** Claims the public site must never make: use is free to START, then billed. Looks at the raw text (meta, JSON-LD) and at the text with tags removed. */
+export function bannedClaims(text) {
+  const banned = /free[\s-]+forever|forever[\s-]+free|free[\s-]+to[\s-]+use|always[\s-]+free/gi;
+  const plain = text.replace(/<[^>]+>/g, ' ');
+  return [...new Set([...(text.match(banned) ?? []), ...(plain.match(banned) ?? [])].map((m) => m.toLowerCase().replace(/\s+/g, ' ')))];
+}

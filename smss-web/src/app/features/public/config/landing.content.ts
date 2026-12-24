@@ -111,5 +111,6 @@ export const FAQ: { question: string; answer: string }[] = [
   { question: 'Can SMSS manage more than one school?', answer: 'Yes. SMSS is designed for a multi-school setup, with separate school workspaces and role-based access.' },
   { question: 'Can we import our existing student data?', answer: 'SMSS supports data import workflows. The exact format and migration steps can be confirmed during your onboarding discussion.' },
   { question: 'Can teachers and parents use the platform?', answer: 'Yes. Access can be organised by role, so staff, students and guardians can use the areas relevant to them.' },
+  { question: 'Is SMSS free?', answer: 'It is free to start: registering costs nothing and needs no credit card. Some modules are paid add-ons, and continued use is billed per student under a subscription that we set up with your school. Nothing bills automatically.' },
   { question: 'How do we get started?', answer: 'Register your school free on this website: confirm your email and you get the School Admin login right away. Or request a demo first.' },
 ];
