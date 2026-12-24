@@ -1,19 +1,21 @@
 <app-page-header
   title="Notification Settings"
-  subtitle="Choose which push notifications your school sends to the school app."
+  subtitle="Choose which app notifications and WhatsApp messages your school sends."
   icon="bell"
   [breadcrumbs]="breadcrumbs"
->
-  @if (dirty()) {
-    <span class="unsaved">Unsaved changes</span>
-  }
-  <app-button [disabled]="!canSave() || loading()" (click)="save()">
-    <app-icon [name]="saving() ? 'loader-circle' : 'circle-check'" [size]="16" />{{ saving() ? 'Saving…' : 'Save settings' }}
-  </app-button>
-</app-page-header>
+/>
 
 @if (loading()) {
-  <app-card><p class="note">Loading your notification settings…</p></app-card>
+  <div class="grid" role="status" aria-label="Loading your notification settings" data-state="loading">
+    @for (card of [1, 2, 3, 4]; track card) {
+      <div class="sk-card">
+        <div class="sk short"></div>
+        <div class="sk"></div>
+        <div class="sk"></div>
+        <div class="sk short"></div>
+      </div>
+    }
+  </div>
 } @else if (forbidden()) {
   <app-card>
     <p class="note" role="alert">Only a School Admin can view or change notification settings.</p>
@@ -26,125 +28,174 @@
     </div>
   </app-card>
 } @else {
-  <div class="stack">
-    <form [formGroup]="form" (ngSubmit)="save()">
-      <app-card title="Fee reminders">
-        <p class="lead">
-          Students with an overdue fee get one push notification a day on the school app, until the dues are paid. The message does not show the amount.
-        </p>
-        <label class="switch">
-          <input type="checkbox" role="switch" formControlName="feeReminderEnabled" />
-          <span class="track"></span>
-          <span class="text">{{ value().feeReminderEnabled ? 'Fee reminders are on' : 'Fee reminders are off' }}</span>
-        </label>
-        <div class="fields">
-          <app-input
-            label="Send time (India time)"
-            type="time"
-            formControlName="feeReminderSendTime"
-            [errorText]="err('feeReminderSendTime')"
-            helpText="24-hour clock, e.g. 09:00. The reminder goes out once a day, at or shortly after this time."
-          />
-          <app-input
-            label="Grace period (days)"
-            type="number"
-            formControlName="feeReminderGraceDays"
-            [errorText]="err('feeReminderGraceDays')"
-            [helpText]="'0 to ' + maxGrace + '. Reminders start this many days after the due date.'"
-          />
-        </div>
-        @if (lastRunDate(); as last) {
-          <p class="help">Last daily run: {{ last }}.</p>
-        }
-      </app-card>
+  <form class="sections" [formGroup]="form" (ngSubmit)="save()">
+    <section aria-labelledby="ns-app">
+      <div class="section-head">
+        <h2 id="ns-app">App notifications (push)</h2>
+        <span class="badge"><app-icon name="smartphone" [size]="12" />Push</span>
+      </div>
+      <p class="section-note">Fee reminders go daily, for overdue fees. Fee due messages (below) are a separate monthly WhatsApp.</p>
 
-      <app-card title="Absence messages to parents (WhatsApp)">
-        <p class="lead">
-          When a student is marked absent today, the primary guardian gets one WhatsApp message after the time below. Students with an approved leave for the day are skipped, and so are
-          guardians without consent or a WhatsApp number. Each student is messaged at most once a day.
-        </p>
-        <label class="switch">
-          <input type="checkbox" role="switch" formControlName="absentAlertEnabled" />
-          <span class="track"></span>
-          <span class="text">{{ value().absentAlertEnabled ? 'Absence messages are on' : 'Absence messages are off' }}</span>
-        </label>
-        <div class="fields">
-          <app-input
-            label="Send time (India time)"
-            type="time"
-            formControlName="absentAlertSendTime"
-            [errorText]="err('absentAlertSendTime')"
-            helpText="24-hour clock, e.g. 11:00. Attendance marked after this time is sent at the next check."
-          />
-        </div>
-        @if (lastAbsentRunDate(); as last) {
-          <p class="help">Last daily run: {{ last }}.</p>
-        }
-      </app-card>
+      <div class="grid">
+        <app-card title="Fee reminders">
+          <span cardAside class="chip" [class.on]="value().feeReminderEnabled">
+            <app-icon [name]="value().feeReminderEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().feeReminderEnabled ? 'On' : 'Off' }}
+          </span>
+          <p class="lead">A daily push notification to students with an overdue fee.</p>
+          <details>
+            <summary>How this works</summary>
+            <p>Students with an overdue fee get one push notification a day on the school app, until the dues are paid. The message does not show the amount.</p>
+          </details>
+          <label class="switch">
+            <input type="checkbox" role="switch" formControlName="feeReminderEnabled" />
+            <span class="track"></span>
+            <span class="text">{{ value().feeReminderEnabled ? 'Fee reminders are on' : 'Fee reminders are off' }}</span>
+          </label>
+          <fieldset class="fields" [disabled]="!value().feeReminderEnabled">
+            <app-input
+              label="Send time (India time)"
+              type="time"
+              formControlName="feeReminderSendTime"
+              [errorText]="err('feeReminderSendTime')"
+              helpText="24-hour clock, e.g. 09:00. The reminder goes out once a day, at or shortly after this time."
+            />
+            <app-input
+              label="Grace period (days)"
+              type="number"
+              formControlName="feeReminderGraceDays"
+              [errorText]="err('feeReminderGraceDays')"
+              [helpText]="'0 to ' + maxGrace + '. Reminders start this many days after the due date.'"
+            />
+          </fieldset>
+          @if (lastRunDate(); as last) {
+            <p class="help">Last daily run: {{ last }}.</p>
+          }
+        </app-card>
 
-      <app-card title="Fee due messages to parents (WhatsApp)">
-        <p class="lead">
-          Once a month, on the day below, the primary guardian of each student with an unpaid fee installment due in that month gets one WhatsApp message with the amount still owed (earlier dues
-          included, late fee not) and the last due date of the month. Students whose only dues are older are not messaged here. Each student is messaged at most once a month.
-        </p>
-        <label class="switch">
-          <input type="checkbox" role="switch" formControlName="feeDueAlertEnabled" />
-          <span class="track"></span>
-          <span class="text">{{ value().feeDueAlertEnabled ? 'Fee due messages are on' : 'Fee due messages are off' }}</span>
-        </label>
-        <div class="fields">
-          <app-input
-            label="Day of the month"
-            type="number"
-            formControlName="feeDueAlertDay"
-            [errorText]="err('feeDueAlertDay')"
-            [helpText]="'1 to ' + maxFeeDueDay + '. A day that was missed is made up on the next day the system is running.'"
-          />
-          <app-input
-            label="Send time (India time)"
-            type="time"
-            formControlName="feeDueAlertSendTime"
-            [errorText]="err('feeDueAlertSendTime')"
-            helpText="24-hour clock, e.g. 10:00."
-          />
-        </div>
-        @if (lastFeeDueRunMonth(); as last) {
-          <p class="help">Last monthly run: {{ last }}.</p>
-        }
-      </app-card>
-    </form>
+        <app-card title="Preview today">
+          <p class="lead">See how many students would be reminded today. A preview sends nothing.</p>
+          <app-button variant="secondary" [disabled]="previewing()" (click)="runPreview()">
+            <app-icon [name]="previewing() ? 'loader-circle' : 'eye'" [size]="16" />{{ previewing() ? 'Checking…' : 'Preview today' }}
+          </app-button>
+          @if (dirty()) {
+            <p class="help">The preview uses your saved settings. Save your changes first to preview them.</p>
+          }
+          @if (previewError(); as problem) {
+            <p class="error" role="alert">{{ problem }}</p>
+          }
+          @if (preview(); as p) {
+            <div class="stats" role="group" aria-label="Preview of today's fee reminders">
+              <div class="stat">
+                <span class="num">{{ p.studentsToRemind }}</span>
+                <span>Students would be reminded</span>
+              </div>
+              <div class="stat">
+                <span class="num ok">{{ p.withDevice }}</span>
+                <span>Have the app registered</span>
+              </div>
+              <div class="stat">
+                <span class="num">{{ p.withoutDevice }}</span>
+                <span>Do not have the app registered</span>
+              </div>
+            </div>
+            <p class="help">
+              Students without the app registered will not receive anything. Counted for {{ p.date }} with a grace period of {{ p.graceDays }}
+              {{ p.graceDays === 1 ? 'day' : 'days' }}.
+            </p>
+          }
+        </app-card>
+      </div>
+    </section>
 
-    <app-card title="Preview today">
-      <p class="lead">See how many students would be reminded today. A preview sends nothing.</p>
-      <app-button variant="secondary" [disabled]="previewing()" (click)="runPreview()">
-        <app-icon [name]="previewing() ? 'loader-circle' : 'eye'" [size]="16" />{{ previewing() ? 'Checking…' : 'Preview today' }}
+    <section aria-labelledby="ns-whatsapp">
+      <div class="section-head">
+        <h2 id="ns-whatsapp">WhatsApp messages to parents</h2>
+        <span class="badge"><app-icon name="send" [size]="12" />WhatsApp</span>
+      </div>
+      <p class="section-note">Fee due messages go monthly, for installments due that month. Fee reminders (above) are a daily push for overdue fees.</p>
+
+      <div class="grid">
+        <app-card title="Absence messages to parents (WhatsApp)">
+          <span cardAside class="chip" [class.on]="value().absentAlertEnabled">
+            <app-icon [name]="value().absentAlertEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().absentAlertEnabled ? 'On' : 'Off' }}
+          </span>
+          <p class="lead">A WhatsApp message to the primary guardian when a student is marked absent.</p>
+          <details>
+            <summary>How this works</summary>
+            <p>
+              When a student is marked absent today, the primary guardian gets one WhatsApp message after the time below. Students with an approved leave for the day are skipped, and so are
+              guardians without consent or a WhatsApp number. Each student is messaged at most once a day.
+            </p>
+          </details>
+          <label class="switch">
+            <input type="checkbox" role="switch" formControlName="absentAlertEnabled" />
+            <span class="track"></span>
+            <span class="text">{{ value().absentAlertEnabled ? 'Absence messages are on' : 'Absence messages are off' }}</span>
+          </label>
+          <fieldset class="fields" [disabled]="!value().absentAlertEnabled">
+            <app-input
+              label="Send time (India time)"
+              type="time"
+              formControlName="absentAlertSendTime"
+              [errorText]="err('absentAlertSendTime')"
+              helpText="24-hour clock, e.g. 11:00. Attendance marked after this time is sent at the next check."
+            />
+          </fieldset>
+          @if (lastAbsentRunDate(); as last) {
+            <p class="help">Last daily run: {{ last }}.</p>
+          }
+        </app-card>
+
+        <app-card title="Fee due messages to parents (WhatsApp)">
+          <span cardAside class="chip" [class.on]="value().feeDueAlertEnabled">
+            <app-icon [name]="value().feeDueAlertEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().feeDueAlertEnabled ? 'On' : 'Off' }}
+          </span>
+          <p class="lead">A monthly WhatsApp message to the primary guardian about fee installments due that month.</p>
+          <details>
+            <summary>How this works</summary>
+            <p>
+              Once a month, on the day below, the primary guardian of each student with an unpaid fee installment due in that month gets one WhatsApp message with the amount still owed (earlier dues
+              included, late fee not) and the last due date of the month. Students whose only dues are older are not messaged here. Each student is messaged at most once a month.
+            </p>
+          </details>
+          <label class="switch">
+            <input type="checkbox" role="switch" formControlName="feeDueAlertEnabled" />
+            <span class="track"></span>
+            <span class="text">{{ value().feeDueAlertEnabled ? 'Fee due messages are on' : 'Fee due messages are off' }}</span>
+          </label>
+          <fieldset class="fields" [disabled]="!value().feeDueAlertEnabled">
+            <app-input
+              label="Day of the month"
+              type="number"
+              formControlName="feeDueAlertDay"
+              [errorText]="err('feeDueAlertDay')"
+              [helpText]="'1 to ' + maxFeeDueDay + '. A day that was missed is made up on the next day the system is running.'"
+            />
+            <app-input
+              label="Send time (India time)"
+              type="time"
+              formControlName="feeDueAlertSendTime"
+              [errorText]="err('feeDueAlertSendTime')"
+              helpText="24-hour clock, e.g. 10:00."
+            />
+          </fieldset>
+          @if (lastFeeDueRunMonth(); as last) {
+            <p class="help">Last monthly run: {{ last }}.</p>
+          }
+        </app-card>
+      </div>
+    </section>
+  </form>
+
+  @if (dirty()) {
+    <div class="savebar" role="region" aria-label="Save changes">
+      <span class="unsaved" role="status">
+        <app-icon name="info" [size]="16" />{{ formValid() ? 'Unsaved changes' : 'Unsaved changes. Fix the highlighted fields to save.' }}
+      </span>
+      <app-button variant="secondary" [disabled]="saving()" (click)="discard()">Discard</app-button>
+      <app-button [disabled]="!canSave()" (click)="save()">
+        <app-icon [name]="saving() ? 'loader-circle' : 'circle-check'" [size]="16" />{{ saving() ? 'Saving…' : 'Save settings' }}
       </app-button>
-      @if (dirty()) {
-        <p class="help">The preview uses your saved settings. Save your changes first to preview them.</p>
-      }
-      @if (previewError(); as problem) {
-        <p class="error" role="alert">{{ problem }}</p>
-      }
-      @if (preview(); as p) {
-        <div class="stats" role="group" aria-label="Preview of today's fee reminders">
-          <div class="stat">
-            <span class="num">{{ p.studentsToRemind }}</span>
-            <span class="label">Students would be reminded</span>
-          </div>
-          <div class="stat">
-            <span class="num ok">{{ p.withDevice }}</span>
-            <span class="label">Have the app registered</span>
-          </div>
-          <div class="stat">
-            <span class="num warn">{{ p.withoutDevice }}</span>
-            <span class="label">Do not have the app registered</span>
-          </div>
-        </div>
-        <p class="help">
-          Students without the app registered will not receive anything. Counted for {{ p.date }} with a grace period of {{ p.graceDays }}
-          {{ p.graceDays === 1 ? 'day' : 'days' }}.
-        </p>
-      }
-    </app-card>
-  </div>
+    </div>
+  }
 }

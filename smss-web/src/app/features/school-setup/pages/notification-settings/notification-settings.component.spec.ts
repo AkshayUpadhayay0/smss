@@ -2,10 +2,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { clearSessions, makeUser, seedSession } from '../../../../core/testing/auth-test-utils';
 import { FeeReminderPreview, NotificationSettings } from '../../models/notification-settings.model';
+import { SCHOOL_SETUP_ROUTES } from '../../school-setup.routes';
 import { NotificationSettingsComponent } from './notification-settings.component';
 import { environment } from '../../../../../environments/environment';
 
@@ -72,14 +74,13 @@ describe('NotificationSettingsComponent', () => {
       expect(field('feeReminderGraceDays').value).toBe('0');
     });
 
-    it('shows saved settings and starts clean: Save disabled, no unsaved badge', () => {
+    it('shows saved settings and starts clean: no save bar', () => {
       open(SAVED);
       expect(el().querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
       expect(field('feeReminderSendTime').value).toBe('10:30');
       expect(field('feeReminderGraceDays').value).toBe('3');
       expect(el().textContent).toContain('2026-11-18');
-      expect(el().querySelector('.unsaved')).toBeNull();
-      expect(button('Save settings')!.disabled).toBe(true);
+      expect(el().querySelector('.savebar')).toBeNull();
     });
 
     it('a failed load shows a clear message with Try again, and retrying loads the screen', () => {
@@ -101,7 +102,7 @@ describe('NotificationSettingsComponent', () => {
       expect(el().textContent).toContain('Only a School Admin');
       expect(el().querySelector('form')).toBeNull();
       expect(button('Try again')).toBeUndefined();
-      expect(button('Save settings')!.disabled).toBe(true);
+      expect(button('Save settings')).toBeUndefined();
       expect(toast.error).not.toHaveBeenCalled();
     });
 
@@ -178,9 +179,9 @@ describe('NotificationSettingsComponent', () => {
   });
 
   describe('saving', () => {
-    it('is disabled until something changes, then PUTs the exact request and shows a clean state', () => {
+    it('has no save bar until something changes, then PUTs the exact request and shows a clean state', () => {
       open(DEFAULTS);
-      expect(button('Save settings')!.disabled).toBe(true);
+      expect(button('Save settings')).toBeUndefined();
 
       cmp()['form'].controls.feeReminderEnabled.setValue(true);
       type('feeReminderSendTime', '10:30');
@@ -198,16 +199,15 @@ describe('NotificationSettingsComponent', () => {
       fixture.detectChanges();
 
       expect(toast.success).toHaveBeenCalledOnce();
-      expect(el().querySelector('.unsaved')).toBeNull();
-      expect(button('Save settings')!.disabled).toBe(true);
+      expect(el().querySelector('.savebar')).toBeNull();
     });
 
-    it('turning a value back to what is saved disables Save again', () => {
+    it('turning a value back to what is saved removes the save bar', () => {
       open(SAVED);
       type('feeReminderGraceDays', '4');
       expect(button('Save settings')!.disabled).toBe(false);
       type('feeReminderGraceDays', '3');
-      expect(button('Save settings')!.disabled).toBe(true);
+      expect(el().querySelector('.savebar')).toBeNull();
     });
 
     it("a failed save toasts the server's message and keeps the typed values", () => {
@@ -254,6 +254,95 @@ describe('NotificationSettingsComponent', () => {
       open(SAVED);
       type('feeReminderSendTime', good);
       expect(cmp()['form'].controls.feeReminderSendTime.valid).toBe(true);
+    });
+  });
+
+  describe('layout', () => {
+    const chips = () => [...el().querySelectorAll('.chip')].map((c) => c.textContent!.trim());
+    const fieldsets = () => [...el().querySelectorAll<HTMLFieldSetElement>('fieldset.fields')];
+    const toggle = (name: string, on: boolean) => {
+      cmp()['form'].controls[name].setValue(on);
+      fixture.detectChanges();
+    };
+
+    it('groups the cards under the two channel headings, each with its badge', () => {
+      open();
+      expect([...el().querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['App notifications (push)', 'WhatsApp messages to parents']);
+      expect([...el().querySelectorAll('.badge')].map((b) => b.textContent!.trim())).toEqual(['Push', 'WhatsApp']);
+      expect([...el().querySelectorAll('h3')].map((h) => h.textContent)).toEqual([
+        'Fee reminders', 'Preview today', 'Absence messages to parents (WhatsApp)', 'Fee due messages to parents (WhatsApp)',
+      ]);
+    });
+
+    it('keeps every stated rule behind "How this works"', () => {
+      open();
+      const details = [...el().querySelectorAll('details')].map((d) => d.textContent!.replace(/\s+/g, ' '));
+      expect(details).toHaveLength(3);
+      expect(details[0]).toContain('until the dues are paid. The message does not show the amount.');
+      expect(details[1]).toContain('approved leave for the day are skipped, and so are guardians without consent or a WhatsApp number');
+      expect(details[1]).toContain('at most once a day');
+      expect(details[2]).toContain('earlier dues included, late fee not) and the last due date of the month');
+      expect(details[2]).toContain('only dues are older are not messaged here');
+      expect(details[2]).toContain('at most once a month');
+    });
+
+    it('shows On / Off in each card header and disables a card\'s fields while it is off', () => {
+      open();
+      expect(chips()).toEqual(['Off', 'Off', 'Off']);
+      expect(fieldsets().map((f) => f.disabled)).toEqual([true, true, true]);
+      expect(field('feeReminderSendTime').matches(':disabled')).toBe(true);
+      toggle('absentAlertEnabled', true);
+      expect(chips()).toEqual(['Off', 'On', 'Off']);
+      expect(fieldsets().map((f) => f.disabled)).toEqual([true, false, true]);
+      expect(field('absentAlertSendTime').matches(':disabled')).toBe(false);
+    });
+
+    it('a bad value left in a switched-off card still blocks Save, and the bar says why', () => {
+      open(SAVED);
+      type('feeReminderGraceDays', '99');
+      toggle('feeReminderEnabled', false);
+      expect(button('Save settings')!.disabled).toBe(true);
+      expect(el().querySelector('.savebar')!.textContent).toContain('Fix the highlighted fields');
+    });
+
+    it('shows a skeleton while loading', () => {
+      fixture = TestBed.createComponent(NotificationSettingsComponent);
+      fixture.detectChanges();
+      expect(el().querySelector('[data-state="loading"] .sk')).not.toBeNull();
+      expect(el().querySelector('form')).toBeNull();
+      http.expectOne(URL).flush(env(DEFAULTS));
+    });
+  });
+
+  describe('unsaved changes', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('Discard puts the saved values back and sends nothing', () => {
+      open(SAVED);
+      type('feeReminderGraceDays', '9');
+      button('Discard')!.click();
+      fixture.detectChanges();
+      expect(field('feeReminderGraceDays').value).toBe('3');
+      expect(el().querySelector('.savebar')).toBeNull();
+    });
+
+    it('warns on leaving only while something is unsaved (route guard and browser)', () => {
+      open(SAVED);
+      const page = fixture.componentInstance;
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(unload()).toBe(false);
+      type('feeReminderGraceDays', '9');
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(unload()).toBe(true);
+    });
+
+    it('the route asks before leaving', () => {
+      const route = SCHOOL_SETUP_ROUTES.find((r) => r.path === 'school-setup/notifications')!;
+      expect(route.canDeactivate).toEqual([unsavedChangesGuard]);
     });
   });
 

@@ -1,4 +1,5 @@
 import { Route, Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import {
   EMPLOYEE_DEPARTMENT_CONFIG,
   EMPLOYEE_DESIGNATION_CONFIG,
@@ -46,6 +47,7 @@ export const SCHOOL_SETUP_ROUTES: Routes = [
   {
     path: 'school-setup/notifications',
     loadComponent: () => import('./pages/notification-settings/notification-settings.component').then((m) => m.NotificationSettingsComponent),
+    canDeactivate: [unsavedChangesGuard], // asks before leaving with unsaved changes
   },
   {
     path: 'school-setup/document-types',

@@ -26,6 +26,12 @@
     box-shadow var(--transition-fast),
     color var(--transition-fast);
 
+  // Off unless a page asks for a stronger ring (the soft global one is hidden by the primary button's own shadow).
+  &:focus-visible {
+    outline: var(--btn-focus-outline, none);
+    outline-offset: 2px;
+  }
+
   &:disabled {
     opacity: 0.55;
     cursor: not-allowed;

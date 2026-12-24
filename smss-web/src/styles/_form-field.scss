@@ -23,6 +23,7 @@ label {
 
 .control {
   display: flex;
+  max-width: var(--field-control-max-width, none); // a page can keep short values (times, small numbers) narrow; label and hint stay full width
   align-items: center;
   gap: var(--space-2);
   min-height: 40px;

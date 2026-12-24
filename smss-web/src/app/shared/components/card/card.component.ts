@@ -7,7 +7,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <section class="card">
       @if (title()) {
-        <header class="card-header"><h3>{{ title() }}</h3></header>
+        <header class="card-header">
+          <h3>{{ title() }}</h3>
+          <!-- optional: a status chip or small control at the right of the header -->
+          <ng-content select="[cardAside]" />
+        </header>
       }
       <div class="card-body" [class.no-padding]="noPadding()">
         <ng-content />

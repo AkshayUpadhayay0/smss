@@ -1,5 +1,6 @@
 :host {
   display: block;
+  --btn-focus-outline: 2px solid var(--color-primary);
 }
 
 .note {
@@ -11,36 +12,101 @@
   color: var(--color-text-muted);
 }
 
-.unsaved {
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.stack {
+.sections {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  max-width: 760px;
+  gap: var(--space-8);
+}
 
-  app-card {
-    display: block;
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+
+  h2 {
+    font-size: var(--text-lg);
   }
 }
 
-.lead {
-  margin: 0 0 var(--space-4);
+.badge,
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.badge {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-800);
+}
+
+.chip {
+  background: var(--color-status-inactive-bg);
+  color: var(--color-text);
+
+  &.on {
+    background: var(--color-status-active-bg);
+    color: var(--color-status-active-fg);
+  }
+}
+
+.section-note {
+  margin: var(--space-1) 0 var(--space-4);
+}
+
+.section-note,
+.lead,
+.help,
+details p {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lead {
+  margin: 0 0 var(--space-2);
+}
+
+details {
+  margin-bottom: var(--space-4);
+
+  p {
+    margin-top: var(--space-2);
+  }
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-primary-700);
+}
+
+summary:focus-visible,
+.switch input:focus-visible + .track {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .help {
   margin: var(--space-3) 0 0;
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
 }
 
 .error {
@@ -50,13 +116,29 @@
 }
 
 .fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  --field-control-max-width: 10rem;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-5);
-  margin-top: var(--space-5);
+  min-width: 0;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  border: 0;
+
+  app-input {
+    flex: 1 1 12rem;
+  }
+
+  // Switched off: muted through the tokens the shared input reads, so the values stay readable (no opacity).
+  &:disabled {
+    --color-text: var(--color-text-muted);
+    --color-text-disabled: var(--color-text-muted);
+    --color-surface: var(--color-surface-muted);
+  }
 }
 
 .switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
@@ -78,8 +160,7 @@
     width: 38px;
     height: 22px;
     border-radius: var(--radius-pill);
-    background: var(--color-border-strong);
-    transition: background 0.15s;
+    background: var(--color-text-muted);
 
     &::after {
       content: '';
@@ -89,9 +170,7 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: #fff;
-      box-shadow: var(--shadow-xs);
-      transition: transform 0.15s;
+      background: var(--color-surface);
     }
   }
 
@@ -102,15 +181,11 @@
       transform: translateX(16px);
     }
   }
-
-  input:focus-visible + .track {
-    box-shadow: var(--focus-ring);
-  }
 }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--space-4);
   margin-top: var(--space-5);
 }
@@ -122,23 +197,84 @@
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
+  font-size: var(--text-xs);
 
   .num {
     font-size: var(--text-2xl);
-    font-weight: var(--weight-bold, 700);
-    color: var(--color-primary);
+    font-weight: var(--weight-bold);
 
     &.ok {
-      color: var(--color-success);
-    }
-
-    &.warn {
-      color: var(--color-warning);
+      color: var(--color-status-active-fg);
     }
   }
+}
 
-  .label {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
+.savebar {
+  // one step darker than the brand violet, so white button text reaches AA
+  --color-primary: var(--color-primary-600);
+  --color-primary-hover: var(--color-primary-700);
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-topbar);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.unsaved {
+  display: inline-flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+// phone: the message takes its own line so Discard and Save stay side by side
+@media (max-width: 480px) {
+  .unsaved {
+    flex-basis: 100%;
+  }
+}
+
+.sk-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 15rem;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.sk {
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+
+  &.short {
+    width: 55%;
+  }
+}
+
+@keyframes pulse {
+  to {
+    background: var(--color-border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
   }
 }

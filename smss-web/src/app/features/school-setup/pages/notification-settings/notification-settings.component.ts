@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { HasUnsavedChanges } from '../../../../core/guards/unsaved-changes.guard';
 import { extractErrorMessage } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent } from '../../../../shared/components';
@@ -28,7 +29,8 @@ function failureMessage(e: unknown, fallback: string): string {
   styleUrl: './notification-settings.component.scss',
   templateUrl: './notification-settings.component.html',
 })
-export class NotificationSettingsComponent implements OnInit {
+export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(NotificationSettingsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -61,7 +63,7 @@ export class NotificationSettingsComponent implements OnInit {
   });
   /** The form's value and validity as signals (a computed() cannot see `form.valid` or a reset made with emitEvent: false). */
   protected readonly value = signal(this.form.getRawValue());
-  private readonly formValid = signal(true);
+  protected readonly formValid = signal(true);
   private syncForm(): void {
     this.value.set(this.form.getRawValue());
     this.formValid.set(this.form.valid);
@@ -129,6 +131,31 @@ export class NotificationSettingsComponent implements OnInit {
       { emitEvent: false },
     );
     this.syncForm();
+  }
+
+  /** Puts the form back to what the server has. */
+  protected discard(): void {
+    const s = this.saved();
+    if (s && !this.saving()) this.apply(s);
+  }
+
+  /** Read by the route's unsavedChangesGuard. */
+  hasUnsavedChanges(): boolean {
+    return this.dirty();
+  }
+
+  /** The browser's own "leave this page?" prompt (closing the tab, reloading) while something is unsaved. */
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  }
+
+  /** Tabbing must not leave the focused control hidden behind the sticky save bar. */
+  @HostListener('focusin', ['$event'])
+  protected keepFocusClearOfSaveBar(event: FocusEvent): void {
+    const bar = this.host.nativeElement.querySelector('.savebar');
+    const target = event.target as HTMLElement;
+    if (bar && !bar.contains(target) && target.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) target.scrollIntoView({ block: 'center' });
   }
 
   protected save(): void {
