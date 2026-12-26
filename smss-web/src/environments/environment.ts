@@ -4,4 +4,6 @@ export const environment = {
   /** Public origin of the marketing site (canonical URLs, sitemap, Open Graph). Set the real domain before deploying. */
   siteUrl: 'https://smss-erp.digital',
   apiUrl: 'https://api.smss-erp.digital',
+  /** Notification Settings: due-soon days, extra overdue times, day cap, absent and notice app notifications. OFF until the API sends them. */
+  parentPushSettings: false,
 };

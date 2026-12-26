@@ -43,13 +43,13 @@ export interface NotificationSettingsRequest {
   feeDueAlertDay: number;
   feeDueAlertSendTime: string;
   /** "" = no 2nd / 3rd reminder. */
-  feeReminderTime2: string;
-  feeReminderTime3: string;
-  feeDueSoonDays: number;
+  feeReminderTime2?: string;
+  feeReminderTime3?: string;
+  feeDueSoonDays?: number;
   /** 0 = no limit. */
-  feeOverdueMaxDays: number;
-  absentPushEnabled: boolean;
-  noticePushEnabled: boolean;
+  feeOverdueMaxDays?: number;
+  absentPushEnabled?: boolean;
+  noticePushEnabled?: boolean;
 }
 
 /** Mirrors FeeReminderPreviewDto: the dry run of today's reminders (it sends and writes nothing). */

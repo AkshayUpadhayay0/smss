@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { PARENT_PUSH_SETTINGS } from '../../../../core/config/parent-push';
 import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -46,11 +47,15 @@ describe('NotificationSettingsComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The build flag as this test's screen sees it (read when the component is created). */
+  let parentPush = true;
+
   beforeEach(() => {
+    parentPush = true;
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'sch2026006', roles: ['School Admin'] }) });
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(), provideRouter([]), { provide: PARENT_PUSH_SETTINGS, useFactory: () => parentPush }],
     });
     http = TestBed.inject(HttpTestingController);
     toast = TestBed.inject(ToastService);
@@ -242,6 +247,62 @@ describe('NotificationSettingsComponent', () => {
       expect(button('Save settings')!.disabled).toBe(true);
       set('absentPushEnabled', false);
       expect(button('Save settings')!.disabled).toBe(false);
+    });
+  });
+
+  describe('a time saved before the 07:00-21:00 rule', () => {
+    const OLD = { ...SAVED, feeReminderSendTime: '06:00' };
+
+    it('never blocks a save of something else', () => {
+      open(OLD);
+      type('feeReminderGraceDays', '5');
+      expect(button('Save settings')!.disabled).toBe(false);
+      button('Save settings')!.click();
+      http.expectOne(URL).flush(env({ ...OLD, feeReminderGraceDays: 5 }));
+    });
+
+    it('is refused once it is changed to another time outside the hours', () => {
+      open(OLD);
+      type('feeReminderSendTime', '06:30');
+      expect(el().textContent).toContain('between 07:00 and 21:00');
+      expect(button('Save settings')!.disabled).toBe(true);
+    });
+
+    it('is refused when the reminders are being switched on', () => {
+      open({ ...OLD, feeReminderEnabled: false });
+      cmp()['form'].controls.feeReminderEnabled.setValue(true);
+      fixture.detectChanges();
+      expect(button('Save settings')!.disabled).toBe(true);
+      expect(el().textContent).toContain('between 07:00 and 21:00');
+    });
+  });
+
+  describe('the build flag for the parent push controls', () => {
+    const NEW_CONTROLS = ['feeReminderTime2', 'feeReminderTime3', 'feeDueSoonDays', 'feeOverdueMaxDays'];
+
+    it('on: shows the new controls', () => {
+      open();
+      for (const name of NEW_CONTROLS) expect(field(name)).not.toBeNull();
+      expect(el().textContent).toContain('Absence notifications (app)');
+      expect(el().textContent).toContain('Notice notifications (app)');
+    });
+
+    it('off: hides them, keeps the old wording, and sends none of the new fields', () => {
+      parentPush = false;
+      open({ ...DEFAULTS, feeReminderTime2: '14:00' });
+      for (const name of NEW_CONTROLS) expect(field(name)).toBeNull();
+      expect(el().textContent).not.toContain('Absence notifications (app)');
+      expect(el().textContent).not.toContain('Notice notifications (app)');
+      expect(el().textContent).toContain('one push notification a day');
+      expect(el().querySelectorAll('.chip')).toHaveLength(3);
+
+      type('feeReminderSendTime', '14:00'); // the hidden second slot must not block this
+      button('Save settings')!.click();
+      const req = http.expectOne(URL);
+      expect(Object.keys(req.request.body).sort()).toEqual([
+        'absentAlertEnabled', 'absentAlertSendTime', 'feeDueAlertDay', 'feeDueAlertEnabled', 'feeDueAlertSendTime', 'feeReminderEnabled', 'feeReminderGraceDays', 'feeReminderSendTime',
+      ]);
+      req.flush(env({ ...DEFAULTS, feeReminderSendTime: '14:00' }));
     });
   });
 

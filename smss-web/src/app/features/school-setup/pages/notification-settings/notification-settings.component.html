@@ -34,19 +34,25 @@
         <h2 id="ns-app">App notifications (push)</h2>
         <span class="badge"><app-icon name="smartphone" [size]="12" />Push</span>
       </div>
-      <p class="section-note">Notifications on the school app. Fee due messages (below) are a separate monthly WhatsApp.</p>
+      <p class="section-note">
+        {{ parentPush ? 'Notifications on the school app.' : 'Fee reminders go daily, for overdue fees.' }} Fee due messages (below) are a separate monthly WhatsApp.
+      </p>
 
       <div class="grid">
         <app-card title="Fee reminders">
           <span cardAside class="chip" [class.on]="value().feeReminderEnabled">
             <app-icon [name]="value().feeReminderEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().feeReminderEnabled ? 'On' : 'Off' }}
           </span>
-          <p class="lead">Push notifications about fees that are coming due or overdue.</p>
+          <p class="lead">{{ parentPush ? 'Push notifications about fees that are coming due or overdue.' : 'A daily push notification to students with an overdue fee.' }}</p>
           <details>
             <summary>How this works</summary>
-            <p>
-              Before the due date, one notification a day, and one on the due date. After it, a reminder at each of the times below, until the dues are paid. The message does not show the amount.
-            </p>
+            @if (parentPush) {
+              <p>
+                Before the due date, one notification a day, and one on the due date. After it, a reminder at each of the times below, until the dues are paid. The message does not show the amount.
+              </p>
+            } @else {
+              <p>Students with an overdue fee get one push notification a day on the school app, until the dues are paid. The message does not show the amount.</p>
+            }
           </details>
           <label class="switch">
             <input type="checkbox" role="switch" formControlName="feeReminderEnabled" />
@@ -59,45 +65,53 @@
               type="time"
               formControlName="feeReminderSendTime"
               [errorText]="err('feeReminderSendTime')"
-              helpText="07:00 to 21:00. Due-soon and overdue reminders go out at or shortly after this time."
+              [helpText]="
+                parentPush
+                  ? '07:00 to 21:00. Due-soon and overdue reminders go out at or shortly after this time.'
+                  : '07:00 to 21:00. The reminder goes out once a day, at or shortly after this time.'
+              "
             />
-            <app-input
-              label="Second overdue time"
-              type="time"
-              formControlName="feeReminderTime2"
-              [errorText]="err('feeReminderTime2')"
-              helpText="Overdue fees only. Leave empty for none."
-            />
-            <app-input
-              label="Third overdue time"
-              type="time"
-              formControlName="feeReminderTime3"
-              [errorText]="err('feeReminderTime3')"
-              helpText="Overdue fees only. Leave empty for none."
-            />
-            <app-input
-              label="Due soon (days before)"
-              type="number"
-              formControlName="feeDueSoonDays"
-              [errorText]="err('feeDueSoonDays')"
-              [helpText]="'0 to ' + maxDueSoon + '. 0 turns due-soon reminders off.'"
-            />
+            @if (parentPush) {
+              <app-input
+                label="Second overdue time"
+                type="time"
+                formControlName="feeReminderTime2"
+                [errorText]="err('feeReminderTime2')"
+                helpText="Overdue fees only. Leave empty for none."
+              />
+              <app-input
+                label="Third overdue time"
+                type="time"
+                formControlName="feeReminderTime3"
+                [errorText]="err('feeReminderTime3')"
+                helpText="Overdue fees only. Leave empty for none."
+              />
+              <app-input
+                label="Due soon (days before)"
+                type="number"
+                formControlName="feeDueSoonDays"
+                [errorText]="err('feeDueSoonDays')"
+                [helpText]="'0 to ' + maxDueSoon + '. 0 turns due-soon reminders off.'"
+              />
+            }
             <app-input
               label="Grace period (days)"
               type="number"
               formControlName="feeReminderGraceDays"
               [errorText]="err('feeReminderGraceDays')"
-              [helpText]="'0 to ' + maxGrace + '. Overdue reminders start this many days after the due date.'"
+              [helpText]="'0 to ' + maxGrace + (parentPush ? '. Overdue reminders' : '. Reminders') + ' start this many days after the due date.'"
             />
-            <app-input
-              label="Stop overdue reminders after (days)"
-              type="number"
-              formControlName="feeOverdueMaxDays"
-              [errorText]="err('feeOverdueMaxDays')"
-              [helpText]="'Counted from the latest missed due date, 1 to ' + maxOverdue + '. Leave empty for no limit.'"
-            />
+            @if (parentPush) {
+              <app-input
+                label="Stop overdue reminders after (days)"
+                type="number"
+                formControlName="feeOverdueMaxDays"
+                [errorText]="err('feeOverdueMaxDays')"
+                [helpText]="'Counted from the latest missed due date, 1 to ' + maxOverdue + '. Leave empty for no limit.'"
+              />
+            }
           </fieldset>
-          @if (form.hasError('sameTimes')) {
+          @if (parentPush && form.hasError('sameTimes')) {
             <p class="error" role="alert">The reminder times must all be different.</p>
           }
           @if (lastRunDate(); as last) {
@@ -138,30 +152,32 @@
           }
         </app-card>
 
-        <app-card title="Absence notifications (app)">
-          <span cardAside class="chip" [class.on]="value().absentPushEnabled">
-            <app-icon [name]="value().absentPushEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().absentPushEnabled ? 'On' : 'Off' }}
-          </span>
-          <p class="lead">A push notification to the primary guardian when a student is marked absent.</p>
-          <label class="switch">
-            <input type="checkbox" role="switch" formControlName="absentPushEnabled" />
-            <span class="track"></span>
-            <span class="text">{{ value().absentPushEnabled ? 'Absence notifications are on' : 'Absence notifications are off' }}</span>
-          </label>
-          <p class="help">Sent after the absence send time set in the WhatsApp absence card below. WhatsApp does not need to be on.</p>
-        </app-card>
+        @if (parentPush) {
+          <app-card title="Absence notifications (app)">
+            <span cardAside class="chip" [class.on]="value().absentPushEnabled">
+              <app-icon [name]="value().absentPushEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().absentPushEnabled ? 'On' : 'Off' }}
+            </span>
+            <p class="lead">A push notification to the primary guardian when a student is marked absent.</p>
+            <label class="switch">
+              <input type="checkbox" role="switch" formControlName="absentPushEnabled" />
+              <span class="track"></span>
+              <span class="text">{{ value().absentPushEnabled ? 'Absence notifications are on' : 'Absence notifications are off' }}</span>
+            </label>
+            <p class="help">Sent after the absence send time set in the WhatsApp absence card below. WhatsApp does not need to be on.</p>
+          </app-card>
 
-        <app-card title="Notice notifications (app)">
-          <span cardAside class="chip" [class.on]="value().noticePushEnabled">
-            <app-icon [name]="value().noticePushEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().noticePushEnabled ? 'On' : 'Off' }}
-          </span>
-          <p class="lead">A push notification with the notice title when a school notice is published. Editing a notice does not send it again.</p>
-          <label class="switch">
-            <input type="checkbox" role="switch" formControlName="noticePushEnabled" />
-            <span class="track"></span>
-            <span class="text">{{ value().noticePushEnabled ? 'Notice notifications are on' : 'Notice notifications are off' }}</span>
-          </label>
-        </app-card>
+          <app-card title="Notice notifications (app)">
+            <span cardAside class="chip" [class.on]="value().noticePushEnabled">
+              <app-icon [name]="value().noticePushEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().noticePushEnabled ? 'On' : 'Off' }}
+            </span>
+            <p class="lead">A push notification with the notice title when a school notice is published. Editing a notice does not send it again.</p>
+            <label class="switch">
+              <input type="checkbox" role="switch" formControlName="noticePushEnabled" />
+              <span class="track"></span>
+              <span class="text">{{ value().noticePushEnabled ? 'Notice notifications are on' : 'Notice notifications are off' }}</span>
+            </label>
+          </app-card>
+        }
       </div>
     </section>
 
@@ -170,7 +186,7 @@
         <h2 id="ns-whatsapp">WhatsApp messages to parents</h2>
         <span class="badge"><app-icon name="send" [size]="12" />WhatsApp</span>
       </div>
-      <p class="section-note">Fee due messages go monthly, for installments due that month. Fee reminders (above) are app notifications.</p>
+      <p class="section-note">Fee due messages go monthly, for installments due that month. Fee reminders (above) are {{ parentPush ? 'app notifications' : 'a daily push for overdue fees' }}.</p>
 
       <div class="grid">
         <app-card title="Absence messages to parents (WhatsApp)">
@@ -190,7 +206,7 @@
             <span class="track"></span>
             <span class="text">{{ value().absentAlertEnabled ? 'Absence messages are on' : 'Absence messages are off' }}</span>
           </label>
-          <fieldset class="fields" [disabled]="!value().absentAlertEnabled && !value().absentPushEnabled">
+          <fieldset class="fields" [disabled]="!value().absentAlertEnabled && !(parentPush && value().absentPushEnabled)">
             <app-input
               label="Send time (India time)"
               type="time"

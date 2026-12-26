@@ -4,4 +4,5 @@ export const environment = {
   /** Public origin of the marketing site (canonical URLs, sitemap, Open Graph). Set the real domain before deploying. */
   siteUrl: 'http://localhost:4200',
   apiUrl: 'https://localhost:7037',
+  parentPushSettings: true,
 };
