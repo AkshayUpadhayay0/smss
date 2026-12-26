@@ -30,7 +30,7 @@ namespace smss_api_service_layer.service
             return facts == null ? Array.Empty<string>() : Tiers(facts);
         }
 
-        private static List<string> Tiers(NoticeAudienceFacts f)
+        internal static List<string> Tiers(NoticeAudienceFacts f)
         {
             var tiers = new List<string> { NoticeAudiences.All };
             // staff: the School Admin's school-id login, or an employee with an Active record and at least one Active role (Teacher, Accountant, Admission Staff, Principal, ...)
@@ -54,6 +54,7 @@ namespace smss_api_service_layer.service
 
                 var now = DateTime.UtcNow;
                 var entity = new TbNotice { SchoolId = schoolId, Title = title!, Body = body!, Audience = audience!, CreatedBy = caller.UserId, PublishedAt = now, StatusId = activeId.Value, CreatedAt = now, UpdatedAt = now };
+                if (await _repo.IsNoticePushOnAsync(schoolId, ct)) entity.PushRequestedAt = now;
                 await _repo.AddAsync(entity, ct);
                 await _repo.SaveChangesAsync(ct);
                 return await ReplyAsync(schoolId, entity.NoticeId, caller.UserId, 201, "Notice published.", ct);

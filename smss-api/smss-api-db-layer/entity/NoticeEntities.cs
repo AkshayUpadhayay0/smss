@@ -21,6 +21,8 @@ namespace smss_api_db_layer.entity
         [Column("status_id")] public int StatusId { get; set; }
         [Column("created_at")] public DateTime CreatedAt { get; set; }
         [Column("updated_at")] public DateTime UpdatedAt { get; set; }
+        /// <summary>Set once, at publishing, when the school's notice app notifications are on; cleared by the push job when it has taken the notice. Edits never set it.</summary>
+        [Column("push_requested_at")] public DateTime? PushRequestedAt { get; set; }
     }
 
     /// <summary>That a user has opened a notice (one row per notice per user).</summary>

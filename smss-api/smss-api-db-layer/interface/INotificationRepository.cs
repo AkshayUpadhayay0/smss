@@ -6,6 +6,7 @@ namespace smss_api_db_layer.@interface
     public record ParentRecipient(string StudentId, string FirstName, long UserId);
     /// <summary>One combined message for one parent: the children it speaks about are kept for the log.</summary>
     public record ParentPush(long UserId, string Title, string Body, string[] StudentIds);
+    public record NoticeToPush(long NoticeId, string SchoolId, string Title, string Audience);
     public record ActiveDevice(long UserId, long DeviceId, string Token);
 
     /// <summary>
@@ -50,6 +51,19 @@ namespace smss_api_db_layer.@interface
         Task<List<ParentRecipient>> GetAbsentRecipientsAsync(string schoolId, DateOnly date, string guardianUserType, CancellationToken ct);
         /// <summary>One PENDING row per student for the day; a row that already exists (unique student + type + day) is left alone.</summary>
         Task<int> CreateStudentLogRowsAsync(string schoolId, DateOnly date, string type, string title, IReadOnlyCollection<(ParentRecipient Student, string Body)> rows, CancellationToken ct);
+
+        // notice notifications
+        /// <summary>Notices marked for push since the given instant, still Active, of Active schools that have notice app notifications on. Oldest first.</summary>
+        Task<List<NoticeToPush>> GetNoticesToPushAsync(DateTime requestedSinceUtc, CancellationToken ct);
+        /// <summary>Every Active user of the school with a registered device, with what decides their notice audience (the facts the in-app notice list uses).</summary>
+        Task<List<(long UserId, NoticeAudienceFacts Facts)>> GetDeviceUserAudienceAsync(string schoolId, CancellationToken ct);
+        /// <summary>One PENDING row per user for the notice (never a second one), then the notice's push mark is cleared.</summary>
+        Task CreateNoticeLogRowsAsync(string schoolId, long noticeId, DateOnly date, string type, string title, string body, IReadOnlyCollection<long> userIds, CancellationToken ct);
+        /// <summary>Which of these notices are still Active (a deleted one is not retried).</summary>
+        Task<List<long>> GetActiveNoticeIdsAsync(string schoolId, IReadOnlyCollection<long> noticeIds, CancellationToken ct);
+
+        /// <summary>Schools that have the notice switch on and a notice row of the day still to send (a retry, or a dry run now being sent for real).</summary>
+        Task<List<string>> GetSchoolsWithOpenNoticeRowsAsync(DateOnly date, short maxAttempts, bool includeDryRun, CancellationToken ct);
 
         // admin reads
         Task<bool> StudentBelongsToSchoolAsync(string schoolId, string studentId, CancellationToken ct);

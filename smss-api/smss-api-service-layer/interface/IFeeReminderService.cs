@@ -25,6 +25,12 @@ namespace smss_api_service_layer.@interface
         Task<FeeReminderTickResult> RunTickAsync(CancellationToken ct);
     }
 
+    public interface INoticePushService
+    {
+        /// <summary>One tick: takes newly published notices of schools with the switch on and sends each once to its audience's devices. Nothing at night.</summary>
+        Task<FeeReminderTickResult> RunTickAsync(CancellationToken ct);
+    }
+
     public interface IFeeReminderService
     {
         /// <summary>

@@ -30,6 +30,9 @@ namespace smss_api_db_layer.repository
             return new NoticeAudienceFacts(user.UserType, employee, roleCodes.Count > 0, student, roleCodes);
         }
 
+        public Task<bool> IsNoticePushOnAsync(string schoolId, CancellationToken ct) =>
+            _db.SchoolNotificationSettings.AsNoTracking().AnyAsync(s => s.SchoolId == schoolId && s.NoticePushEnabled, ct);
+
         public async Task AddAsync(TbNotice notice, CancellationToken ct) => await _db.Notices.AddAsync(notice, ct);
 
         public Task<TbNotice?> GetActiveForUpdateAsync(string schoolId, long noticeId, int activeStatusId, CancellationToken ct) =>

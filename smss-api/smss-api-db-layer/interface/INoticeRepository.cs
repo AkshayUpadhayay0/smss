@@ -20,6 +20,8 @@ namespace smss_api_db_layer.@interface
         Task<NoticeAudienceFacts?> GetAudienceFactsAsync(string schoolId, long userId, int activeStatusId, CancellationToken ct);
 
         Task AddAsync(TbNotice notice, CancellationToken ct);
+        /// <summary>Whether the school has app notifications for notices switched on.</summary>
+        Task<bool> IsNoticePushOnAsync(string schoolId, CancellationToken ct);
         Task<TbNotice?> GetActiveForUpdateAsync(string schoolId, long noticeId, int activeStatusId, CancellationToken ct);
         Task<NoticeRow?> GetRowAsync(string schoolId, long noticeId, long readerUserId, CancellationToken ct);
         Task<List<NoticeRow>> ListAsync(string schoolId, long readerUserId, NoticeFilter filter, int activeStatusId, CancellationToken ct);

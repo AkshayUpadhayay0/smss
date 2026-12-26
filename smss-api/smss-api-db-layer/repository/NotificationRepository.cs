@@ -163,7 +163,7 @@ namespace smss_api_db_layer.repository
             _db.PushNotificationLog
                 .Where(l => l.SchoolId == schoolId && l.NotifyDate == date && l.NotificationType == type
                             && (l.Status == "PENDING" || (l.Status == "FAILED" && l.AttemptCount < maxAttempts) || (includeDryRun && l.Status == "DRY_RUN"))
-                            && !_db.PushNotificationLog.Any(n => n.SchoolId == schoolId && n.NotifyDate == date && n.NotificationType == type && n.UserId == l.UserId && n.NotificationId > l.NotificationId))
+                            && (l.NoticeId != null || !_db.PushNotificationLog.Any(n => n.SchoolId == schoolId && n.NotifyDate == date && n.NotificationType == type && n.UserId == l.UserId && n.NotificationId > l.NotificationId)))
                 .OrderBy(l => l.NotificationId).ToListAsync(ct);
 
         // ---- absence notifications ----
@@ -213,6 +213,72 @@ namespace smss_api_db_layer.repository
                 FROM unnest({studentIds}::varchar[], {userIds}::bigint[], {bodies}::varchar[]) AS x(student_id, user_id, body)
                 ON CONFLICT (student_id, notification_type, notify_date) DO NOTHING", ct);
         }
+
+        // ---- notice notifications ----
+        public async Task<List<NoticeToPush>> GetNoticesToPushAsync(DateTime requestedSinceUtc, CancellationToken ct)
+        {
+            var activeId = await ActiveStatusIdAsync(ct);
+            if (activeId == null) return new();
+            var rows = await (from n in _db.Notices.AsNoTracking()
+                              join s in _db.SchoolNotificationSettings.AsNoTracking() on n.SchoolId equals s.SchoolId
+                              join sc in _db.Schools.AsNoTracking() on n.SchoolId equals sc.SchoolId
+                              where n.PushRequestedAt != null && n.PushRequestedAt >= requestedSinceUtc && n.StatusId == activeId && s.NoticePushEnabled && sc.SchoolStatusId == activeId
+                              orderby n.NoticeId
+                              select new { n.NoticeId, n.SchoolId, n.Title, n.Audience }).ToListAsync(ct);
+            return rows.Select(r => new NoticeToPush(r.NoticeId, r.SchoolId, r.Title, r.Audience)).ToList();
+        }
+
+        public async Task<List<(long UserId, NoticeAudienceFacts Facts)>> GetDeviceUserAudienceAsync(string schoolId, CancellationToken ct)
+        {
+            var activeId = await ActiveStatusIdAsync(ct);
+            if (activeId == null) return new();
+            var users = await _db.Users.AsNoTracking()
+                .Where(u => u.SchoolId == schoolId && u.StatusId == activeId && _db.UserDevices.Any(d => d.SchoolId == schoolId && d.IsActive && d.UserId == u.UserId))
+                .Select(u => new
+                {
+                    u.UserId, u.UserType,
+                    Employee = _db.Employees.Any(e => e.SchoolId == schoolId && e.EmployeeId == u.OrgUserId && e.StatusId == activeId),
+                    Student = _db.Students.Any(s => s.SchoolId == schoolId && s.StudentId == u.OrgUserId && s.StatusId == activeId)
+                }).ToListAsync(ct);
+            var ids = users.Select(u => (long)u.UserId).ToArray();
+            var roles = await (from ur in _db.UserRoles.AsNoTracking()
+                               join r in _db.LutRoles.AsNoTracking() on ur.RoleId equals r.RoleId
+                               where ids.Contains(ur.UserId) && r.StatusId == activeId
+                               select new { ur.UserId, r.RoleCode }).ToListAsync(ct);
+            var byUser = roles.ToLookup(r => (long)r.UserId, r => r.RoleCode);
+            return users.Select(u =>
+            {
+                var codes = byUser[u.UserId].ToList();
+                return ((long)u.UserId, new NoticeAudienceFacts(u.UserType, u.Employee, codes.Count > 0, u.Student, codes));
+            }).ToList();
+        }
+
+        public async Task CreateNoticeLogRowsAsync(string schoolId, long noticeId, DateOnly date, string type, string title, string body, IReadOnlyCollection<long> userIds, CancellationToken ct)
+        {
+            if (userIds.Count > 0)
+            {
+                var ids = userIds.ToArray();
+                await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                    INSERT INTO public.tb_push_notification_log (school_id, user_id, notice_id, notification_type, notify_date, title, body, status)
+                    SELECT {schoolId}, x, {noticeId}, {type}, {date}, {title}, {body}, 'PENDING' FROM unnest({ids}::bigint[]) AS x
+                    ON CONFLICT (notice_id, user_id) WHERE notice_id IS NOT NULL DO NOTHING", ct);
+            }
+            await _db.Database.ExecuteSqlInterpolatedAsync($"UPDATE public.tb_notices SET push_requested_at = NULL WHERE notice_id = {noticeId} AND school_id = {schoolId}", ct);
+        }
+
+        public async Task<List<long>> GetActiveNoticeIdsAsync(string schoolId, IReadOnlyCollection<long> noticeIds, CancellationToken ct)
+        {
+            var activeId = await ActiveStatusIdAsync(ct);
+            var ids = noticeIds.ToArray();
+            return await _db.Notices.AsNoTracking().Where(n => n.SchoolId == schoolId && ids.Contains(n.NoticeId) && n.StatusId == activeId).Select(n => n.NoticeId).ToListAsync(ct);
+        }
+
+        public Task<List<string>> GetSchoolsWithOpenNoticeRowsAsync(DateOnly date, short maxAttempts, bool includeDryRun, CancellationToken ct) =>
+            _db.PushNotificationLog.AsNoTracking()
+                .Where(l => l.NotifyDate == date && l.NoticeId != null
+                            && (l.Status == "PENDING" || (l.Status == "FAILED" && l.AttemptCount < maxAttempts) || (includeDryRun && l.Status == "DRY_RUN"))
+                            && _db.SchoolNotificationSettings.Any(s => s.SchoolId == l.SchoolId && s.NoticePushEnabled))
+                .Select(l => l.SchoolId).Distinct().ToListAsync(ct);
 
         // ---- admin reads ----
         public Task<bool> StudentBelongsToSchoolAsync(string schoolId, string studentId, CancellationToken ct) =>

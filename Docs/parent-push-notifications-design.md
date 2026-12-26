@@ -55,3 +55,14 @@ Absence push to the primary guardian, run by the same background job as the fee 
 - One message per absent child (not combined across siblings): attendance for siblings is often marked at different times.
 - The absence time is shared with the WhatsApp absence card; a value outside 07:00 to 21:00 is moved inside it.
 - A mark corrected to present before a retry is not sent. A message already delivered is not withdrawn.
+
+## 9. Stage 5 as built (26 Dec 2026, scratch databases only)
+
+Notice push (`notice_push_enabled`, off by default). `tb_notices.push_requested_at` is set at publishing only when the switch is on; the job takes the notice once and clears it.
+
+- Message: "New notice", with the notice title as the text. The body of the notice is never sent.
+- Audience: the in-app rule (`NoticeService.Tiers`), limited to users with a registered device. Someone who registers a phone later does not get older notices.
+- Published between 21:10 and 07:00: sent at 07:00. A notice not taken within 48 hours is dropped.
+- An edit never re-sends. A notice deleted before sending, or before a retry, is not sent.
+
+**Deploy:** this build reads `push_requested_at` in every notice query, so script 43 must be run before the API starts, or the notice screens fail.

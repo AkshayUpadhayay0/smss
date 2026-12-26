@@ -3,7 +3,7 @@ using smss_api_service_layer.@interface;
 namespace smss_api.Helpers
 {
     /// <summary>
-    /// The push job (fee reminders, then absence notifications): wakes every 5 minutes and asks <see cref="IFeeReminderService"/> what is due (after a school's send time, not yet run today).
+    /// The push job (fee reminders, then absence and notice notifications): wakes every 5 minutes and asks <see cref="IFeeReminderService"/> what is due (after a school's send time, not yet run today).
     /// An in-process BackgroundService, not a scheduler framework (project decision: Docs/push-notification-design.md section 1). Nothing in here can stop the API:
     /// every tick is wrapped, so missing credentials, a database that is not migrated yet or a Firebase outage only produce a log line.
     /// </summary>
@@ -41,6 +41,21 @@ namespace smss_api.Helpers
         {
             await FeeTickAsync(ct);
             await AbsentTickAsync(ct);
+            await NoticeTickAsync(ct);
+        }
+
+        private async Task NoticeTickAsync(CancellationToken ct)
+        {
+            try
+            {
+                using var scope = _scopes.CreateScope();
+                if (scope.ServiceProvider.GetService<INoticePushService>() is { } notices) await notices.RunTickAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Notice notification tick failed; it will be tried again at the next tick");
+            }
         }
 
         private async Task AbsentTickAsync(CancellationToken ct)

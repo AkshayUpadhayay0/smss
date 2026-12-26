@@ -567,6 +567,87 @@ namespace smss_api_tests
 
         private static string? LogStatus2(TaxDb db, string student) => db.Scalar<string?>($"select status from tb_push_notification_log where student_id = '{student}'");
 
+        // ------------------------------------------------------------------ notice notifications
+
+        private static void NoticesOn(TaxDb db, bool on = true) =>
+            db.Exec($"insert into tb_school_notification_settings (school_id, notice_push_enabled) values ('{SchoolA}', {on}) on conflict (school_id) do update set notice_push_enabled = {on}");
+
+        private static smss_api_service_layer.service.NoticeService Notices(TaxDb db) =>
+            new(new NoticeRepository(db.Ctx()), NullLogger<smss_api_service_layer.service.NoticeService>.Instance);
+
+        private static async Task<long> Publish(TaxDb db, string title, string audience = "STUDENTS_GUARDIANS")
+        {
+            var r = await Notices(db).CreateAsync(SchoolA, new NoticeCaller(TaxDb.UserA, true, true), new SaveNoticeRequest { Title = title, Body = "secret body", Audience = audience }, default);
+            Assert.True(r.Status, r.Message);
+            return r.Data!.NoticeId;
+        }
+
+        private static async Task<FakeFcm> NoticeTick(TaxDb db, DateTime utc, FakeFcm? fcm = null)
+        {
+            fcm ??= new FakeFcm();
+            await new NoticePushService(new NotificationRepository(db.Ctx()), fcm, new At(utc), Options.Create(new FirebaseOptions { DryRun = false }), NullLogger<NoticePushService>.Instance).RunTickAsync(default);
+            return fcm;
+        }
+
+        private sealed class At : TimeProvider
+        {
+            private readonly DateTime _utc;
+            public At(DateTime utc) => _utc = utc;
+            public override DateTimeOffset GetUtcNow() => new(_utc, TimeSpan.Zero);
+        }
+
+        /// <summary>Noon India time today: a notice is stamped with the real clock when it is published.</summary>
+        private static DateTime Noon() => smss_api_service_layer.helper.SchoolClock.StartOfDayUtc(smss_api_service_layer.helper.SchoolClock.Today()).AddHours(12);
+
+        [DbFact]
+        public async Task Notice_GoesOnceToItsAudienceWithTheTitleOnly_AndAnEditNeverResends()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            NoticesOn(db);
+            await Register(db, s[0].User, "tok-parent");
+            var id = await Publish(db, "School closed on Friday");
+
+            var m = Assert.Single((await NoticeTick(db, Noon())).Sent);
+            Assert.Equal(("tok-parent", "New notice", "School closed on Friday", "NOTICE"), (m.Token, m.Title, m.Body, m.DataType));
+            Assert.Empty((await NoticeTick(db, Noon().AddMinutes(5))).Sent);
+            var edit = await Notices(db).UpdateAsync(SchoolA, new NoticeCaller(TaxDb.UserA, true, true), id, new SaveNoticeRequest { Title = "Changed", Body = "b", Audience = "ALL" }, default);
+            Assert.True(edit.Status, edit.Message);
+            Assert.Empty((await NoticeTick(db, Noon().AddMinutes(10))).Sent);
+        }
+
+        [DbFact]
+        public async Task Notice_StaffOnlyNeverReachesParents_AndTwoNoticesBothArrive()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            NoticesOn(db);
+            await Register(db, s[0].User, "tok-parent");
+            await Publish(db, "Staff meeting", "STAFF");
+            await Publish(db, "One", "ALL");
+            await Publish(db, "Two");
+
+            Assert.Equal(new[] { "One", "Two" }, (await NoticeTick(db, Noon())).Sent.Select(m => m.Body).Order().ToArray());
+        }
+
+        [DbFact]
+        public async Task Notice_AtNightItWaitsForSeven_DeletedOrPublishedWithTheSwitchOffIsNeverSent()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            NoticesOn(db, false);
+            await Register(db, s[0].User, "tok-parent");
+            await Publish(db, "Old");                                  // switch off: never sent, even once it is on
+            NoticesOn(db);
+            var gone = await Publish(db, "Gone");
+            Assert.True((await Notices(db).DeleteAsync(SchoolA, new NoticeCaller(TaxDb.UserA, true, true), gone, default)).Status);
+            await Publish(db, "Kept");
+            var night = smss_api_service_layer.helper.SchoolClock.StartOfDayUtc(smss_api_service_layer.helper.SchoolClock.Today()).AddHours(23);
+
+            Assert.Empty((await NoticeTick(db, night)).Sent);
+            Assert.Equal("Kept", Assert.Single((await NoticeTick(db, night.AddHours(8))).Sent).Body);   // 07:00 the next morning
+        }
+
         // ------------------------------------------------------------------ devices and send results
 
         [DbFact]

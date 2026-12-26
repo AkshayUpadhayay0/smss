@@ -235,6 +235,7 @@ builder.Services.AddScoped<INotificationLogService, NotificationLogService>();
 builder.Services.AddSingleton<IFcmSender, FcmSender>();
 builder.Services.AddScoped<IFeeReminderService, FeeReminderService>();
 builder.Services.AddScoped<IAbsentPushService, AbsentPushService>();
+builder.Services.AddScoped<INoticePushService, NoticePushService>();
 builder.Services.AddHostedService<smss_api.Helpers.FeeReminderHostedService>();
 
 // Parent notices: automatic WhatsApp messages to a student's PRIMARY guardian (absence today; more kinds follow). OFF by default twice: ParentNotices:Enabled is false, and each school switches each notice on itself.

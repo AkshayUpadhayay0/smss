@@ -65,6 +65,11 @@ namespace smss_api_tests
             public void ClearTracking() { }
 
             // not used by the fee job
+            public Task<List<NoticeToPush>> GetNoticesToPushAsync(DateTime requestedSinceUtc, CancellationToken ct) => throw new NotSupportedException();
+            public Task<List<(long UserId, NoticeAudienceFacts Facts)>> GetDeviceUserAudienceAsync(string schoolId, CancellationToken ct) => throw new NotSupportedException();
+            public Task CreateNoticeLogRowsAsync(string schoolId, long noticeId, DateOnly date, string type, string title, string body, IReadOnlyCollection<long> userIds, CancellationToken ct) => throw new NotSupportedException();
+            public Task<List<long>> GetActiveNoticeIdsAsync(string schoolId, IReadOnlyCollection<long> noticeIds, CancellationToken ct) => throw new NotSupportedException();
+            public Task<List<string>> GetSchoolsWithOpenNoticeRowsAsync(DateOnly date, short maxAttempts, bool includeDryRun, CancellationToken ct) => throw new NotSupportedException();
             public Task<List<TbSchoolNotificationSettings>> GetAbsentPushSettingsAsync(CancellationToken ct) => throw new NotSupportedException();
             public Task<List<ParentRecipient>> GetAbsentRecipientsAsync(string schoolId, DateOnly date, string guardianUserType, CancellationToken ct) => throw new NotSupportedException();
             public Task<int> CreateStudentLogRowsAsync(string schoolId, DateOnly date, string type, string title, IReadOnlyCollection<(ParentRecipient Student, string Body)> rows, CancellationToken ct) => throw new NotSupportedException();

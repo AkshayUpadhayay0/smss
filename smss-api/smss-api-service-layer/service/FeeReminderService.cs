@@ -13,6 +13,8 @@ namespace smss_api_service_layer.service
         public const string FeeReminder = "FEE_REMINDER";
         /// <summary>One absence notification, per student and day.</summary>
         public const string Absent = "ABSENT";
+        /// <summary>One published notice, per user.</summary>
+        public const string Notice = "NOTICE";
         /// <summary>The data payload of a message: what the most urgent thing in it is.</summary>
         public const string FeeOverdue = "FEE_OVERDUE", FeeDue = "FEE_DUE";
     }
