@@ -3,11 +3,13 @@
 -- Safe to re-run (a second run changes nothing). One transaction: if anything raises, nothing was changed.
 -- BACK UP FIRST:  pg_dump -Fc -h <host> -U <user> -d <db> -f smss-before-push-parents.dump
 --
--- ADDITIVE ONLY. No existing column, constraint, index or row is changed, so the API build that is already deployed keeps working.
+-- ADDITIVE ONLY. No existing column, constraint or index is changed, and the only rows touched are the new fee_due_soon_days column of schools with reminders on,
+-- so the API build that is already deployed keeps working.
 --   tb_school_notification_settings
 --     fee_reminder_time_2, fee_reminder_time_3   time      NULL (empty = no 2nd / 3rd reminder). NO database default ON PURPOSE: every existing school
 --                                                          keeps one reminder a day; the new API gives a school saving its FIRST settings 14:00 and 18:00.
---     fee_due_soon_days       smallint NOT NULL DEFAULT 4  (0 = no "due soon" message; CHECK 0..30)
+--     fee_due_soon_days       smallint NOT NULL DEFAULT 4  (0 = no "due soon" message; CHECK 0..30). Schools that ALREADY have fee reminders switched on
+--                                                          are set to 0 by the first run, so nobody starts getting a new kind of message unasked.
 --     fee_overdue_max_days    smallint NULL                (empty = no cap; CHECK 1..365)
 --     last_fee_reminder_slot  smallint NULL                (CHECK 1..3)
 --     absent_push_enabled, notice_push_enabled  boolean NOT NULL DEFAULT false (off)
@@ -56,6 +58,10 @@ ALTER TABLE public.tb_school_notification_settings ADD COLUMN IF NOT EXISTS last
 ALTER TABLE public.tb_school_notification_settings ADD COLUMN IF NOT EXISTS absent_push_enabled    boolean  NOT NULL DEFAULT false;
 ALTER TABLE public.tb_school_notification_settings ADD COLUMN IF NOT EXISTS notice_push_enabled    boolean  NOT NULL DEFAULT false;
 
+-- first run only: a school that later chooses a number of days keeps it when the script is run again
+UPDATE public.tb_school_notification_settings SET fee_due_soon_days = 0
+    WHERE fee_reminder_enabled AND (SELECT migrating FROM _pp_state);
+
 DO $ck$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_tb_school_notif_due_soon') THEN
@@ -96,6 +102,9 @@ BEGIN
     IF (SELECT migrating FROM _pp_state) AND EXISTS (SELECT 1 FROM public.tb_school_notification_settings
             WHERE fee_reminder_time_2 IS NOT NULL OR fee_reminder_time_3 IS NOT NULL OR absent_push_enabled OR notice_push_enabled) THEN
         RAISE EXCEPTION 'POST-CHECK FAILED: an existing school got an extra reminder time or a push switched on.';
+    END IF;
+    IF (SELECT migrating FROM _pp_state) AND EXISTS (SELECT 1 FROM public.tb_school_notification_settings WHERE fee_reminder_enabled AND fee_due_soon_days <> 0) THEN
+        RAISE EXCEPTION 'POST-CHECK FAILED: a school with reminders already on would start getting due-soon messages.';
     END IF;
 END
 $post$;
