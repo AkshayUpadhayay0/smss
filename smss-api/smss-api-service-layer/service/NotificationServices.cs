@@ -122,13 +122,23 @@ namespace smss_api_service_layer.service
                 // checked against what will be stored: a field left out of the request keeps the school's value
                 var second = request.FeeReminderTime2 == null ? row.FeeReminderTime2 : time2;
                 var third = request.FeeReminderTime3 == null ? row.FeeReminderTime3 : time3;
-                var slots = new[] { sendTime, second, third }.Where(t => t != null).Select(t => t!.Value).ToList();
-                if (slots.Any(t => !NotificationRules.InPushHours(t)))
+                // a slot this caller never mentioned (a default, or an older screen's blind spot) must not block its choice of first time: it gives way
+                if (request.FeeReminderTime2 == null && second == sendTime) second = null;
+                if (request.FeeReminderTime3 == null && third == sendTime) third = null;
+
+                // The time rules apply to a time that is being CHANGED, or whose feature is being SWITCHED ON. A value saved before the rules existed
+                // never blocks a save of something else.
+                var remindersSwitchedOn = request.FeeReminderEnabled && !row.FeeReminderEnabled;
+                var slots = new (TimeOnly? Next, TimeOnly? Stored)[] { (sendTime, row.FeeReminderSendTime), (second, row.FeeReminderTime2), (third, row.FeeReminderTime3) };
+                if (slots.Any(s => s.Next is { } t && (remindersSwitchedOn || s.Next != s.Stored) && !NotificationRules.InPushHours(t)))
                     return Reply<NotificationSettingsDto>(400, "Reminder times must be between 07:00 and 21:00.", null);
-                if (slots.Distinct().Count() != slots.Count)
+                var times = slots.Where(s => s.Next != null).Select(s => s.Next!.Value).ToList();
+                if ((remindersSwitchedOn || slots.Any(s => s.Next != s.Stored)) && times.Distinct().Count() != times.Count)
                     return Reply<NotificationSettingsDto>(400, "The reminder times must all be different.", null);
+
                 var absentAt = request.AbsentAlertSendTime != null ? absentTime : row.AbsentAlertSendTime;
-                if ((request.AbsentPushEnabled ?? row.AbsentPushEnabled) && !NotificationRules.InPushHours(absentAt))
+                var absentPushOn = request.AbsentPushEnabled ?? row.AbsentPushEnabled;
+                if (absentPushOn && (!row.AbsentPushEnabled || absentAt != row.AbsentAlertSendTime) && !NotificationRules.InPushHours(absentAt))
                     return Reply<NotificationSettingsDto>(400, "With absence app notifications on, the absence time must be between 07:00 and 21:00.", null);
 
                 if (isNew) _repo.AddSettings(row);

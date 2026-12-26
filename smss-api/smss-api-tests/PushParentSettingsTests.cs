@@ -97,13 +97,62 @@ namespace smss_api_tests
         public async Task Times_outside_07_to_21_or_the_same_twice_are_refused_and_nothing_is_stored()
         {
             using var db = new TaxDb();
-            foreach (var (first, second, third) in new[] { ("06:59", "14:00", "18:00"), ("09:00", "21:01", "18:00"), ("09:00", "09:00", "18:00"), ("09:00", "18:00", "18:00"), ("14:00", null, null) })
+            foreach (var (first, second, third) in new[] { ("06:59", "14:00", "18:00"), ("09:00", "21:01", "18:00"), ("09:00", "09:00", "18:00"), ("09:00", "18:00", "18:00") })
             {
                 var request = Basic(first);
-                request.FeeReminderTime2 = second; request.FeeReminderTime3 = third;   // the last case clashes with the DEFAULT 2nd slot
+                request.FeeReminderTime2 = second; request.FeeReminderTime3 = third;
                 Assert.Equal(400, (await Settings(db).SaveAsync(School, TaxDb.UserA, request, default)).StatusCode);
             }
             Assert.Equal(0L, db.Scalar<long>("select count(*) from tb_school_notification_settings"));
+        }
+
+        [DbFact]
+        public async Task A_default_slot_the_caller_never_mentioned_gives_way_to_the_chosen_first_time()
+        {
+            using var db = new TaxDb();
+            var saved = await Settings(db).SaveAsync(School, TaxDb.UserA, Basic("14:00"), default);
+            Assert.True(saved.Status, saved.Message);
+            Assert.Equal(((string?)null, "18:00"), (saved.Data!.FeeReminderTime2, saved.Data.FeeReminderTime3));
+        }
+
+        /// <summary>A row the previous build could have written: out-of-hours times that no one is touching.</summary>
+        private static void SeedOutOfHours(TaxDb db, bool remindersOn, bool absentPush = false) =>
+            db.Exec($"insert into tb_school_notification_settings (school_id, fee_reminder_enabled, fee_reminder_send_time, absent_alert_send_time, absent_push_enabled) values ('{School}', {remindersOn}, '06:00', '06:30', {absentPush})");
+
+        [DbTheory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        public async Task An_old_out_of_hours_time_never_blocks_an_unrelated_save(bool remindersOn, bool absentPush)
+        {
+            using var db = new TaxDb();
+            SeedOutOfHours(db, remindersOn, absentPush);
+            var request = Basic("06:00");
+            request.FeeReminderEnabled = remindersOn;
+            request.AbsentAlertSendTime = "06:30";          // sent back unchanged, as the screen does
+            request.FeeReminderGraceDays = 5;
+            request.NoticePushEnabled = true;
+            var saved = await Settings(db).SaveAsync(School, TaxDb.UserA, request, default);
+            Assert.True(saved.Status, saved.Message);
+            Assert.Equal(5, saved.Data!.FeeReminderGraceDays);
+        }
+
+        [DbFact]
+        public async Task The_hours_rule_applies_when_the_time_changes_or_its_feature_is_switched_on()
+        {
+            using var db = new TaxDb();
+            SeedOutOfHours(db, remindersOn: false);
+
+            Assert.Equal(400, (await Settings(db).SaveAsync(School, TaxDb.UserA, Basic("06:00"), default)).StatusCode);   // reminders switched on with 06:00 stored
+
+            var changed = Basic("06:15");
+            changed.FeeReminderEnabled = false;
+            Assert.Equal(400, (await Settings(db).SaveAsync(School, TaxDb.UserA, changed, default)).StatusCode);          // the time changed
+
+            var absence = Basic("06:00");
+            absence.FeeReminderEnabled = false;
+            absence.AbsentPushEnabled = true;                                                                             // absence push switched on with 06:30 stored
+            Assert.Equal(400, (await Settings(db).SaveAsync(School, TaxDb.UserA, absence, default)).StatusCode);
         }
 
         [DbFact]
