@@ -1,8 +1,8 @@
 # Android release build (not run yet)
 
-## CONFIRM BEFORE ANY RELEASE OR STORE BUILD: package id `com.smsserp.mobile`
+## Package id `com.smsserp.mobile` (permanent)
 
-**Status: NOT CONFIRMED by the owner.** It can never change once published on Google Play. It is used by:
+In use by the owner's instruction of 26 Dec 2026. It can never change once published on Google Play, so check it once more before the first store build. It is used by:
 - `app.config.ts` (`android.package`, `ios.bundleIdentifier`);
 - `google-services.json` (the Firebase Android app is registered against this id; a different id needs a new Firebase app and a new file).
 
@@ -13,7 +13,7 @@
 - `app.config.ts` has the EAS project id, the Firebase plugins and `POST_NOTIFICATIONS`.
 
 ## Steps (owner)
-1. Confirm the package id above.
+1. Check the package id above one last time.
 2. Check `https://api.smss-erp.digital` answers and runs an API build with `api/Device/register`.
 3. In a clean checkout: `npm ci`, `npm test`, `npm run typecheck`.
 4. `npx eas-cli login` (the account that owns the EAS project).

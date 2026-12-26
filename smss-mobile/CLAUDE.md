@@ -49,8 +49,8 @@ The tunnel is for development only, and only with throwaway accounts. Quick tunn
 - Run: **a development build is required** (Expo Go cannot load the native location modules): `npx expo run:android` once (builds + installs the dev client), then `npx expo start --dev-client` (see "Driver duty" for the full flow).
 - Typecheck: `npm run typecheck` · Lint: `npm run lint` · Tests: `npm test` · Health: `npx expo-doctor`
 - Build (EAS): `eas build --profile preview --platform android` (profiles in `eas.json`; set `EXPO_PUBLIC_API_BASE_URL` in the EAS environment first).
-  **`com.smss.mobile` (bundle id / Android package, in `app.config.ts`) is a development PLACEHOLDER and is PERMANENT after the first store build.
-  The owner must decide and confirm it BEFORE any store or production build. Do not build for stores until they do.**
+  **The bundle id / Android package is `com.smsserp.mobile` (in `app.config.ts`; `google-services.json` is registered against it). It is PERMANENT after the
+  first store build.** See `docs/release-android.md`.
   (`eas.json` is strict JSON and cannot hold comments, so the warning lives here and in `app.config.ts`.)
 
 ## API contract (verified against smss-api, Phase 0)
@@ -94,7 +94,7 @@ The tunnel is for development only, and only with throwaway accounts. Quick tunn
 ## Push notifications
 - `src/services/push/lifecycle.ts#PUSH_ROLES` decides whose phone is registered: Student, Teacher, Guardian, School Admin (not Driver). Registration runs after sign-in, after the in-app password change and at app start; sign-out unregisters. A refused permission never blocks anything.
 - A parent sets the first password on the web, so their first registration is at their first app sign-in.
-- Android only so far. Release checklist: `docs/release-android.md` (the package id there still needs the owner's confirmation).
+- Android only so far. Release checklist: `docs/release-android.md` (package id `com.smsserp.mobile`).
 
 ## Design system (matches smss-web)
 Tokens in `src/theme/tokens.ts`: primary `#6D28D9`, deep `#4C1D95`, text `#5B21B6`, tint `#EDE9FE`/border `#C4B5FD`, background `#FAF9FF`,
@@ -188,7 +188,7 @@ Everything below needs the Android SDK + JDK 17 (`ANDROID_HOME` set) for local b
 - **EAS development build (to share an APK):** set `EXPO_PUBLIC_API_BASE_URL` in the EAS `development` environment (never in git), then
   `eas build --profile development --platform android` (apk). Install it on the phone and run `npx expo start --dev-client` on the PC, or use the `preview` profile for a standalone APK.
 - The in-app Privacy Policy link (sign-in, driver disclosure, profile sheet) reads `EXPO_PUBLIC_PRIVACY_POLICY_URL` (`extra.privacyPolicyUrl`, https only; set in `eas.json`). The driver disclosure (`DISCLOSURE_VERSION` 2) now says it runs in the background during duty, who sees it and that no history is kept, with Accept / Not now.
-- The app identifier `com.smss.mobile` is a placeholder that is only acceptable for development builds (see Commands).
+- The app identifier is `com.smsserp.mobile` (see Commands).
 - Play Store (later): background location needs a Permissions Declaration with a demo video, the foreground-service type needs its own declaration, the in-app disclosure above, and a
   privacy policy that mentions location. New builds with these permissions go through Google review.
 

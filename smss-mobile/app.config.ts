@@ -2,8 +2,8 @@ import type { ExpoConfig } from 'expo/config';
 
 // The API base URL is configuration, never a literal in source. Local dev: .env (untracked). EAS builds: EAS environment variables.
 // The release-build HTTPS rule is enforced at runtime in src/config/env.ts.
-// !!! IDENTIFIERS ARE PERMANENT !!! `com.smsserp.mobile` (ios.bundleIdentifier / android.package) is still awaiting the owner's final confirmation. After the first
-// store build it can never change. It must be confirmed by the owner BEFORE any store or production build. Do not build for stores until then.
+// !!! IDENTIFIERS ARE PERMANENT !!! `com.smsserp.mobile` (ios.bundleIdentifier / android.package) is the id in use (owner's instruction, 26 Dec 2026). After the first
+// store build it can never change.
 // The Firebase app (project smss-erp, google-services.json) is registered against com.smsserp.mobile: changing the identifier means registering a new Firebase app too.
 // iOS push still needs GoogleService-Info.plist (client config) and `ios.googleServicesFile: './GoogleService-Info.plist'` below: add both when the iOS Firebase app is registered (not done yet).
 const config: ExpoConfig = {
