@@ -5,6 +5,7 @@ using smss_api.Controllers;
 using smss_api_db_layer.repository;
 using smss_api_service_layer.dto;
 using smss_api_service_layer.helper;
+using smss_api_service_layer.@interface;
 using smss_api_service_layer.service;
 using Xunit;
 
@@ -149,7 +150,8 @@ namespace smss_api_tests
                 Assert.Equal(403, res.StatusCode);
             }
             // Admission Staff may import since 20 Dec 2026: with no file they get past the role check and meet "choose a file" (400), not a 403
-            var staff = Fake.WithUser(new StudentImportController(Svc(db), null!), Fake.User("ZID", 5, "Admission Staff"));
+            var setupDone = Fake.Of<IOnboardingService>(new() { ["CheckSetupAsync"] = null });   // the first-login setup gate: nothing blocks
+            var staff = Fake.WithUser(new StudentImportController(Svc(db), setupDone), Fake.User("ZID", 5, "Admission Staff"));
             Assert.Equal(400, Assert.IsType<ObjectResult>(await staff.Commit(null, true, true, "x", default)).StatusCode);
         }
     }

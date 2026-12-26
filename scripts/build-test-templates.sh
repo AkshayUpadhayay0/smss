@@ -1,60 +1,29 @@
 #!/bin/bash
-# Builds the two TEST TEMPLATE databases the backend database tests clone from, on a SCRATCH PostgreSQL cluster (never the real database):
-#   smss_tpl_1a  the 14Nov project dump + the deploy-order scripts 1 to 15 (up to and including Stage 1a)   -> needed by YearContinuity1bTests
-#   smss_tpl     the same + scripts 16 to 40 (every script of Docs/deploy-order.md section 2)               -> what every other database test uses
-# The order is the one in Docs/deploy-order.md; each script runs with ON_ERROR_STOP=1 and is then run a second time (it must say ALREADY MIGRATED / change nothing).
-# Usage:   scripts/build-test-templates.sh <cluster-data-dir> [port]       (default port 55440; the folder is created if it does not exist, and must be OUTSIDE the repository)
-# Needs:   PostgreSQL 18 binaries (initdb, pg_ctl, psql, pg_restore) in PGBIN (default: C:/Program Files/PostgreSQL/18/bin), bash (Git Bash on Windows).
-# Then:    export SMSS_TEST_PG="Host=127.0.0.1;Port=<port>;Username=scratch"  SMSS_TEST_TEMPLATE=smss_tpl   and run the tests.  Details: Docs/test-templates.md
+# Builds the backend TEST databases on a SCRATCH PostgreSQL cluster (never a real database), from the SAME SOURCE AS A FRESH SERVER DATABASE:
+# the create script (schema, 170 tables) and the master data inserts (lut_* only), then the migrations written since that script was dumped.
+#   smss_tpl            the template every [DbFact] test clones
+#   smss_scratch_inv    the inventory smoke tests (they refuse a name not starting with smss_scratch)
+#   smss_alert, smss_model   the notice and query tests; they WRITE into these, so they are rebuilt on every run of this script
+# Usage:   scripts/build-test-templates.sh <cluster-data-dir> <server-sql-dir> [port]     (default port 55440; the cluster folder must be OUTSIDE the repository)
+#          <server-sql-dir> holds create_table_query_smss_plain.sql and insert_query_master_data.sql (not in the repository; see Docs/test-templates.md)
+# Run it again before each full test run. Details and the known baseline: Docs/test-templates.md
 set -u
-DATA="${1:?usage: build-test-templates.sh <cluster-data-dir> [port]}"
-PORT="${2:-55440}"
+DATA="${1:?usage: build-test-templates.sh <cluster-data-dir> <server-sql-dir> [port]}"
+SRC="${2:?usage: build-test-templates.sh <cluster-data-dir> <server-sql-dir> [port]}"
+PORT="${3:-55440}"
+[ "$PORT" != "5432" ] || { echo "never on port 5432"; exit 1; }
 PGBIN="${PGBIN:-C:/Program Files/PostgreSQL/18/bin}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DOCS="$HERE/../Docs"
-DUMP="$DOCS/smss-db(14Nov).sql"
 win() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 P() { "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U scratch "$@"; }
 
-# the 40 scripts of Docs/deploy-order.md section 2, in order (the 15th is Stage 1a)
-SCRIPTS=(
- smss-fee-tax-types-RUN-ME.sql smss-fee-concession-at-payment-RUN-ME.sql smss-fee-effective-from-RUN-ME.sql smss-fee-line-removal-log-RUN-ME.sql
- smss-inventory-stage1.sql smss-push-notifications.sql smss-partner-schools.sql
- smss-acad-s1-years-RUN-ME.sql smss-acad-s2-offerings-RUN-ME.sql smss-acad-s3-subjects-RUN-ME.sql smss-acad-s4-schedules-RUN-ME.sql
- smss-acad-s5-class-teachers-RUN-ME.sql smss-acad-s6-timetables-RUN-ME.sql smss-acad-s7-year-copy-RUN-ME.sql
- smss-yc-1a-RUN-ME.sql
- smss-yc-1b-RUN-ME.sql smss-st-2a-RUN-ME.sql smss-st-2b-RUN-ME.sql smss-st-2c-RUN-ME.sql smss-st-2d-RUN-ME.sql
- smss-st-3a-RUN-ME.sql smss-st-3d-RUN-ME.sql smss-st-4b1-RUN-ME.sql smss-st-4b4-RUN-ME.sql smss-st-5a1-RUN-ME.sql smss-st-6a-RUN-ME.sql
- smss-st-8a-RUN-ME.sql smss-st-8b-RUN-ME.sql smss-st-8b2-RUN-ME.sql smss-st-8c-RUN-ME.sql
- smss-fee-receipt-snapshot-RUN-ME.sql smss-late-fee-versions-RUN-ME.sql
- smss-fin-s1-salary-payroll-RUN-ME.sql smss-fin-s3-income-expense-cashbook-RUN-ME.sql
- smss-drivers-as-employees-RUN-ME.sql smss-fin-s6-refunds-RUN-ME.sql smss-transport-billing-RUN-ME.sql
- smss-feature-lock-RUN-ME.sql smss-feature-lock-modules-RUN-ME.sql
- smss-school-registration-requests-RUN-ME.sql
-)
-[ "${#SCRIPTS[@]}" -eq 40 ] || { say "script list is not 40 long"; exit 1; }
-[ -f "$DUMP" ] || { say "missing $DUMP"; exit 1; }
+# written after the create script was dumped (11 Dec 2026), in order
+MIGRATIONS=(smss-users-temp-password-RUN-ME.sql smss-parent-alerts-b-RUN-ME.sql smss-parent-alerts-c-RUN-ME.sql smss-push-parents-RUN-ME.sql)
+CREATE="$SRC/create_table_query_smss_plain.sql"; INSERTS="$SRC/insert_query_master_data.sql"
+for f in "$CREATE" "$INSERTS"; do [ -f "$f" ] || { say "missing $f"; exit 1; }; done
 case "$(cd "$(dirname "$DATA")" 2>/dev/null && pwd)/$(basename "$DATA")" in "$(cd "$HERE/.." && pwd)"/*) say "the cluster folder must be outside the repository"; exit 1;; esac
-
-run_script() { # <db> <file> <extra psql args...>
-  local db="$1" f="$2"; shift 2
-  P -d "$db" -v ON_ERROR_STOP=1 "$@" -f "$(win "$DOCS/$f")" >/dev/null 2>"$DATA.err" || { say "FAILED: $f"; cat "$DATA.err"; exit 2; }
-}
-apply() { # <db> <from 1-based> <to>
-  local db="$1" from="$2" to="$3" i f extra
-  for ((i = from; i <= to; i++)); do
-    f="${SCRIPTS[$((i - 1))]}"; extra=""
-    [ "$f" = "smss-inventory-stage1.sql" ] && extra="--single-transaction"   # as Docs/inventory-stage1-apply.md says
-    say "  script $i: $f"
-    run_script "$db" "$f" $extra
-  done
-  for ((i = from; i <= to; i++)); do   # a second run must change nothing
-    f="${SCRIPTS[$((i - 1))]}"
-    [ "$f" = "smss-inventory-stage1.sql" ] && continue
-    run_script "$db" "$f"
-  done
-}
 
 if [ ! -f "$DATA/PG_VERSION" ]; then
   say "initdb $DATA"
@@ -62,20 +31,43 @@ if [ ! -f "$DATA/PG_VERSION" ]; then
 fi
 if ! P -d postgres -Atc "select 1" >/dev/null 2>&1; then
   say "starting the cluster on port $PORT"
-  "$PGBIN/pg_ctl" -D "$(win "$DATA")" -o "-p $PORT" -l "$(win "$DATA").log" -w start >/dev/null || exit 1
+  "$PGBIN/pg_ctl" -D "$(win "$DATA")" -o "-p $PORT -h 127.0.0.1" -l "$(win "$DATA").log" -w start >/dev/null || exit 1
 fi
-[ "$(P -d postgres -Atc "select count(*) from pg_database where datname in ('smss_tpl','smss_tpl_1a')")" = "0" ] || { say "smss_tpl / smss_tpl_1a already exist in this cluster; use a new folder"; exit 1; }
 
-say "smss_tpl_1a: restore the 14Nov dump, then scripts 1 to 15"
-P -d postgres -c 'create database smss_tpl_1a' >/dev/null || exit 1
-"$PGBIN/pg_restore" -h 127.0.0.1 -p "$PORT" -U scratch -d smss_tpl_1a --no-owner --no-privileges "$(win "$DUMP")" >/dev/null 2>&1   # warnings about roles are expected
-apply smss_tpl_1a 1 15
+run() { # <db> <file>
+  P -d "$1" -v ON_ERROR_STOP=1 -q -f "$(win "$2")" >/dev/null 2>"$DATA.err" || { say "FAILED: $2"; cat "$DATA.err"; exit 2; }
+}
+fresh() { "$PGBIN/dropdb" -h 127.0.0.1 -p "$PORT" -U scratch --if-exists --force "$1"; P -d postgres -q -c "create database $1 ${2:-}" || exit 1; }
 
-say "smss_tpl: a copy of smss_tpl_1a, then scripts 16 to 40"
-P -d postgres -c 'create database smss_tpl template smss_tpl_1a' >/dev/null || exit 1
-apply smss_tpl 16 40
+say "smss_tpl: create script, master data, ${#MIGRATIONS[@]} migrations (each twice: the second run must succeed)"
+fresh smss_tpl
+run smss_tpl "$CREATE"; run smss_tpl "$INSERTS"
+for m in "${MIGRATIONS[@]}"; do run smss_tpl "$DOCS/$m"; run smss_tpl "$DOCS/$m"; done
 
-say "check"
-P -d smss_tpl -Atc "select to_regclass('public.tb_message_deliveries') is not null and to_regclass('public.tb_promotion_corrections') is not null and to_regclass('public.tb_year_copy_log') is not null and to_regclass('public.tb_tax_types') is not null and to_regclass('public.tb_inv_items') is not null and to_regclass('public.tb_user_devices') is not null and to_regclass('public.tb_school_features') is not null and to_regclass('public.tb_school_registration_requests') is not null" | grep -q t || { say "the quick check of Docs/deploy-order.md failed"; exit 3; }
-say "READY: smss_tpl and smss_tpl_1a on port $PORT (cluster $DATA)"
-say "  export SMSS_TEST_PG=\"Host=127.0.0.1;Port=$PORT;Username=scratch\"   SMSS_TEST_TEMPLATE=smss_tpl"
+say "smss_scratch_inv, smss_alert, smss_model"
+fresh smss_scratch_inv "template smss_tpl"
+# the claim tests (ParentAlertsBTests) expect a STAND-IN schema, not the real one: the few tables script 41 points at, with a key only, then script 41
+fresh smss_alert
+P -d smss_alert -q -v ON_ERROR_STOP=1 -c "create table tb_schools (school_id varchar(100) primary key); create table tb_students (student_id varchar(20) primary key);
+  create table tb_guardians (guardian_id bigint primary key); create table tb_message_deliveries (delivery_id bigint primary key);
+  create table tb_school_notification_settings (school_id varchar(100) primary key)" >/dev/null || { say "FAILED: claim-test schema"; exit 2; }
+run smss_alert "$DOCS/smss-parent-alerts-b-RUN-ME.sql"
+say "smss_model: the schema of the EF model (what the query tests expect), plus script 41's unique key"
+fresh smss_model
+# built from a copy outside the repository, so an API running from Visual Studio is never built over
+rm -rf "$DATA.src"; mkdir -p "$DATA.src"
+tar -C "$HERE/.." --exclude=bin --exclude=obj -cf - smss-api | tar -C "$DATA.src" -xf - || exit 2
+SMSS_WRITE_MODEL_SQL="$(win "$DATA.src")\\model.sql" dotnet test "$(win "$DATA.src/smss-api/smss-api-tests/smss-api-tests.csproj")" \
+  --filter FullyQualifiedName~ModelSchemaScript >"$DATA.err" 2>&1 || { say "FAILED: EF model script"; tail -20 "$DATA.err"; exit 2; }
+run smss_model "$DATA.src/model.sql"
+# the model has the alert log but not its unique key: script 41 makes the table only when it is missing
+P -d smss_model -q -v ON_ERROR_STOP=1 -c "drop table tb_parent_alert_log" >/dev/null || { say "FAILED: alert log"; exit 2; }
+run smss_model "$DOCS/smss-parent-alerts-b-RUN-ME.sql"
+# one "Active" status up front: on an empty table two test classes running together each add their own, and a query then picks the other one
+P -d smss_model -q -v ON_ERROR_STOP=1 -c "insert into lut_status (sname, stype, isactive) values ('Active', 'general status', true)" >/dev/null || { say "FAILED: model status"; exit 2; }
+rm -rf "$DATA.src"
+
+C="Host=127.0.0.1;Port=$PORT;Username=scratch"
+say "READY. Then:"
+echo "  export SMSS_TEST_PG=\"$C\" SMSS_TEST_TEMPLATE=smss_tpl"
+echo "  export SMSS_INV_TEST_CONN=\"$C;Database=smss_scratch_inv\" SMSS_ALERT_TEST_CONN=\"$C;Database=smss_alert\" SMSS_ALERT_MODEL_CONN=\"$C;Database=smss_model\""

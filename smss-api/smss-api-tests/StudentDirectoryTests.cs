@@ -89,6 +89,8 @@ namespace smss_api_tests
             var a = Add(db, new TbSections { SchoolId = school, ClassId = cls, SectionName = "A", StatusId = active, CreatedAt = now, UpdatedAt = now }).SectionId;
             var b = Add(db, new TbSections { SchoolId = school, ClassId = cls, SectionName = "B", StatusId = active, CreatedAt = now, UpdatedAt = now }).SectionId;
             Add(db, new TbAcademicYearClass { SchoolId = school, AcademicYearId = year, ClassId = cls, StatusId = active, CreatedAt = now, UpdatedAt = now });
+            Add(db, new TbAcademicYearClass { SchoolId = school, AcademicYearId = old, ClassId = cls, StatusId = active, CreatedAt = now, UpdatedAt = now });
+            Add(db, new TbAcademicYearSection { SchoolId = school, AcademicYearId = old, ClassId = cls, SectionId = a, StatusId = active, CreatedAt = now, UpdatedAt = now });   // the database refuses an enrolment in a section the year doesn't offer
             foreach (var s in new[] { a, b })
                 Add(db, new TbAcademicYearSection { SchoolId = school, AcademicYearId = year, ClassId = cls, SectionId = s, StatusId = active, CreatedAt = now, UpdatedAt = now });
             long type;
@@ -110,7 +112,7 @@ namespace smss_api_tests
             Add(db, new TbStudentEnrollment
             {
                 SchoolId = w.School, StudentId = id, AcademicYearId = year ?? w.Year, ClassSectionId = section ?? w.Section, EnrollmentDate = now.Date, AdmissionTypeId = w.AdmissionType,
-                StatusId = enrolmentStatus == "Inactive" ? w.Inactive : w.Active, Outcome = outcome, CreatedAt = now, UpdatedAt = now,
+                StatusId = enrolmentStatus == "Inactive" ? w.Inactive : w.Active, Outcome = outcome, OutcomeAt = outcome == null ? null : now, CreatedAt = now, UpdatedAt = now,
             });
             return id;
         }
@@ -185,7 +187,8 @@ namespace smss_api_tests
                 GuardianName = "Mother", GuardianRelationship = "MOTHER", GuardianConsent = true, GuardianMobileNumber = "9876543210", GuardianEmail = "g@example.com", GuardianWhatsAppSameAsMobile = true,
             }, default);
             Assert.True(added.Status, added.Message);
-            var confirmed = await Admissions().ConfirmAdmissionAsync(w.School, added.Data!.AdmissionId, 1, new ConfirmAdmissionRequestDto { ClassSectionId = w.Section }, default);
+            var admin = db.Scalar<long>($"insert into tb_users (school_id, user_type, org_user_id, display_name, password_hash, is_first_login, status_id) values ('{w.School}', 'Employee', '{w.School}ADM', 'Admin', 'x', false, {w.Active}) returning user_id");   // confirmed_by is a real user
+            var confirmed = await Admissions().ConfirmAdmissionAsync(w.School, added.Data!.AdmissionId, admin, new ConfirmAdmissionRequestDto { ClassSectionId = w.Section }, default);
             Assert.True(confirmed.Status, confirmed.Message);
 
             var documents = new StudentDocumentService(new StudentDocumentRepository(db.Ctx()), Fake.Of<IFileStorageService>(), NullLogger<StudentDocumentService>.Instance);

@@ -1,36 +1,46 @@
-# Backend test templates (scratch databases)
+# Backend test databases (scratch only)
 
-The database tests (`[DbFact]`) never touch a real database. Each test creates its own throwaway database as a copy of a **template** database on a **scratch PostgreSQL server** (a port other than 5432; the test kit refuses 5432). Two templates are needed.
+Database tests never touch a real database. Each `[DbFact]` test clones a **template** on a scratch PostgreSQL server (never port 5432).
 
-| Template | Content | Used by |
+## Build
+
+```
+scripts/build-test-templates.sh <cluster-folder-outside-repo> <server-sql-folder> [port]
+# e.g. scripts/build-test-templates.sh /e/Temp/smss-pg /e/05_Smss/DB 55440
+```
+
+It prints the `SMSS_*` variables to export, then run `dotnet test smss-api/smss-api-tests/smss-api-tests.csproj`. Run the script again before each full run (some tests write into their database). Stop the server with `pg_ctl -D <folder> stop -m fast`. Do not pipe the script's output (`| tail`): the server keeps the pipe open.
+
+| Database | Content |
+|---|---|
+| `smss_tpl` | server create script + master data inserts + temp-password script + scripts 41, 42, 43 (each twice) |
+| `smss_scratch_inv` | copy of `smss_tpl` |
+| `smss_alert` | stand-in tables + script 41 (claim tests) |
+| `smss_model` | schema generated from the EF model + script 41's alert log (query tests) |
+
+## Not in `Docs/` and needed
+
+| File | Where from | Without it |
 |---|---|---|
-| `smss_tpl` | the 14Nov project dump + every script of `Docs/deploy-order.md` section 2 (40 scripts) | every database test, except the one below (set `SMSS_TEST_TEMPLATE=smss_tpl`) |
-| `smss_tpl_1a` | the same dump + only scripts 1 to 15, i.e. up to and including Stage 1a (`smss-yc-1a-RUN-ME.sql`) | `YearContinuity1bTests` (it starts from the state before the 1b script and runs that script itself); the name is fixed in the test |
+| `create_table_query_smss_plain.sql` (170 tables), `insert_query_master_data.sql` | `E:\05_Smss\DB` (server build source); worth adding to `Docs/` | nothing builds |
+| `smss-db(14Nov).sql` (old baseline dump, demo schools) | never in git, not found on this machine; whoever took the 14 Nov backup | no demo data; `YearContinuity1bTests` can't run (`smss_tpl_1a`) |
 
-Both live in the same scratch server, so one `SMSS_TEST_PG` is enough.
+The purge script and other SQL the tests read were restored from git history (commit `0b85630`).
 
-## Build (about two minutes)
+## Baseline (26 Dec 2026)
 
-```
-scripts/build-test-templates.sh <a-folder-outside-the-repository> [port]
-# e.g.  scripts/build-test-templates.sh /e/Temp/smss-pg 55440
-export SMSS_TEST_PG="Host=127.0.0.1;Port=55440;Username=scratch"
-export SMSS_TEST_TEMPLATE=smss_tpl
-dotnet test smss-api/smss-api-tests/smss-api-tests.csproj
-```
+**A. Server-source template (the official one):** 2766 passed, 775 failed of 3541. Measured before the test fixes of 26 Dec and before `smss_model` came from the EF model. The failures are almost all one cause: the tests expect demo schools, students and users, and master data has none. A demo seed script (or the old dump) is needed to clear them.
 
-The script creates a new cluster (`initdb`, trust login for the user `scratch`, UTF8), restores `Docs/smss-db(14Nov).sql` with `--no-owner --no-privileges` into `smss_tpl_1a`, runs scripts 1 to 15 in the order of `Docs/deploy-order.md` (each with `ON_ERROR_STOP=1`; the inventory script with `--single-transaction`, as `Docs/inventory-stage1-apply.md` says), copies that database to `smss_tpl` (`CREATE DATABASE ... TEMPLATE`) and runs scripts 16 to 40. Every script is then run a second time and must change nothing. It finishes with the quick check of `deploy-order.md`.
+**B. Same harness with a demo-data template** (derived from an old local backup, not reproducible by the script): last full run 3534 passed, 12 failed, 1 skipped of 3547. All 12 were then fixed or explained and rerun. No full run has been done since those fixes. Expected to still fail:
 
-Run it with its output sent to a file or the terminal (`> build.log 2>&1`), not through a pipe such as `| tail`: the PostgreSQL server it starts keeps the pipe open and the pipe never closes.
+| Test | Cause |
+|---|---|
+| `YearContinuity1bTests.The_migration_refuses_a_concession...` | `smss_tpl_1a` needs the 14 Nov dump |
+| `DriversAsEmployeesTests.A_driver_migrated_by_script_35...` | demo driver `LAS001DR001` (one-word name, already an employee) makes script 35 refuse |
 
-Stop the server when you are done: `pg_ctl -D <folder> stop -m fast`. A server that was killed has to replay its log on the next start, which can take minutes: stop it properly.
-
-## What the templates contain, and what the tests may rely on
-
-The dump has **four schools** (the Super Admin's platform school `SUAD0000001` and the demo schools APS, GHS and LAS). An older template that was a restore of the development database had a fifth school (`TEST261121001`) and some later data. **A test must not rely on a school, a receipt or a count that only the development database has**: it either counts what it finds or creates what it needs inside the test (the throwaway database disappears with the test). The tests changed on 2 Dec 2026 for this reason:
-`GuardianFoundation3aTests` (counts the schools it sees), `YearContinuity1aTests` Import Masters (registers its own school) and `LateFee5bTests` (seeds its own old-style receipts).
+Date-bound: the test world is academic year 2026-27. `FeeEffectiveFromTests.MovingEffectiveFromLater...` needs two monthly dues left in the year, so it fails from about 10 Feb 2027.
 
 ## Never
 
-- Never point `SMSS_TEST_PG` at port 5432 or at the real database (the test kit throws).
+- Never point `SMSS_TEST_PG` at port 5432 or a real database.
 - Never put the cluster folder inside the repository.

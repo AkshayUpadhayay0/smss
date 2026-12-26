@@ -97,11 +97,15 @@ namespace smss_api_tests
         }
 
         // ---------------------------------------------------------------- the employee form
+        private static int _mobiles;
+        /// <summary>A number of its own for every form: one school can't have two employees with the same mobile.</summary>
+        private static string NewMobile() => "61" + Interlocked.Increment(ref _mobiles).ToString("D8");
+
         private static EmployeeRequest Form(TaxDb db, decimal? salary, DateOnly? from = null) => new()
         {
             DesignationId = db.Scalar<long>($"select designation_id from tb_employees where employee_id='{Emp}'"),
             DepartmentId = db.Scalar<long>($"select department_id from tb_employees where employee_id='{Emp}'"),
-            EmployeeType = "Teaching", FirstName = "Fin", LastName = "Test", DateOfBirth = new DateOnly(1990, 1, 1), MobileNumber = "9876543210", Address = "Road 1",
+            EmployeeType = "Teaching", FirstName = "Fin", LastName = "Test", DateOfBirth = new DateOnly(1990, 1, 1), MobileNumber = NewMobile(), Address = "Road 1",
             DateOfJoining = new DateOnly(2024, 6, 15), MonthlySalary = salary, SalaryEffectiveFrom = from
         };
 

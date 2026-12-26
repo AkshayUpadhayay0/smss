@@ -381,7 +381,7 @@ namespace smss_api_tests
             Assert.Equal(200, (await Save(r, l => l.Add(Line(fee, Monthly, 500, 10, r.Today)))).StatusCode);   // dues from the first due date on or after today
             var s = "GHS001ST002";
             var all = DuesOf(db, s, fee);
-            var later = all[2].Date.AddDays(-1);                      // the third due and later survive
+            var later = all[1].Date.AddDays(-1);                      // the second due and later survive (needs two dues before the year ends)
             var asked = await Save(r, l => { var i = l.FindIndex(x => x.FeeTypeId == fee); l[i] = Line(fee, Monthly, 500, 10, later); });
             Assert.Equal(409, asked.StatusCode);
             var data = System.Text.Json.JsonSerializer.Serialize(asked.Data);
@@ -389,12 +389,12 @@ namespace smss_api_tests
             Assert.Equal(all.Count, DuesOf(db, s, fee).Count);        // nothing was removed yet
             var ok = await Save(r, l => { var i = l.FindIndex(x => x.FeeTypeId == fee); l[i] = Line(fee, Monthly, 500, 10, later); }, confirm: true);
             Assert.Equal(200, ok.StatusCode);
-            Assert.Equal(all.Skip(2).Select(d => d.Date), DuesOf(db, s, fee).Select(d => d.Date));       // the unpaid dues before the new date are gone, the rest stay
+            Assert.Equal(all.Skip(1).Select(d => d.Date), DuesOf(db, s, fee).Select(d => d.Date));       // the unpaid dues before the new date are gone, the rest stay
 
             // once a due of the line has a payment the date can't move later any more
             var paid = DuesOf(db, s, fee)[0];
             Assert.Equal(201, (await db.Pay(s, 100, allocations: new() { new PaymentAllocationRequest { FeeDueId = paid.Id, Amount = 100 } })).StatusCode);
-            var refused = await Save(r, l => { var i = l.FindIndex(x => x.FeeTypeId == fee); l[i] = Line(fee, Monthly, 500, 10, DuesOf(db, s, fee)[1].Date); }, confirm: true);
+            var refused = await Save(r, l => { var i = l.FindIndex(x => x.FeeTypeId == fee); l[i] = Line(fee, Monthly, 500, 10, paid.Date.AddDays(1)); }, confirm: true);
             Assert.Equal(409, refused.StatusCode); Assert.Contains("payments", refused.Message);
             // moving it EARLIER never creates dues by itself
             var count = DuesOf(db, s, fee).Count;

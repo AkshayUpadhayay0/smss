@@ -47,12 +47,12 @@ namespace smss_api_tests
             [typeof(InventoryDashboardController)] = FeatureCodes.Inventory,
             [typeof(PromotionController)] = FeatureCodes.Promotion, [typeof(StudentLeavingController)] = FeatureCodes.StudentLeaving,
             [typeof(SectionChangesController)] = FeatureCodes.SectionChange, [typeof(TransferCertificatesController)] = FeatureCodes.TransferCertificates,
-            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentDirectoryController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
+            [typeof(AdmissionController)] = FeatureCodes.Students, [typeof(StudentDirectoryController)] = FeatureCodes.Students, [typeof(StudentImportController)] = FeatureCodes.Students, [typeof(LoginDirectoryController)] = FeatureCodes.Students, [typeof(StudentOnboardingController)] = FeatureCodes.Students,
             [typeof(FeeTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeStructureController)] = FeatureCodes.FeeSetup, [typeof(FeeConcessionController)] = FeatureCodes.FeeSetup,
             [typeof(TaxTypeController)] = FeatureCodes.FeeSetup, [typeof(FeeRepairController)] = FeatureCodes.FeeSetup,
             [typeof(FeeDashboardController)] = FeatureCodes.Fees, [typeof(FeeReportsController)] = FeatureCodes.Fees, [typeof(FeeSectionStatusController)] = FeatureCodes.Fees, [typeof(StudentFeeController)] = FeatureCodes.Fees,
             [typeof(TimetablesController)] = FeatureCodes.Timetable, [typeof(TimetableController)] = FeatureCodes.Timetable, [typeof(AttendanceController)] = FeatureCodes.Attendance,
-            [typeof(HomeworkController)] = FeatureCodes.Homework, [typeof(AssessmentController)] = FeatureCodes.Assessments, [typeof(EmployeeController)] = FeatureCodes.Employees,
+            [typeof(HomeworkController)] = FeatureCodes.Homework, [typeof(AssessmentController)] = FeatureCodes.Assessments, [typeof(EmployeeController)] = FeatureCodes.Employees, [typeof(StaffLoginsController)] = FeatureCodes.Employees,
             [typeof(EmployeeLeaveController)] = FeatureCodes.Leave, [typeof(StudentLeaveController)] = FeatureCodes.Leave, [typeof(LeaveTypeController)] = FeatureCodes.Leave,
             [typeof(NoticeController)] = FeatureCodes.Notices, [typeof(SchoolEventController)] = FeatureCodes.Calendar,
             [typeof(TransportAreasController)] = FeatureCodes.Transport, [typeof(VehiclesController)] = FeatureCodes.Transport, [typeof(DriversController)] = FeatureCodes.Transport,
@@ -418,11 +418,15 @@ namespace smss_api_tests
                 new FeatureAccessService(new SchoolFeatureRepository(c), NullLogger<FeatureAccessService>.Instance));
         }
 
+        private static int _mobiles;
+        /// <summary>A number of its own for every form: one school can't have two employees with the same mobile.</summary>
+        private static string NewMobile() => "61" + Interlocked.Increment(ref _mobiles).ToString("D8");
+
         private static EmployeeRequest Form(TaxDb db, decimal? salary, string firstName = "Fin") => new()
         {
             DesignationId = db.Scalar<long>($"select designation_id from tb_employees where employee_id='GHS001EM001'"),
             DepartmentId = db.Scalar<long>($"select department_id from tb_employees where employee_id='GHS001EM001'"),
-            EmployeeType = "Teaching", FirstName = firstName, LastName = "Test", DateOfBirth = new DateOnly(1990, 1, 1), MobileNumber = "9876543210", Address = "Road 1",
+            EmployeeType = "Teaching", FirstName = firstName, LastName = "Test", DateOfBirth = new DateOnly(1990, 1, 1), MobileNumber = NewMobile(), Address = "Road 1",
             DateOfJoining = new DateOnly(2024, 6, 15), MonthlySalary = salary
         };
 

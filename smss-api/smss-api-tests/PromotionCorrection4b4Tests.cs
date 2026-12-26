@@ -257,7 +257,7 @@ namespace smss_api_tests
             var dash = new SchoolAdminDashboardService(new SchoolAdminDashboardRepository(c), new SchoolDashboardRepository(c), NullLogger<SchoolAdminDashboardService>.Instance);
             var today = new DateOnly(2026, 11, 25);
             var dashBefore = JsonSerializer.Serialize((await dash.GetAsync(w.School, default, today, w.S)).Data);
-            var rosterBefore = (await new StudentRepository(db.Ctx()).GetEnrolledStudentsAsync(w.School, w.S, w.C1A, default)).Select(r => (r.StudentId, r.RollNumber)).ToList();
+            var rosterBefore = (await new StudentRepository(db.Ctx()).GetEnrolledStudentsAsync(w.School, w.S, w.C1A, default)).OrderBy(r => r.StudentId).Select(r => (r.StudentId, r.RollNumber)).ToList();
 
             await R.Run(db, R.Exe(w), w.School);
 
@@ -265,7 +265,7 @@ namespace smss_api_tests
             var c2 = db.Ctx();
             var dashAfter = JsonSerializer.Serialize((await new SchoolAdminDashboardService(new SchoolAdminDashboardRepository(c2), new SchoolDashboardRepository(c2), NullLogger<SchoolAdminDashboardService>.Instance).GetAsync(w.School, default, today, w.S)).Data);
             Assert.Equal(dashBefore, dashAfter);                                                                   // the old year's dashboard shows the same figures
-            Assert.Equal(rosterBefore, (await new StudentRepository(db.Ctx()).GetEnrolledStudentsAsync(w.School, w.S, w.C1A, default)).Select(r => (r.StudentId, r.RollNumber)).ToList());   // the old roster is whole
+            Assert.Equal(rosterBefore, (await new StudentRepository(db.Ctx()).GetEnrolledStudentsAsync(w.School, w.S, w.C1A, default)).OrderBy(r => r.StudentId).Select(r => (r.StudentId, r.RollNumber)).ToList());   // the old roster is whole
             // the student profile's year tabs: both years, and the identity never changes
             var tabs = await new StudentRepository(db.Ctx()).GetEnrollmentsAsync(w.School, w.School + "P1", default);
             Assert.Equal(new[] { w.S, w.T }, tabs.Select(t => t.AcademicYearId).OrderBy(x => x).ToArray());
