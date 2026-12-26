@@ -55,8 +55,8 @@ describe('Inventory leaves every other role exactly as it was', () => {
       const golden = PRE_INVENTORY_GOLDEN[name];
 
       it('sees the same menu, apart from the new Inventory group', () => {
-        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)))).toEqual(forGuardian(name, golden.menu as { route: string | null; label: string }[]));
-        expect(asBefore(visibleNav(roles, false)).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)));
+        expect(shape(visibleNav(roles, true).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i) && !(gainedLeave(name) && i.label === 'My Leave')))).toEqual(withOnboarding(name, forGuardian(name, golden.menu as { route: string | null; label: string }[])));
+        expect(asBefore(visibleNav(roles, false)).filter((i) => !AFTER_INVENTORY_ITEMS.includes(i.label) && !onlyLater(i)).map((i) => i.label)).toEqual(golden.menuNoEmployeeRecord.filter((l: string) => !movedLabels(name).includes(l)).flatMap((l: string) => (gainedOnboarding(name) && l === 'Admissions' ? ['Employees', 'Students'] : [l])));
       });
 
       it('can open exactly the same routes, apart from the /inventory ones', () => {

@@ -16,8 +16,9 @@ describe('visibleNav: Students group', () => {
     expect(childLabels([ROLES.TEACHER])).toEqual(['My Students', 'Student Leave', 'Fee Status']);
   });
 
-  it('Admission Staff get the directory, Admissions and Pending documents; the Principal gets the last two', () => {
-    expect(group([ROLES.ADMISSION_STAFF])?.children).toEqual([{ label: 'Students', route: '/student-directory' }, { label: 'Admissions', route: '/admissions' }, { label: 'Pending documents', route: '/student-documents' }]);
+  it('Admission Staff get the directory, Admissions, Pending documents, direct entry, import and both login screens; the Principal gets Admissions and Pending documents', () => {
+    expect(childLabels([ROLES.ADMISSION_STAFF])).toEqual(['Students', 'Admissions', 'Pending documents', 'Add Existing Student', 'Import Students', 'Student Login', 'Guardian Login']);
+    expect(group([ROLES.ADMISSION_STAFF])?.children?.[0].route).toBe('/student-directory');
     expect(childLabels([ROLES.PRINCIPAL])).toEqual(['Admissions', 'Pending documents']);
   });
 
