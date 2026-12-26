@@ -109,13 +109,18 @@ namespace smss_api_service_layer.service
         {
             if (r.IsSuccess) return new FcmResult(FcmResultKind.Success);
             var code = r.Exception?.MessagingErrorCode;
-            var name = code?.ToString() ?? r.Exception?.ErrorCode.ToString();
-            return code switch
-            {
-                MessagingErrorCode.Unregistered or MessagingErrorCode.InvalidArgument or MessagingErrorCode.SenderIdMismatch => new FcmResult(FcmResultKind.InvalidToken, name),
-                MessagingErrorCode.Unavailable or MessagingErrorCode.Internal or MessagingErrorCode.QuotaExceeded => new FcmResult(FcmResultKind.Transient, name),
-                _ => new FcmResult(FcmResultKind.Permanent, name)
-            };
+            return new FcmResult(KindOfFailure(code), code?.ToString() ?? r.Exception?.ErrorCode.ToString());
         }
+
+        /// <summary>
+        /// What a refused message says about its token. Only InvalidToken deactivates the device. InvalidArgument is NOT one: FCM also answers it for a bad MESSAGE
+        /// (for example one that is too long), which would otherwise switch off every phone it was addressed to.
+        /// </summary>
+        public static FcmResultKind KindOfFailure(MessagingErrorCode? code) => code switch
+        {
+            MessagingErrorCode.Unregistered or MessagingErrorCode.SenderIdMismatch => FcmResultKind.InvalidToken,
+            MessagingErrorCode.Unavailable or MessagingErrorCode.Internal or MessagingErrorCode.QuotaExceeded => FcmResultKind.Transient,
+            _ => FcmResultKind.Permanent
+        };
     }
 }

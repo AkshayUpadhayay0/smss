@@ -43,6 +43,16 @@ namespace smss_api_service_layer.dto
         public string FeeDueAlertSendTime { get; set; } = "10:00";
         /// <summary>The first day of the last month whose full run finished.</summary>
         public DateOnly? LastFeeDueAlertRunMonth { get; set; }
+        /// <summary>HH:mm, India time; null = no 2nd reminder.</summary>
+        public string? FeeReminderTime2 { get; set; } = "14:00";
+        /// <summary>HH:mm, India time; null = no 3rd reminder.</summary>
+        public string? FeeReminderTime3 { get; set; } = "18:00";
+        /// <summary>0 = no "due soon" message.</summary>
+        public int FeeDueSoonDays { get; set; } = 4;
+        /// <summary>null = no cap.</summary>
+        public int? FeeOverdueMaxDays { get; set; }
+        public bool AbsentPushEnabled { get; set; }
+        public bool NoticePushEnabled { get; set; }
     }
 
     public class NotificationSettingsRequest
@@ -61,6 +71,18 @@ namespace smss_api_service_layer.dto
         public int? FeeDueAlertDay { get; set; }
         /// <summary>Optional, HH:mm India time; null = unchanged.</summary>
         public string? FeeDueAlertSendTime { get; set; }
+        /// <summary>Optional, HH:mm India time; null = unchanged, "" = no 2nd reminder.</summary>
+        public string? FeeReminderTime2 { get; set; }
+        /// <summary>Optional, HH:mm India time; null = unchanged, "" = no 3rd reminder.</summary>
+        public string? FeeReminderTime3 { get; set; }
+        /// <summary>Optional, 0 to 30 (0 = off); null = unchanged.</summary>
+        public int? FeeDueSoonDays { get; set; }
+        /// <summary>Optional, 1 to 365, or 0 = no cap; null = unchanged.</summary>
+        public int? FeeOverdueMaxDays { get; set; }
+        /// <summary>Optional: null = unchanged.</summary>
+        public bool? AbsentPushEnabled { get; set; }
+        /// <summary>Optional: null = unchanged.</summary>
+        public bool? NoticePushEnabled { get; set; }
     }
 
     /// <summary>The dry run: who would be reminded today. Sends nothing, writes nothing.</summary>

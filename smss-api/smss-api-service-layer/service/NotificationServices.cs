@@ -10,7 +10,11 @@ namespace smss_api_service_layer.service
     /// <summary>Validation shared by the notification endpoints (the server is the authority).</summary>
     public static class NotificationRules
     {
-        public const int MaxLogDays = 92, MaxLogRows = 500, DefaultLogDays = 7, MaxGraceDays = 30, MaxFeeDueDay = 28;
+        public const int MaxLogDays = 92, MaxLogRows = 500, DefaultLogDays = 7, MaxGraceDays = 30, MaxFeeDueDay = 28, MaxDueSoonDays = 30, MaxOverdueDays = 365;
+
+        /// <summary>Quiet hours: a push may only be timed between these (India time, both allowed).</summary>
+        public static readonly TimeOnly EarliestPush = new(7, 0), LatestPush = new(21, 0);
+        public static bool InPushHours(TimeOnly t) => t >= EarliestPush && t <= LatestPush;
 
         public static string? NormalizePlatform(string? value)
         {
@@ -102,15 +106,38 @@ namespace smss_api_service_layer.service
             TimeOnly dueTime = default;
             if (request.FeeDueAlertSendTime != null && !NotificationRules.TryParseSendTime(request.FeeDueAlertSendTime, out dueTime))
                 return Reply<NotificationSettingsDto>(400, "The fee notice time must look like 10:00 (24-hour, India time).", null);
+            if (!TryParseOptionalTime(request.FeeReminderTime2, out var time2) || !TryParseOptionalTime(request.FeeReminderTime3, out var time3))
+                return Reply<NotificationSettingsDto>(400, "A reminder time must look like 14:00 (24-hour, India time), or be left empty.", null);
+            if (request.FeeDueSoonDays is { } soon and (< 0 or > NotificationRules.MaxDueSoonDays))
+                return Reply<NotificationSettingsDto>(400, $"Due-soon days must be between 0 and {NotificationRules.MaxDueSoonDays}.", null);
+            if (request.FeeOverdueMaxDays is { } cap and (< 0 or > NotificationRules.MaxOverdueDays))
+                return Reply<NotificationSettingsDto>(400, $"The overdue day limit must be between 1 and {NotificationRules.MaxOverdueDays}, or empty for no limit.", null);
             try
             {
                 var row = await _repo.GetSettingsForUpdateAsync(schoolId, ct);
                 var now = DateTime.UtcNow;
-                if (row == null)
-                {
-                    row = new TbSchoolNotificationSettings { SchoolId = schoolId, CreatedAt = now };
-                    _repo.AddSettings(row);
-                }
+                var isNew = row == null;
+                row ??= new TbSchoolNotificationSettings { SchoolId = schoolId, CreatedAt = now };
+
+                // checked against what will be stored: a field left out of the request keeps the school's value
+                var second = request.FeeReminderTime2 == null ? row.FeeReminderTime2 : time2;
+                var third = request.FeeReminderTime3 == null ? row.FeeReminderTime3 : time3;
+                var slots = new[] { sendTime, second, third }.Where(t => t != null).Select(t => t!.Value).ToList();
+                if (slots.Any(t => !NotificationRules.InPushHours(t)))
+                    return Reply<NotificationSettingsDto>(400, "Reminder times must be between 07:00 and 21:00.", null);
+                if (slots.Distinct().Count() != slots.Count)
+                    return Reply<NotificationSettingsDto>(400, "The reminder times must all be different.", null);
+                var absentAt = request.AbsentAlertSendTime != null ? absentTime : row.AbsentAlertSendTime;
+                if ((request.AbsentPushEnabled ?? row.AbsentPushEnabled) && !NotificationRules.InPushHours(absentAt))
+                    return Reply<NotificationSettingsDto>(400, "With absence app notifications on, the absence time must be between 07:00 and 21:00.", null);
+
+                if (isNew) _repo.AddSettings(row);
+                row.FeeReminderTime2 = second;
+                row.FeeReminderTime3 = third;
+                if (request.FeeDueSoonDays is { } dueSoon) row.FeeDueSoonDays = (short)dueSoon;
+                if (request.FeeOverdueMaxDays is { } maxDays) row.FeeOverdueMaxDays = maxDays == 0 ? null : (short)maxDays;
+                if (request.AbsentPushEnabled is { } absentPush) row.AbsentPushEnabled = absentPush;
+                if (request.NoticePushEnabled is { } noticePush) row.NoticePushEnabled = noticePush;
                 row.FeeReminderEnabled = request.FeeReminderEnabled;
                 row.FeeReminderSendTime = sendTime;
                 row.FeeReminderGraceDays = (short)request.FeeReminderGraceDays;
@@ -127,6 +154,16 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<NotificationSettingsDto>(ex, "saving notification settings"); }
         }
 
+        /// <summary>Null or blank is a valid "no time"; anything else must be HH:mm.</summary>
+        private static bool TryParseOptionalTime(string? value, out TimeOnly? time)
+        {
+            time = null;
+            if (string.IsNullOrWhiteSpace(value)) return true;
+            if (!NotificationRules.TryParseSendTime(value, out var parsed)) return false;
+            time = parsed;
+            return true;
+        }
+
         private static NotificationSettingsDto ToDto(TbSchoolNotificationSettings? r) => r == null
             ? new NotificationSettingsDto()
             : new NotificationSettingsDto
@@ -141,7 +178,13 @@ namespace smss_api_service_layer.service
                 FeeDueAlertEnabled = r.FeeDueAlertEnabled,
                 FeeDueAlertDay = r.FeeDueAlertDay,
                 FeeDueAlertSendTime = r.FeeDueAlertSendTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                LastFeeDueAlertRunMonth = r.LastFeeDueAlertRunMonth
+                LastFeeDueAlertRunMonth = r.LastFeeDueAlertRunMonth,
+                FeeReminderTime2 = r.FeeReminderTime2?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                FeeReminderTime3 = r.FeeReminderTime3?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                FeeDueSoonDays = r.FeeDueSoonDays,
+                FeeOverdueMaxDays = r.FeeOverdueMaxDays,
+                AbsentPushEnabled = r.AbsentPushEnabled,
+                NoticePushEnabled = r.NoticePushEnabled
             };
 
         private ApiResponse<T> Error<T>(Exception ex, string action)

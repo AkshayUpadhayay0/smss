@@ -17,8 +17,8 @@ const PREVIEW_URL = `${URL}/fee-reminders/preview`;
 const env = <T>(data: T) => ({ status: true, statusCode: 200, message: 'ok', data });
 const failure = (statusCode: number, message: string) => ({ status: false, statusCode, message, data: null });
 
-const DEFAULTS: NotificationSettings = { feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, lastFeeReminderRunDate: null, absentAlertEnabled: false, absentAlertSendTime: '11:00', lastAbsentAlertRunDate: null, feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', lastFeeDueAlertRunMonth: null };
-const SAVED: NotificationSettings = { feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, lastFeeReminderRunDate: '2026-11-18', absentAlertEnabled: true, absentAlertSendTime: '10:00', lastAbsentAlertRunDate: '2026-11-18', feeDueAlertEnabled: true, feeDueAlertDay: 5, feeDueAlertSendTime: '09:30', lastFeeDueAlertRunMonth: '2026-11-01' };
+const DEFAULTS: NotificationSettings = { feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, lastFeeReminderRunDate: null, absentAlertEnabled: false, absentAlertSendTime: '11:00', lastAbsentAlertRunDate: null, feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', lastFeeDueAlertRunMonth: null, feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: null, absentPushEnabled: false, noticePushEnabled: false };
+const SAVED: NotificationSettings = { feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, lastFeeReminderRunDate: '2026-11-18', absentAlertEnabled: true, absentAlertSendTime: '10:00', lastAbsentAlertRunDate: '2026-11-18', feeDueAlertEnabled: true, feeDueAlertDay: 5, feeDueAlertSendTime: '09:30', lastFeeDueAlertRunMonth: '2026-11-01', feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: null, absentPushEnabled: false, noticePushEnabled: false };
 const PREVIEW: FeeReminderPreview = { date: '2026-11-19', graceDays: 3, studentsToRemind: 5, withDevice: 3, withoutDevice: 2 };
 
 describe('NotificationSettingsComponent', () => {
@@ -67,7 +67,7 @@ describe('NotificationSettingsComponent', () => {
     it('shows the title, the explanation and the defaults (off, 09:00, 0 days) when nothing was saved', () => {
       open();
       expect(el().textContent).toContain('Notification Settings');
-      expect(el().textContent).toContain('one push notification a day');
+      expect(el().textContent).toContain('one notification a day');
       expect(el().textContent).toContain('does not show the amount');
       expect(el().querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
       expect(field('feeReminderSendTime').value).toBe('09:00');
@@ -132,7 +132,7 @@ describe('NotificationSettingsComponent', () => {
       expect(button('Save settings')!.disabled).toBe(false);
       button('Save settings')!.click();
       const req = http.expectOne(URL);
-      expect(req.request.body).toEqual({ feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, absentAlertEnabled: true, absentAlertSendTime: '10:15', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00' });
+      expect(req.request.body).toEqual({ feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, absentAlertEnabled: true, absentAlertSendTime: '10:15', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: 0, absentPushEnabled: false, noticePushEnabled: false });
       req.flush(env({ ...DEFAULTS, absentAlertEnabled: true, absentAlertSendTime: '10:15' }));
     });
 
@@ -160,6 +160,7 @@ describe('NotificationSettingsComponent', () => {
       expect(req.request.body).toEqual({
         feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, absentAlertEnabled: false, absentAlertSendTime: '11:00',
         feeDueAlertEnabled: true, feeDueAlertDay: 7, feeDueAlertSendTime: '09:15',
+        feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: 0, absentPushEnabled: false, noticePushEnabled: false,
       });
       req.flush(env({ ...DEFAULTS, feeDueAlertEnabled: true, feeDueAlertDay: 7, feeDueAlertSendTime: '09:15' }));
     });
@@ -178,6 +179,72 @@ describe('NotificationSettingsComponent', () => {
     });
   });
 
+  describe('app notification settings', () => {
+    const save = () => {
+      button('Save settings')!.click();
+      return http.expectOne(URL);
+    };
+    const set = (name: string, on: boolean) => {
+      cmp()['form'].controls[name].setValue(on);
+      fixture.detectChanges();
+    };
+
+    it('a school from before shows empty 2nd and 3rd times and no day limit, and starts clean', () => {
+      open({ ...DEFAULTS, feeReminderTime2: null, feeReminderTime3: null });
+      expect(field('feeReminderTime2').value).toBe('');
+      expect(field('feeReminderTime3').value).toBe('');
+      expect(field('feeDueSoonDays').value).toBe('4');
+      expect(field('feeOverdueMaxDays').value).toBe('');
+      expect(el().querySelector('.savebar')).toBeNull();
+    });
+
+    it('sends the new choices; cleared fields go as "" and 0', () => {
+      open({ ...DEFAULTS, feeOverdueMaxDays: 30 });
+      type('feeReminderTime2', '');
+      type('feeReminderTime3', '20:00');
+      type('feeDueSoonDays', '0');
+      type('feeOverdueMaxDays', '');
+      set('absentPushEnabled', true);
+      set('noticePushEnabled', true);
+      const req = save();
+      expect(req.request.body).toMatchObject({ feeReminderTime2: '', feeReminderTime3: '20:00', feeDueSoonDays: 0, feeOverdueMaxDays: 0, absentPushEnabled: true, noticePushEnabled: true });
+      req.flush(env({ ...DEFAULTS, feeReminderTime2: null }));
+    });
+
+    it.each([
+      ['feeReminderSendTime', '06:59'],
+      ['feeReminderTime2', '21:01'],
+      ['feeReminderTime3', '23:00'],
+      ['feeDueSoonDays', '31'],
+      ['feeDueSoonDays', ''],
+      ['feeOverdueMaxDays', '0'],
+      ['feeOverdueMaxDays', '366'],
+      ['feeOverdueMaxDays', '1.5'],
+    ])('%s "%s" blocks Save', (name, bad) => {
+      open(DEFAULTS);
+      type(name, bad);
+      expect(button('Save settings')!.disabled).toBe(true);
+    });
+
+    it('two reminder times may not be the same', () => {
+      open(DEFAULTS);
+      type('feeReminderTime2', '18:00');
+      expect(el().textContent).toContain('must all be different');
+      expect(button('Save settings')!.disabled).toBe(true);
+    });
+
+    it('the absence time is held to 07:00-21:00 only while the app notification is on, and stays editable for it', () => {
+      open(DEFAULTS);
+      set('absentPushEnabled', true);
+      expect(field('absentAlertSendTime').matches(':disabled')).toBe(false); // WhatsApp is off
+      type('absentAlertSendTime', '06:00');
+      expect(el().textContent).toContain('With absence app notifications on');
+      expect(button('Save settings')!.disabled).toBe(true);
+      set('absentPushEnabled', false);
+      expect(button('Save settings')!.disabled).toBe(false);
+    });
+  });
+
   describe('saving', () => {
     it('has no save bar until something changes, then PUTs the exact request and shows a clean state', () => {
       open(DEFAULTS);
@@ -192,7 +259,7 @@ describe('NotificationSettingsComponent', () => {
       button('Save settings')!.click();
       const req = http.expectOne(URL);
       expect(req.request.method).toBe('PUT');
-      expect(req.request.body).toEqual({ feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, absentAlertEnabled: false, absentAlertSendTime: '11:00', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00' });
+      expect(req.request.body).toEqual({ feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, absentAlertEnabled: false, absentAlertSendTime: '11:00', feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: 0, absentPushEnabled: false, noticePushEnabled: false });
       fixture.detectChanges();
       expect(button('Saving')!.disabled).toBe(true); // loading state: no double submit
       req.flush(env(SAVED));
@@ -250,7 +317,7 @@ describe('NotificationSettingsComponent', () => {
       http.expectNone(URL);
     });
 
-    it.each(['00:00', '09:05', '23:59'])('send time "%s" is accepted', (good) => {
+    it.each(['07:00', '09:05', '21:00'])('send time "%s" is accepted', (good) => {
       open(SAVED);
       type('feeReminderSendTime', good);
       expect(cmp()['form'].controls.feeReminderSendTime.valid).toBe(true);
@@ -270,7 +337,7 @@ describe('NotificationSettingsComponent', () => {
       expect([...el().querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['App notifications (push)', 'WhatsApp messages to parents']);
       expect([...el().querySelectorAll('.badge')].map((b) => b.textContent!.trim())).toEqual(['Push', 'WhatsApp']);
       expect([...el().querySelectorAll('h3')].map((h) => h.textContent)).toEqual([
-        'Fee reminders', 'Preview today', 'Absence messages to parents (WhatsApp)', 'Fee due messages to parents (WhatsApp)',
+        'Fee reminders', 'Preview today', 'Absence notifications (app)', 'Notice notifications (app)', 'Absence messages to parents (WhatsApp)', 'Fee due messages to parents (WhatsApp)',
       ]);
     });
 
@@ -288,11 +355,11 @@ describe('NotificationSettingsComponent', () => {
 
     it('shows On / Off in each card header and disables a card\'s fields while it is off', () => {
       open();
-      expect(chips()).toEqual(['Off', 'Off', 'Off']);
+      expect(chips()).toEqual(['Off', 'Off', 'Off', 'Off', 'Off']);
       expect(fieldsets().map((f) => f.disabled)).toEqual([true, true, true]);
       expect(field('feeReminderSendTime').matches(':disabled')).toBe(true);
       toggle('absentAlertEnabled', true);
-      expect(chips()).toEqual(['Off', 'On', 'Off']);
+      expect(chips()).toEqual(['Off', 'Off', 'Off', 'On', 'Off']);
       expect(fieldsets().map((f) => f.disabled)).toEqual([true, false, true]);
       expect(field('absentAlertSendTime').matches(':disabled')).toBe(false);
     });

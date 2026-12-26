@@ -32,7 +32,8 @@ namespace smss_api.Controllers
         public async Task<IActionResult> Get(CancellationToken ct) =>
             Refuse() ?? Reply(await _service.GetAsync(User.GetSchoolId(), ct));
 
-        // PUT api/NotificationSettings   Body: { feeReminderEnabled, feeReminderSendTime: "09:00", feeReminderGraceDays: 0..30 }
+        // PUT api/NotificationSettings   Body: { feeReminderEnabled, feeReminderSendTime: "09:00", feeReminderGraceDays: 0..30 } plus the optional fields of
+        // NotificationSettingsRequest (left out = unchanged). Reminder times: 07:00 to 21:00, all different.
         [HttpPut]
         public async Task<IActionResult> Save([FromBody] NotificationSettingsRequest request, CancellationToken ct)
         {

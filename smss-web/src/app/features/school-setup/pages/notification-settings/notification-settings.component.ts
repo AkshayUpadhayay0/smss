@@ -1,17 +1,42 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { HasUnsavedChanges } from '../../../../core/guards/unsaved-changes.guard';
 import { extractErrorMessage } from '../../../../core/interceptors/error.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, CardComponent, IconComponent, InputComponent, PageHeaderComponent } from '../../../../shared/components';
-import { FeeReminderPreview, MAX_FEE_DUE_DAY, MAX_GRACE_DAYS, NotificationSettings, SEND_TIME } from '../../models/notification-settings.model';
+import {
+  EARLIEST_PUSH,
+  FeeReminderPreview,
+  LATEST_PUSH,
+  MAX_DUE_SOON_DAYS,
+  MAX_FEE_DUE_DAY,
+  MAX_GRACE_DAYS,
+  MAX_OVERDUE_DAYS,
+  NotificationSettings,
+  SEND_TIME,
+} from '../../models/notification-settings.model';
 import { NotificationSettingsService } from '../../services/notification-settings.service';
 
 /** A whole number of days: digits only (the server takes an integer). */
 const wholeNumber = (c: { value: unknown }): ValidationErrors | null => (/^\d+$/.test(String(c.value ?? '').trim()) ? null : { whole: true });
+
+const outsidePushHours = (time: string): boolean => SEND_TIME.test(time) && (time < EARLIEST_PUSH || time > LATEST_PUSH);
+
+/** A fee reminder time: empty, malformed (left to the pattern validator) or between the quiet hours. */
+const pushHours = (c: { value: unknown }): ValidationErrors | null => (outsidePushHours(String(c.value ?? '').trim()) ? { hours: true } : null);
+
+/** Rules that span fields, the same as the server's: the reminder times differ, and the absence time is inside the quiet hours while the app notification is on. */
+const acrossFields = (group: AbstractControl): ValidationErrors | null => {
+  const v = group.value as { feeReminderSendTime: string; feeReminderTime2: string; feeReminderTime3: string; absentPushEnabled: boolean; absentAlertSendTime: string };
+  const times = [v.feeReminderSendTime, v.feeReminderTime2, v.feeReminderTime3].map((t) => t.trim()).filter((t) => t !== '');
+  const errors: ValidationErrors = {};
+  if (new Set(times).size !== times.length) errors['sameTimes'] = true;
+  if (v.absentPushEnabled && outsidePushHours(v.absentAlertSendTime.trim())) errors['absentHours'] = true;
+  return Object.keys(errors).length ? errors : null;
+};
 
 /** The server's own reason for a refusal (4xx: it says what is wrong or who may do this); a plain message for a server error or anything unexpected. */
 function failureMessage(e: unknown, fallback: string): string {
@@ -19,8 +44,8 @@ function failureMessage(e: unknown, fallback: string): string {
 }
 
 /**
- * School Setup → Notification Settings (School Admin only): the daily fee-reminder push. Students with an overdue fee get one notification a day on the
- * school app until the dues are paid. The message never shows the amount. "Preview today" is a dry run that sends nothing.
+ * School Setup → Notification Settings (School Admin only): app (push) notifications (fee reminders, absence, notices) and the WhatsApp messages to parents.
+ * No message shows an amount on the app. "Preview today" is a dry run that sends nothing. See Docs/parent-push-notifications-design.md.
  */
 @Component({
   selector: 'app-notification-settings',
@@ -37,6 +62,8 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
 
   protected readonly breadcrumbs = [{ label: 'School Setup' }, { label: 'Notification Settings' }];
   protected readonly maxGrace = MAX_GRACE_DAYS;
+  protected readonly maxDueSoon = MAX_DUE_SOON_DAYS;
+  protected readonly maxOverdue = MAX_OVERDUE_DAYS;
 
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
@@ -50,7 +77,7 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
 
   protected readonly form = new FormGroup({
     feeReminderEnabled: new FormControl(false, { nonNullable: true }),
-    feeReminderSendTime: new FormControl('09:00', { nonNullable: true, validators: [Validators.required, Validators.pattern(SEND_TIME)] }),
+    feeReminderSendTime: new FormControl('09:00', { nonNullable: true, validators: [Validators.required, Validators.pattern(SEND_TIME), pushHours] }),
     feeReminderGraceDays: new FormControl('0', {
       nonNullable: true,
       validators: [Validators.required, wholeNumber, Validators.min(0), Validators.max(MAX_GRACE_DAYS)],
@@ -60,7 +87,14 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
     feeDueAlertEnabled: new FormControl(false, { nonNullable: true }),
     feeDueAlertDay: new FormControl('1', { nonNullable: true, validators: [Validators.required, wholeNumber, Validators.min(1), Validators.max(MAX_FEE_DUE_DAY)] }),
     feeDueAlertSendTime: new FormControl('10:00', { nonNullable: true, validators: [Validators.required, Validators.pattern(SEND_TIME)] }),
-  });
+    feeReminderTime2: new FormControl('14:00', { nonNullable: true, validators: [Validators.pattern(SEND_TIME), pushHours] }),
+    feeReminderTime3: new FormControl('18:00', { nonNullable: true, validators: [Validators.pattern(SEND_TIME), pushHours] }),
+    feeDueSoonDays: new FormControl('4', { nonNullable: true, validators: [Validators.required, wholeNumber, Validators.min(0), Validators.max(MAX_DUE_SOON_DAYS)] }),
+    /** Empty = no limit. */
+    feeOverdueMaxDays: new FormControl('', { nonNullable: true, validators: [Validators.pattern(/^\s*\d*\s*$/), Validators.min(1), Validators.max(MAX_OVERDUE_DAYS)] }),
+    absentPushEnabled: new FormControl(false, { nonNullable: true }),
+    noticePushEnabled: new FormControl(false, { nonNullable: true }),
+  }, { validators: acrossFields });
   /** The form's value and validity as signals (a computed() cannot see `form.valid` or a reset made with emitEvent: false). */
   protected readonly value = signal(this.form.getRawValue());
   protected readonly formValid = signal(true);
@@ -81,7 +115,13 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
       v.absentAlertSendTime.trim() !== s.absentAlertSendTime ||
       v.feeDueAlertEnabled !== s.feeDueAlertEnabled ||
       v.feeDueAlertDay.trim() !== String(s.feeDueAlertDay) ||
-      v.feeDueAlertSendTime.trim() !== s.feeDueAlertSendTime
+      v.feeDueAlertSendTime.trim() !== s.feeDueAlertSendTime ||
+      v.feeReminderTime2.trim() !== (s.feeReminderTime2 ?? '') ||
+      v.feeReminderTime3.trim() !== (s.feeReminderTime3 ?? '') ||
+      v.feeDueSoonDays.trim() !== String(s.feeDueSoonDays) ||
+      v.feeOverdueMaxDays.trim() !== String(s.feeOverdueMaxDays ?? '') ||
+      v.absentPushEnabled !== s.absentPushEnabled ||
+      v.noticePushEnabled !== s.noticePushEnabled
     );
   });
   protected readonly maxFeeDueDay = MAX_FEE_DUE_DAY;
@@ -127,6 +167,12 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
         feeDueAlertEnabled: s.feeDueAlertEnabled,
         feeDueAlertDay: String(s.feeDueAlertDay),
         feeDueAlertSendTime: s.feeDueAlertSendTime,
+        feeReminderTime2: s.feeReminderTime2 ?? '',
+        feeReminderTime3: s.feeReminderTime3 ?? '',
+        feeDueSoonDays: String(s.feeDueSoonDays),
+        feeOverdueMaxDays: String(s.feeOverdueMaxDays ?? ''),
+        absentPushEnabled: s.absentPushEnabled,
+        noticePushEnabled: s.noticePushEnabled,
       },
       { emitEvent: false },
     );
@@ -172,6 +218,12 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
         feeDueAlertEnabled: v.feeDueAlertEnabled,
         feeDueAlertDay: Number(v.feeDueAlertDay.trim()),
         feeDueAlertSendTime: v.feeDueAlertSendTime.trim(),
+        feeReminderTime2: v.feeReminderTime2.trim(),
+        feeReminderTime3: v.feeReminderTime3.trim(),
+        feeDueSoonDays: Number(v.feeDueSoonDays.trim()),
+        feeOverdueMaxDays: Number(v.feeOverdueMaxDays.trim()), // empty = 0 = no limit
+        absentPushEnabled: v.absentPushEnabled,
+        noticePushEnabled: v.noticePushEnabled,
       })
       .pipe(finalize(() => this.saving.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -200,11 +252,29 @@ export class NotificationSettingsComponent implements OnInit, HasUnsavedChanges 
       });
   }
 
-  protected err(name: 'feeReminderSendTime' | 'feeReminderGraceDays' | 'absentAlertSendTime' | 'feeDueAlertSendTime' | 'feeDueAlertDay'): string | undefined {
+  protected err(
+    name:
+      | 'feeReminderSendTime'
+      | 'feeReminderTime2'
+      | 'feeReminderTime3'
+      | 'feeReminderGraceDays'
+      | 'feeDueSoonDays'
+      | 'feeOverdueMaxDays'
+      | 'absentAlertSendTime'
+      | 'feeDueAlertSendTime'
+      | 'feeDueAlertDay',
+  ): string | undefined {
     const c = this.form.controls[name];
+    if (name === 'absentAlertSendTime' && !c.errors && this.form.hasError('absentHours')) {
+      return `With absence app notifications on, choose a time between ${EARLIEST_PUSH} and ${LATEST_PUSH}.`;
+    }
     if (!c.errors) return undefined;
     if (name === 'feeDueAlertDay') return `Enter a day of the month from 1 to ${MAX_FEE_DUE_DAY}.`;
-    if (name === 'feeReminderSendTime' || name === 'absentAlertSendTime' || name === 'feeDueAlertSendTime') return 'Enter a time like 09:00 (24-hour, India time).';
+    if (name === 'feeDueSoonDays') return `Enter a whole number of days, from 0 to ${MAX_DUE_SOON_DAYS}.`;
+    if (name === 'feeOverdueMaxDays') return `Enter a number of days from 1 to ${MAX_OVERDUE_DAYS}, or leave it empty.`;
+    if (name !== 'feeReminderGraceDays') {
+      return c.errors['hours'] ? `Choose a time between ${EARLIEST_PUSH} and ${LATEST_PUSH}.` : 'Enter a time like 09:00 (24-hour, India time).';
+    }
     if (c.errors['required'] || c.errors['whole']) return `Enter a whole number of days, from 0 to ${MAX_GRACE_DAYS}.`;
     return `The grace period must be between 0 and ${MAX_GRACE_DAYS} days.`;
   }
