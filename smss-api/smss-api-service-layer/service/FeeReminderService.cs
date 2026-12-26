@@ -11,6 +11,8 @@ namespace smss_api_service_layer.service
     {
         /// <summary>The log row of one parent's combined message.</summary>
         public const string FeeReminder = "FEE_REMINDER";
+        /// <summary>One absence notification, per student and day.</summary>
+        public const string Absent = "ABSENT";
         /// <summary>The data payload of a message: what the most urgent thing in it is.</summary>
         public const string FeeOverdue = "FEE_OVERDUE", FeeDue = "FEE_DUE";
     }
@@ -70,8 +72,6 @@ namespace smss_api_service_layer.service
     {
         public const short MaxAttempts = 3;
         private const int AggregateChunk = 500;
-        private const int SendBatchRows = 250;
-        private const string DryRunNote = "Dry run: validated by FCM, not delivered.";
 
         private readonly INotificationRepository _repo;
         private readonly IStudentRepository _students;
@@ -98,16 +98,13 @@ namespace smss_api_service_layer.service
 
         private enum Action { None, FullRun, Retry }
 
-        /// <summary>A slot's run is allowed up to one tick after 21:00, so a 21:00 time is not lost between two ticks.</summary>
-        private static readonly TimeOnly QuietFrom = NotificationRules.LatestPush.AddMinutes(10);
-
         public async Task<FeeReminderTickResult> RunTickAsync(CancellationToken ct)
         {
             var result = new FeeReminderTickResult();
             if (!_firebase.Value.PushEnabled) return result;
             var nowUtc = _clock.GetUtcNow().UtcDateTime;
             var today = SchoolClock.DateOf(nowUtc);
-            var timeNow = IndiaTimeOfDay(nowUtc, today);
+            var timeNow = PushClock.IndiaTimeOfDay(nowUtc, today);
 
             var enabled = await _repo.GetEnabledSettingsAsync(ct);
             result.SchoolsChecked = enabled.Count;
@@ -148,19 +145,16 @@ namespace smss_api_service_layer.service
         /// </summary>
         private static (Action Action, short Slot) Decide(TbSchoolNotificationSettings s, DateOnly today, TimeOnly timeNow)
         {
-            if (!s.FeeReminderEnabled || timeNow < NotificationRules.EarliestPush || timeNow >= QuietFrom) return (Action.None, 0);
+            if (!s.FeeReminderEnabled || PushClock.IsQuiet(timeNow)) return (Action.None, 0);
             var times = new TimeOnly?[] { s.FeeReminderSendTime, s.FeeReminderTime2, s.FeeReminderTime3 }
-                .Select((t, i) => (Slot: (short)(i + 1), Time: t is { } v ? Clamp(v) : (TimeOnly?)null)).Where(x => x.Time != null).ToList();
+                .Select((t, i) => (Slot: (short)(i + 1), Time: t is { } v ? PushClock.Clamp(v) : (TimeOnly?)null)).Where(x => x.Time != null).ToList();
             var passed = times.Where(x => x.Time <= timeNow).OrderBy(x => x.Time).ThenBy(x => x.Slot).LastOrDefault();
             if (passed.Time == null) return (Action.None, 0);
             if (s.LastFeeReminderRunDate is not { } last || last < today) return (Action.FullRun, passed.Slot);
             var done = s.LastFeeReminderSlot ?? 1;
-            var doneTime = times.FirstOrDefault(x => x.Slot == done).Time ?? Clamp(s.FeeReminderSendTime);
+            var doneTime = times.FirstOrDefault(x => x.Slot == done).Time ?? PushClock.Clamp(s.FeeReminderSendTime);
             return passed.Slot != done && passed.Time > doneTime ? (Action.FullRun, passed.Slot) : (Action.Retry, done);
         }
-
-        private static TimeOnly Clamp(TimeOnly t) =>
-            t < NotificationRules.EarliestPush ? NotificationRules.EarliestPush : t > NotificationRules.LatestPush ? NotificationRules.LatestPush : t;
 
         private async Task RunSchoolAsync(string schoolId, DateOnly today, DateTime nowUtc, TimeOnly timeNow, FeeReminderTickResult result, CancellationToken ct)
         {
@@ -299,92 +293,12 @@ namespace smss_api_service_layer.service
         private async Task<int> SendOpenRowsAsync(string schoolId, DateOnly today, DateTime nowUtc, FeeReminderTickResult result, CancellationToken ct)
         {
             var rows = await _repo.GetOpenLogRowsAsync(schoolId, today, NotificationTypes.FeeReminder, MaxAttempts, includeDryRun: !_firebase.Value.DryRun, ct);
-            foreach (var batch in rows.Chunk(SendBatchRows))
-            {
-                ct.ThrowIfCancellationRequested();
-                var userIds = batch.Where(r => r.UserId != null).Select(r => r.UserId!.Value).Distinct().ToArray();
-                var devices = userIds.Length == 0 ? new List<ActiveDevice>() : await _repo.GetActiveDevicesAsync(schoolId, userIds, ct);
-                var byUser = devices.GroupBy(d => d.UserId).ToDictionary(g => g.Key, g => g.ToList());
-
-                // one message per (row, device); remember which row each belongs to
-                var messages = new List<FcmMessage>();
-                var owners = new List<TbPushNotificationLog>();
-                foreach (var row in batch)
-                {
-                    if (row.UserId is long uid && byUser.TryGetValue(uid, out var own))
-                        foreach (var d in own) { messages.Add(new FcmMessage(d.Token, row.Title, row.Body, row.Title == FeeReminderText.TitleOverdue ? NotificationTypes.FeeOverdue : NotificationTypes.FeeDue)); owners.Add(row); }
-                    else
-                    {
-                        row.Status = PushStatuses.NoDevice;
-                        row.DevicesTargeted = 0; row.DevicesSucceeded = 0;
-                        row.ErrorSummary = null;
-                        result.NoDevice++;
-                    }
-                }
-
-                var deadTokens = new List<string>();
-                if (messages.Count > 0)
-                {
-                    var results = await _fcm.SendAsync(messages, ct);
-                    var perRow = owners.Distinct().ToDictionary(r => r, _ => new List<FcmResult>());
-                    for (var i = 0; i < messages.Count; i++)
-                    {
-                        perRow[owners[i]].Add(results[i]);
-                        if (results[i].Kind == FcmResultKind.InvalidToken) deadTokens.Add(messages[i].Token);
-                    }
-                    foreach (var (row, rs) in perRow) Apply(row, rs, nowUtc, result);
-                }
-
-                // statuses first, then the dead-token clean-up: if the second fails, the log is still right
-                await _repo.SaveChangesAsync(ct);
-                if (deadTokens.Count > 0) await _repo.DeactivateTokensAsync(deadTokens.Distinct().ToArray(), ct);
-            }
+            await PushDelivery.SendAsync(_repo, _fcm, _firebase.Value.DryRun, schoolId, rows,
+                row => row.Title == FeeReminderText.TitleOverdue ? NotificationTypes.FeeOverdue : NotificationTypes.FeeDue, nowUtc, result, ct);
             return rows.Count;
         }
 
-        private void Apply(TbPushNotificationLog row, List<FcmResult> rs, DateTime nowUtc, FeeReminderTickResult result)
-        {
-            row.AttemptCount++;
-            row.DevicesTargeted = (short)rs.Count;
-            row.DevicesSucceeded = (short)rs.Count(r => r.Kind == FcmResultKind.Success);
-            if (row.DevicesSucceeded > 0)
-            {
-                if (_firebase.Value.DryRun)
-                {
-                    // Validated, not delivered: DRY_RUN never counts as sent, so a real run the same day still sends (and updates this row in place)
-                    row.Status = PushStatuses.DryRun;
-                    row.SentAt = null;
-                    row.ErrorSummary = DryRunNote;
-                    result.DryRun++;
-                    return;
-                }
-                row.Status = PushStatuses.Sent;
-                row.SentAt = nowUtc;
-                row.ErrorSummary = null;
-                result.Sent++;
-                return;
-            }
-            row.Status = PushStatuses.Failed;
-            var transient = rs.Any(r => r.Kind == FcmResultKind.Transient);
-            var code = rs.Select(r => r.ErrorCode).FirstOrDefault(c => !string.IsNullOrEmpty(c));
-            if (transient)
-                row.ErrorSummary = Trim("Temporary delivery problem" + (code != null ? $" ({code})" : "") + (row.AttemptCount >= MaxAttempts ? "; no more retries today." : "; will retry."));
-            else
-            {
-                // Dead tokens or a permanent refusal: retrying the same thing today cannot help
-                row.AttemptCount = Math.Max(row.AttemptCount, MaxAttempts);
-                row.ErrorSummary = Trim("No device accepted the notification" + (code != null ? $" ({code})" : "") + ".");
-            }
-            result.Failed++;
-        }
-
-        private static string Trim(string s) => s.Length <= 500 ? s : s[..500];
-
         // ------------------------------------------------------------------ helpers
-
-        /// <summary>The India wall-clock time of an instant, derived from the shared SchoolClock (no second time-zone definition).</summary>
-        private static TimeOnly IndiaTimeOfDay(DateTime utc, DateOnly indiaDate) =>
-            TimeOnly.FromTimeSpan(utc - SchoolClock.StartOfDayUtc(indiaDate));
 
         private static ApiResponse<T> Reply<T>(int code, string message, T? data) =>
             new() { Status = code is >= 200 and < 300, StatusCode = code, Message = message, Data = data };

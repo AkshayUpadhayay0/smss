@@ -3,7 +3,7 @@ using smss_api_db_layer.entity;
 namespace smss_api_db_layer.@interface
 {
     /// <summary>One child a parent login can be reminded about: the login is that of the child's PRIMARY guardian, with portal access on.</summary>
-    public record FeeRecipient(string StudentId, string FirstName, long UserId);
+    public record ParentRecipient(string StudentId, string FirstName, long UserId);
     /// <summary>One combined message for one parent: the children it speaks about are kept for the log.</summary>
     public record ParentPush(long UserId, string Title, string Body, string[] StudentIds);
     public record ActiveDevice(long UserId, long DeviceId, string Token);
@@ -37,11 +37,19 @@ namespace smss_api_db_layer.@interface
         Task<bool> UnlockSchoolRunAsync(string schoolId);
         Task<long?> GetCurrentAcademicYearIdAsync(string schoolId, CancellationToken ct);
         /// <summary>Active students enrolled (Active) in the year whose primary guardian (Active, not merged, portal access on) has an Active Guardian login. School id on every table.</summary>
-        Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct);
+        Task<List<ParentRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct);
         /// <summary>One PENDING row per parent for the day and slot; a row that already exists is left alone. Returns the rows really inserted.</summary>
         Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct);
         /// <summary>The day's rows still to send: PENDING, plus FAILED ones under the attempt cap, plus (only when <paramref name="includeDryRun"/>, i.e. a REAL run) the day's DRY_RUN rows, which were validated but never delivered. A row is dropped once the parent has a newer one that day. Tracked, for updating.</summary>
         Task<List<TbPushNotificationLog>> GetOpenLogRowsAsync(string schoolId, DateOnly date, string type, short maxAttempts, bool includeDryRun, CancellationToken ct);
+
+        // absence notifications
+        /// <summary>Settings of every Active school that switched absence app notifications on.</summary>
+        Task<List<TbSchoolNotificationSettings>> GetAbsentPushSettingsAsync(CancellationToken ct);
+        /// <summary>Active students marked absent on the date without an Approved leave covering it, whose primary guardian (Active, not merged, portal access on) has an Active Guardian login.</summary>
+        Task<List<ParentRecipient>> GetAbsentRecipientsAsync(string schoolId, DateOnly date, string guardianUserType, CancellationToken ct);
+        /// <summary>One PENDING row per student for the day; a row that already exists (unique student + type + day) is left alone.</summary>
+        Task<int> CreateStudentLogRowsAsync(string schoolId, DateOnly date, string type, string title, IReadOnlyCollection<(ParentRecipient Student, string Body)> rows, CancellationToken ct);
 
         // admin reads
         Task<bool> StudentBelongsToSchoolAsync(string schoolId, string studentId, CancellationToken ct);

@@ -47,3 +47,11 @@ Fee reminders now go to the primary guardian's login (portal access on), one row
 - **Server switch:** `Firebase:PushEnabled` (default true). `Firebase:DryRun` is still true in the committed settings.
 
 Do not deploy before the mobile release that registers parents' phones (stage 1), or nobody receives fee reminders.
+
+## 8. Stage 4 as built (26 Dec 2026, scratch databases only)
+
+Absence push to the primary guardian, run by the same background job as the fee reminders. Own switch (`absent_push_enabled`), own log rows (`ABSENT`, one per student and day) and no dependence on the WhatsApp switches or consent.
+
+- One message per absent child (not combined across siblings): attendance for siblings is often marked at different times.
+- The absence time is shared with the WhatsApp absence card; a value outside 07:00 to 21:00 is moved inside it.
+- A mark corrected to present before a retry is not sent. A message already delivered is not withdrawn.

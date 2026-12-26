@@ -33,7 +33,7 @@ namespace smss_api_tests
         private sealed class MemRepo : INotificationRepository
         {
             public readonly List<TbSchoolNotificationSettings> Settings = new();
-            public readonly Dictionary<string, List<FeeRecipient>> Overdue = new();
+            public readonly Dictionary<string, List<ParentRecipient>> Overdue = new();
             public readonly Dictionary<long, string> Devices = new(); // user id -> token (one device each)
             public readonly List<TbPushNotificationLog> Log = new();
 
@@ -43,8 +43,8 @@ namespace smss_api_tests
             public Task<bool> TryLockSchoolRunAsync(string schoolId, CancellationToken ct) => Task.FromResult(true);
             public Task<bool> UnlockSchoolRunAsync(string schoolId) => Task.FromResult(true);
             public Task<long?> GetCurrentAcademicYearIdAsync(string schoolId, CancellationToken ct) => Task.FromResult<long?>(1);
-            public Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct) =>
-                Task.FromResult(Overdue.TryGetValue(schoolId, out var l) ? l.ToList() : new List<FeeRecipient>());
+            public Task<List<ParentRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct) =>
+                Task.FromResult(Overdue.TryGetValue(schoolId, out var l) ? l.ToList() : new List<ParentRecipient>());
             public Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct)
             {
                 var added = 0;
@@ -64,7 +64,10 @@ namespace smss_api_tests
             public Task<int> SaveChangesAsync(CancellationToken ct) => Task.FromResult(0);
             public void ClearTracking() { }
 
-            // not used by the job
+            // not used by the fee job
+            public Task<List<TbSchoolNotificationSettings>> GetAbsentPushSettingsAsync(CancellationToken ct) => throw new NotSupportedException();
+            public Task<List<ParentRecipient>> GetAbsentRecipientsAsync(string schoolId, DateOnly date, string guardianUserType, CancellationToken ct) => throw new NotSupportedException();
+            public Task<int> CreateStudentLogRowsAsync(string schoolId, DateOnly date, string type, string title, IReadOnlyCollection<(ParentRecipient Student, string Body)> rows, CancellationToken ct) => throw new NotSupportedException();
             public Task UpsertDeviceAsync(string schoolId, long userId, string token, string platform, string? label, string? appVersion, CancellationToken ct) => throw new NotSupportedException();
             public Task<int> DeactivateOwnDeviceAsync(long userId, string token, CancellationToken ct) => throw new NotSupportedException();
             public void AddSettings(TbSchoolNotificationSettings row) => throw new NotSupportedException();

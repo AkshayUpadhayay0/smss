@@ -19,6 +19,12 @@ namespace smss_api_service_layer.@interface
         public bool NotReady { get; set; }
     }
 
+    public interface IAbsentPushService
+    {
+        /// <summary>One tick: for each school with absence app notifications on, after its absence time (India), one message per absent student to the primary guardian.</summary>
+        Task<FeeReminderTickResult> RunTickAsync(CancellationToken ct);
+    }
+
     public interface IFeeReminderService
     {
         /// <summary>

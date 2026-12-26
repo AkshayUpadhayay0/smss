@@ -130,7 +130,7 @@ namespace smss_api_db_layer.repository
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).OrderByDescending(y => y.StartDate)
                 .Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
 
-        public async Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct)
+        public async Task<List<ParentRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct)
         {
             var activeId = await ActiveStatusIdAsync(ct);
             if (activeId == null) return new();
@@ -145,7 +145,7 @@ namespace smss_api_db_layer.repository
                       && l.IsPrimary && l.PortalAccess && g.StatusId == activeId && g.MergedIntoGuardianId == null
                       && u.UserType == guardianUserType && u.StatusId == activeId
                 select new { s.StudentId, s.FirstName, u.UserId }).Distinct().ToListAsync(ct);
-            return rows.Select(r => new FeeRecipient(r.StudentId, r.FirstName, r.UserId)).OrderBy(r => r.StudentId, StringComparer.Ordinal).ToList();
+            return rows.Select(r => new ParentRecipient(r.StudentId, r.FirstName, r.UserId)).OrderBy(r => r.StudentId, StringComparer.Ordinal).ToList();
         }
 
         public async Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct)
@@ -165,6 +165,54 @@ namespace smss_api_db_layer.repository
                             && (l.Status == "PENDING" || (l.Status == "FAILED" && l.AttemptCount < maxAttempts) || (includeDryRun && l.Status == "DRY_RUN"))
                             && !_db.PushNotificationLog.Any(n => n.SchoolId == schoolId && n.NotifyDate == date && n.NotificationType == type && n.UserId == l.UserId && n.NotificationId > l.NotificationId))
                 .OrderBy(l => l.NotificationId).ToListAsync(ct);
+
+        // ---- absence notifications ----
+        public async Task<List<TbSchoolNotificationSettings>> GetAbsentPushSettingsAsync(CancellationToken ct)
+        {
+            var activeId = await ActiveStatusIdAsync(ct);
+            if (activeId == null) return new();
+            return await (from s in _db.SchoolNotificationSettings.AsNoTracking()
+                          join sc in _db.Schools.AsNoTracking() on s.SchoolId equals sc.SchoolId
+                          where s.AbsentPushEnabled && sc.SchoolStatusId == activeId
+                          orderby s.SchoolId
+                          select s).ToListAsync(ct);
+        }
+
+        public async Task<List<ParentRecipient>> GetAbsentRecipientsAsync(string schoolId, DateOnly date, string guardianUserType, CancellationToken ct)
+        {
+            var activeId = await ActiveStatusIdAsync(ct);
+            if (activeId == null) return new();
+            // the "Absent" status by its code or name (lookup rows differ between environments); the same tests as the WhatsApp absence alert
+            var absentIds = await _db.LutAttendanceStatuses.AsNoTracking()
+                .Where(x => x.StatusCode.ToUpper() == "ABSENT" || x.StatusName.ToUpper() == "ABSENT").Select(x => x.AttendanceStatusId).ToListAsync(ct);
+            if (absentIds.Count == 0) return new();
+            var rows = await (
+                from a in _db.StudentAttendance.AsNoTracking()
+                join s in _db.Students.AsNoTracking() on a.StudentId equals s.StudentId
+                join l in _db.StudentGuardians.AsNoTracking() on s.StudentId equals l.StudentId
+                join g in _db.Guardians.AsNoTracking() on l.GuardianId equals g.GuardianId
+                join u in _db.Users.AsNoTracking() on g.UserId equals (long?)u.UserId
+                where a.SchoolId == schoolId && s.SchoolId == schoolId && g.SchoolId == schoolId && u.SchoolId == schoolId
+                      && a.AttendanceDate == date && absentIds.Contains(a.AttendanceStatusId) && s.StatusId == activeId
+                      && !_db.StudentLeaveRequests.Any(r => r.SchoolId == schoolId && r.StudentId == a.StudentId && r.Status == "Approved" && r.FromDate <= date && r.ToDate >= date)
+                      && l.IsPrimary && l.PortalAccess && g.StatusId == activeId && g.MergedIntoGuardianId == null
+                      && u.UserType == guardianUserType && u.StatusId == activeId
+                select new { s.StudentId, s.FirstName, u.UserId }).Distinct().ToListAsync(ct);
+            return rows.Select(r => new ParentRecipient(r.StudentId, r.FirstName, r.UserId)).OrderBy(r => r.StudentId, StringComparer.Ordinal).ToList();
+        }
+
+        public async Task<int> CreateStudentLogRowsAsync(string schoolId, DateOnly date, string type, string title, IReadOnlyCollection<(ParentRecipient Student, string Body)> rows, CancellationToken ct)
+        {
+            if (rows.Count == 0) return 0;
+            var studentIds = rows.Select(r => r.Student.StudentId).ToArray();
+            var userIds = rows.Select(r => r.Student.UserId).ToArray();
+            var bodies = rows.Select(r => r.Body).ToArray();
+            return await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO public.tb_push_notification_log (school_id, user_id, student_id, notification_type, notify_date, title, body, status)
+                SELECT {schoolId}, x.user_id, x.student_id, {type}, {date}, {title}, x.body, 'PENDING'
+                FROM unnest({studentIds}::varchar[], {userIds}::bigint[], {bodies}::varchar[]) AS x(student_id, user_id, body)
+                ON CONFLICT (student_id, notification_type, notify_date) DO NOTHING", ct);
+        }
 
         // ---- admin reads ----
         public Task<bool> StudentBelongsToSchoolAsync(string schoolId, string studentId, CancellationToken ct) =>

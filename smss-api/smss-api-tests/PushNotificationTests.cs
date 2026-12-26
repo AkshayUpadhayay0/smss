@@ -488,6 +488,85 @@ namespace smss_api_tests
             Assert.DoesNotContain("₹", body);
         }
 
+        // ------------------------------------------------------------------ absence notifications to parents
+
+        private static void AbsentOn(TaxDb db, string at = "11:00") =>
+            db.Exec($"insert into tb_school_notification_settings (school_id, absent_push_enabled, absent_alert_send_time) values ('{SchoolA}', true, '{at}') " +
+                    $"on conflict (school_id) do update set absent_push_enabled = true, absent_alert_send_time = '{at}'");
+
+        private static void Mark(TaxDb db, string student, string status = "ABSENT")
+        {
+            var id = db.Scalar<long>($"select attendance_status_id from lut_attendance_status where upper(status_code) = '{status}'");
+            db.Exec($"delete from tb_student_attendance where student_id = '{student}' and attendance_date = '2026-11-19'");
+            db.Exec($"insert into tb_student_attendance (school_id, academic_year_id, section_id, class_id, student_id, attendance_date, attendance_status_id, marked_by, marked_at, created_at, updated_at) " +
+                    $"select e.school_id, e.academic_year_id, s.section_id, s.class_id, e.student_id, '2026-11-19', {id}, {TaxDb.UserA}, now(), now(), now() " +
+                    $"from tb_student_enrollments e join tb_sections s on s.section_id = e.class_section_id where e.student_id = '{student}' and e.academic_year_id = {TaxDb.YearA}");
+        }
+
+        private static async Task<FakeFcm> AbsentTick(TaxDb db, int hour, int minute, FakeFcm? fcm = null, bool dryRun = false, bool enabled = true)
+        {
+            fcm ??= new FakeFcm();
+            await new AbsentPushService(new NotificationRepository(db.Ctx()), fcm, new FixedClock(0, hour, minute),
+                Options.Create(new FirebaseOptions { DryRun = dryRun, PushEnabled = enabled }), NullLogger<AbsentPushService>.Instance).RunTickAsync(default);
+            return fcm;
+        }
+
+        [DbFact]
+        public async Task Absence_AfterTheTime_OncePerStudent_AndALateMarkGoesAtTheNextTick()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            AbsentOn(db); Mark(db, s[0].Student); Mark(db, s[1].Student, "PRESENT");
+            await Register(db, s[0].User, "tok-0"); await Register(db, s[1].User, "tok-1");
+
+            Assert.Empty((await AbsentTick(db, 10, 55)).Sent);
+            var m = Assert.Single((await AbsentTick(db, 11, 0)).Sent);
+            var name = db.Scalar<string>($"select first_name from tb_students where student_id = '{s[0].Student}'");
+            Assert.Equal(("tok-0", "Marked absent", "ABSENT", $"{name} was marked absent today (19 Nov). Open the app for details."), (m.Token, m.Title, m.DataType, m.Body));
+            Assert.Empty((await AbsentTick(db, 11, 5)).Sent);
+            Mark(db, s[1].Student);
+            Assert.Equal("tok-1", Assert.Single((await AbsentTick(db, 15, 0)).Sent).Token);
+            Assert.Equal(2, LogCount(db));
+        }
+
+        [DbFact]
+        public async Task Absence_ApprovedLeave_PortalOff_SwitchOff_Night_SendNothing()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            AbsentOn(db); Mark(db, s[0].Student); Mark(db, s[1].Student);
+            await Register(db, s[0].User, "tok-0"); await Register(db, s[1].User, "tok-1");
+            db.Exec($"insert into tb_student_leave_requests (school_id, student_id, leave_type_id, from_date, to_date, reason, status, applied_by, applied_at, approved_by, approved_at, created_at, updated_at) " +
+                    $"select '{SchoolA}', '{s[0].Student}', min(leave_type_id), '2026-11-18', '2026-11-20', 'x', 'Approved', {TaxDb.UserA}, now(), {TaxDb.UserA}, now(), now(), now() from lut_leave_type where applies_to_student");
+            db.Exec($"update tb_student_guardians set portal_access = false where student_id = '{s[1].Student}'");
+
+            Assert.Empty((await AbsentTick(db, 11, 5)).Sent);
+            db.Exec($"update tb_student_guardians set portal_access = true where student_id = '{s[1].Student}'");
+            Assert.Empty((await AbsentTick(db, 11, 5, enabled: false)).Sent);
+            Assert.Empty((await AbsentTick(db, 22, 0)).Sent);
+            Assert.Equal(0, LogCount(db));
+            db.Exec($"update tb_school_notification_settings set absent_push_enabled = false where school_id = '{SchoolA}'");
+            Assert.Empty((await AbsentTick(db, 11, 5)).Sent);
+        }
+
+        [DbFact]
+        public async Task Absence_AFailedSendIsNotRetriedOnceTheMarkIsCorrected_AndADryRunIsSentForReal()
+        {
+            using var db = new TaxDb();
+            var s = LoginStudents(db);
+            AbsentOn(db); Mark(db, s[0].Student); Mark(db, s[1].Student);
+            await Register(db, s[0].User, "tok-0"); await Register(db, s[1].User, "tok-1");
+            await AbsentTick(db, 11, 0, dryRun: true);
+            Assert.Equal(("DRY_RUN", "DRY_RUN"), (LogStatus2(db, s[0].Student), LogStatus2(db, s[1].Student)));
+
+            Mark(db, s[0].Student, "PRESENT");
+            var real = await AbsentTick(db, 11, 5);
+
+            Assert.Equal("tok-1", Assert.Single(real.Sent).Token);
+        }
+
+        private static string? LogStatus2(TaxDb db, string student) => db.Scalar<string?>($"select status from tb_push_notification_log where student_id = '{student}'");
+
         // ------------------------------------------------------------------ devices and send results
 
         [DbFact]
