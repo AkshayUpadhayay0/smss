@@ -33,7 +33,7 @@ namespace smss_api_tests
         private sealed class MemRepo : INotificationRepository
         {
             public readonly List<TbSchoolNotificationSettings> Settings = new();
-            public readonly Dictionary<string, List<EligibleStudent>> Overdue = new();
+            public readonly Dictionary<string, List<FeeRecipient>> Overdue = new();
             public readonly Dictionary<long, string> Devices = new(); // user id -> token (one device each)
             public readonly List<TbPushNotificationLog> Log = new();
 
@@ -43,14 +43,14 @@ namespace smss_api_tests
             public Task<bool> TryLockSchoolRunAsync(string schoolId, CancellationToken ct) => Task.FromResult(true);
             public Task<bool> UnlockSchoolRunAsync(string schoolId) => Task.FromResult(true);
             public Task<long?> GetCurrentAcademicYearIdAsync(string schoolId, CancellationToken ct) => Task.FromResult<long?>(1);
-            public Task<List<EligibleStudent>> GetEligibleStudentsAsync(string schoolId, long academicYearId, string studentUserType, CancellationToken ct) =>
-                Task.FromResult(Overdue.TryGetValue(schoolId, out var l) ? l.ToList() : new List<EligibleStudent>());
-            public Task<int> CreateLogRowsAsync(string schoolId, DateOnly date, string type, string title, string body, IReadOnlyCollection<EligibleStudent> students, CancellationToken ct)
+            public Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct) =>
+                Task.FromResult(Overdue.TryGetValue(schoolId, out var l) ? l.ToList() : new List<FeeRecipient>());
+            public Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct)
             {
                 var added = 0;
-                foreach (var s in students.Where(s => !Log.Any(r => r.StudentId == s.StudentId && r.NotifyDate == date)))
+                foreach (var p in pushes.Where(p => !Log.Any(r => r.UserId == p.UserId && r.NotifyDate == date && r.Slot == slot)))
                 {
-                    Log.Add(new TbPushNotificationLog { SchoolId = schoolId, UserId = s.UserId, StudentId = s.StudentId, NotificationType = type, NotifyDate = date, Title = title, Body = body, Status = "PENDING" });
+                    Log.Add(new TbPushNotificationLog { SchoolId = schoolId, UserId = p.UserId, StudentIds = p.StudentIds, NotificationType = type, NotifyDate = date, Slot = slot, Title = p.Title, Body = p.Body, Status = "PENDING" });
                     added++;
                 }
                 return Task.FromResult(added);
@@ -77,6 +77,7 @@ namespace smss_api_tests
         {
             protected override object? Invoke(MethodInfo? method, object?[]? args)
             {
+                if (method?.Name == nameof(IStudentRepository.GetFeeDueRowsAsync)) return Task.FromResult(new List<StudentDueRow>());
                 if (method?.Name != nameof(IStudentRepository.GetFeeAggregatesAsync)) throw new NotSupportedException(method?.Name);
                 var ids = (IReadOnlyCollection<string>)args![2]!;
                 return Task.FromResult(ids.ToDictionary(id => id, id => new StudentFeeAggregate(id, 1000m, 0m, 1)));
@@ -93,7 +94,7 @@ namespace smss_api_tests
         }
 
         private static void Enable(MemRepo repo, string school, DateOnly? lastRun = null) =>
-            repo.Settings.Add(new TbSchoolNotificationSettings { SchoolId = school, FeeReminderEnabled = true, FeeReminderSendTime = new TimeOnly(9, 0), LastFeeReminderRunDate = lastRun });
+            repo.Settings.Add(new TbSchoolNotificationSettings { SchoolId = school, FeeReminderEnabled = true, FeeReminderSendTime = new TimeOnly(9, 0), FeeReminderTime2 = null, FeeReminderTime3 = null, LastFeeReminderRunDate = lastRun });   // one reminder a day
 
         // ------------------------------------------------------------------ tests
 
@@ -102,7 +103,7 @@ namespace smss_api_tests
         {
             var (svc, repo, log, fcm) = Make(new FixedClock(0, 9, 5));
             Enable(repo, School);
-            repo.Overdue[School] = new() { new($"{SecretStudent}1", 1), new($"{SecretStudent}2", 2), new($"{SecretStudent}3", 3) };
+            repo.Overdue[School] = new() { new($"{SecretStudent}1", "Kid", 1), new($"{SecretStudent}2", "Kid", 2), new($"{SecretStudent}3", "Kid", 3) };
             repo.Devices[1] = SecretToken + "-ok";   // delivered
             repo.Devices[2] = SecretToken + "-dead"; // refused for good
             // student 3 has no device
@@ -119,7 +120,7 @@ namespace smss_api_tests
         {
             var (svc, repo, log, _) = Make(new FixedClock(0, 9, 5));
             Enable(repo, School);
-            repo.Overdue[School] = new() { new($"{SecretStudent}1", 1), new($"{SecretStudent}2", 2) };
+            repo.Overdue[School] = new() { new($"{SecretStudent}1", "Kid", 1), new($"{SecretStudent}2", "Kid", 2) };
             repo.Devices[1] = SecretToken;
 
             await svc.RunTickAsync(default);
@@ -140,7 +141,7 @@ namespace smss_api_tests
             var features = Fake.Of<smss_api_service_layer.@interface.IFeatureAccessService>(new() { ["IsOpenAsync"] = (Func<object?[], object?>)(_ => false) });
             var (svc, repo, log, _) = Make(new FixedClock(0, 9, 5), features: features);
             Enable(repo, School);
-            repo.Overdue[School] = new() { new("S1", 1) };
+            repo.Overdue[School] = new() { new("S1", "Kid", 1) };
             repo.Devices[1] = "t1";
 
             var result = await svc.RunTickAsync(default);
@@ -155,7 +156,7 @@ namespace smss_api_tests
         {
             var (svc, repo, log, _) = Make(new FixedClock(0, 9, 5), dryRun: true);
             Enable(repo, School);
-            repo.Overdue[School] = new() { new("S1", 1), new("S2", 2), new("S3", 3) };
+            repo.Overdue[School] = new() { new("S1", "Kid", 1), new("S2", "Kid", 2), new("S3", "Kid", 3) };
             repo.Devices[1] = "t1"; repo.Devices[2] = "t2";
 
             await svc.RunTickAsync(default);
@@ -168,8 +169,8 @@ namespace smss_api_tests
         {
             var (svc, repo, log, _) = Make(new FixedClock(0, 9, 5));
             Enable(repo, School); Enable(repo, Other);
-            repo.Overdue[School] = new() { new("A1", 1) };
-            repo.Overdue[Other] = new() { new("B1", 2), new("B2", 3) };
+            repo.Overdue[School] = new() { new("A1", "Kid", 1) };
+            repo.Overdue[Other] = new() { new("B1", "Kid", 2), new("B2", "Kid", 3) };
             repo.Devices[1] = "ta"; repo.Devices[2] = "tb";
 
             await svc.RunTickAsync(default);
@@ -185,7 +186,7 @@ namespace smss_api_tests
             var clock = new FixedClock(0, 9, 5);
             var (svc, repo, log, _) = Make(clock);
             Enable(repo, School);
-            repo.Overdue[School] = new() { new("S1", 1) };
+            repo.Overdue[School] = new() { new("S1", "Kid", 1) };
             repo.Devices[1] = "t1";
 
             await svc.RunTickAsync(default);
@@ -201,7 +202,7 @@ namespace smss_api_tests
             var clock = new FixedClock(0, 9, 5);
             var (svc, repo, log, fcm) = Make(clock);
             Enable(repo, School);
-            repo.Overdue[School] = new() { new("S1", 1) };
+            repo.Overdue[School] = new() { new("S1", "Kid", 1) };
             repo.Devices[1] = "t1";
             fcm.Answer = _ => new FcmResult(FcmResultKind.Transient, "UNAVAILABLE"); // will retry
 

@@ -16,6 +16,8 @@ namespace smss_api_service_layer.service
         public const string Section = "Firebase";
         public string? CredentialsPath { get; set; }
         public bool DryRun { get; set; } = true;
+        /// <summary>The server-wide switch for app notifications (separate from ParentNotices:Enabled, which is WhatsApp). false = no push job sends or writes anything.</summary>
+        public bool PushEnabled { get; set; } = true;
     }
 
     public class FcmSender : IFcmSender

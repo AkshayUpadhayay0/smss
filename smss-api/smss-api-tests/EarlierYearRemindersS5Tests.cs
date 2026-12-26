@@ -7,8 +7,8 @@ using Xunit;
 namespace smss_api_tests
 {
     /// <summary>
-    /// "Outstanding from earlier years", step 5 (reminders): an installment still unpaid from an EARLIER year counts toward a student's overdue status for the fee reminder (the text is unchanged and carries no amounts).
-    /// Only students with an Active Student login in the current year are ever reminded. [DbFact]: needs SMSS_TEST_PG (no migration).
+    /// "Outstanding from earlier years", step 5 (reminders): an installment still unpaid from an EARLIER year counts toward a student's overdue status for the fee reminder (the text carries no amounts).
+    /// Only students whose primary guardian has an app login are ever reminded about. [DbFact]: needs SMSS_TEST_PG (no migration).
     /// </summary>
     public class EarlierYearRemindersS5Tests
     {
@@ -19,8 +19,13 @@ namespace smss_api_tests
                 withEarlier ? new EarlierYearDuesRepository(c) : null);
         }
 
-        private static void Login(TaxDb db, string school, string student) =>
-            db.Exec($"insert into tb_users (school_id, user_type, org_user_id, display_name, status_id, is_first_login, password_hash) values ('{school}', 'Student', '{student}', 'S', {EarlierYearsKit.Active}, false, 'x')");
+        /// <summary>A parent login as the student's primary guardian: the reminder goes to parents.</summary>
+        private static void Login(TaxDb db, string school, string student)
+        {
+            var user = db.Scalar<long>($"insert into tb_users (school_id, user_type, org_user_id, display_name, status_id, is_first_login, password_hash) values ('{school}', 'Guardian', 'PAR{student}', 'P', {EarlierYearsKit.Active}, false, 'x') returning user_id");
+            var guardian = db.Scalar<long>($"insert into tb_guardians (school_id, first_name, last_name, relationship, mobile_number, status_id, user_id, created_at, updated_at) values ('{school}', 'P', 'G', 'Mother', '9000000000', {EarlierYearsKit.Active}, {user}, now(), now()) returning guardian_id");
+            db.Exec($"insert into tb_student_guardians (student_id, guardian_id, relationship, is_primary, portal_access, is_emergency_contact, can_pickup_student, created_at, updated_at) values ('{student}', {guardian}, 'Mother', true, true, false, true, now(), now())");
+        }
 
         [DbFact]
         public async Task An_unpaid_installment_from_an_earlier_year_makes_the_student_overdue_for_the_reminder_and_nothing_else_does()

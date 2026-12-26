@@ -325,7 +325,10 @@ namespace smss_api_tests
             var cls = db.Scalar<long>($"select class_id from tb_sections where section_id = {sec}");
             var active = db.Scalar<int>($"select {ActiveSql}");
             db.Exec($"insert into tb_class_teacher_assignments (school_id, academic_year_id, section_id, employee_id, status_id, effective_from) select {Q(A)}, {TaxDb.YearA}, {sec}, (select min(employee_id) from tb_employees where school_id = {Q(A)}), {ActiveSql}, date '2026-04-01' where false");
-            db.Exec($"delete from tb_push_notification_log where false");
+            var parent = db.Scalar<long>($"insert into tb_users (school_id, user_type, org_user_id, display_name, password_hash, is_first_login, status_id) values ({Q(A)}, 'Guardian', 'PARLEAVER', 'Parent', 'x', false, {active}) returning user_id");
+            var guardian = db.Scalar<long>($"insert into tb_guardians (school_id, first_name, last_name, relationship, mobile_number, status_id, user_id, created_at, updated_at) values ({Q(A)}, 'P', 'G', 'Mother', '9000000000', {active}, {parent}, now(), now()) returning guardian_id");
+            db.Exec($"update tb_student_guardians set is_primary = false where student_id = {Q(s)}");
+            db.Exec($"insert into tb_student_guardians (student_id, guardian_id, relationship, is_primary, portal_access, is_emergency_contact, can_pickup_student, created_at, updated_at) values ({Q(s)}, {guardian}, 'Mother', true, true, false, true, now(), now())");
 
             async Task<Dictionary<string, bool>> Snapshot()
             {
@@ -335,7 +338,7 @@ namespace smss_api_tests
                 r["report marks roster"] = (await new ReportMarksRepository(db.Ctx()).GetRosterAsync(A, TaxDb.YearA, sec, active, default)).Any(x => x.StudentId == s);
                 r["class student list"] = (await new StudentRepository(db.Ctx()).GetEnrolledStudentsAsync(A, TaxDb.YearA, sec, default)).Any(x => x.StudentId == s);
                 r["fee class students"] = (await new FeeReportRepository(db.Ctx()).GetClassStudentsAsync(A, TaxDb.YearA, cls, sec, default)).Any(x => x.StudentId == s && x.Live);   // the repository now also returns a leaver (Live = false) so the report can keep them while they owe money
-                r["push eligible"] = (await new NotificationRepository(db.Ctx()).GetEligibleStudentsAsync(A, TaxDb.YearA, "Student", default)).Any(x => x.StudentId == s);
+                r["fee push"] = (await new NotificationRepository(db.Ctx()).GetFeeRecipientsAsync(A, TaxDb.YearA, "Guardian", default)).Any(x => x.StudentId == s);
                 return r;
             }
             var before = await Snapshot();

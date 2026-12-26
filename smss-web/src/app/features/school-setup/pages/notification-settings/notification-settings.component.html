@@ -43,15 +43,15 @@
           <span cardAside class="chip" [class.on]="value().feeReminderEnabled">
             <app-icon [name]="value().feeReminderEnabled ? 'circle-check' : 'circle'" [size]="12" />{{ value().feeReminderEnabled ? 'On' : 'Off' }}
           </span>
-          <p class="lead">{{ parentPush ? 'Push notifications about fees that are coming due or overdue.' : 'A daily push notification to students with an overdue fee.' }}</p>
+          <p class="lead">{{ parentPush ? 'Push notifications to parents about fees that are coming due or overdue.' : 'A daily push notification to parents with an overdue fee.' }}</p>
           <details>
             <summary>How this works</summary>
             @if (parentPush) {
               <p>
-                Before the due date, one notification a day, and one on the due date. After it, a reminder at each of the times below, until the dues are paid. The message does not show the amount.
+                The primary guardian gets one message for all their children: before the due date one a day, and one on the due date. After it, a reminder at each of the times below, until the dues are paid. The message shows names and due dates, never an amount.
               </p>
             } @else {
-              <p>Students with an overdue fee get one push notification a day on the school app, until the dues are paid. The message does not show the amount.</p>
+              <p>The primary guardian of a student with an overdue fee gets one push notification a day on the school app, until the dues are paid. The message shows names and due dates, never an amount.</p>
             }
           </details>
           <label class="switch">
@@ -91,7 +91,7 @@
                 type="number"
                 formControlName="feeDueSoonDays"
                 [errorText]="err('feeDueSoonDays')"
-                [helpText]="'0 to ' + maxDueSoon + '. 0 turns due-soon reminders off.'"
+                [helpText]="'0 to ' + maxDueSoon + '. 0 sends nothing before or on the due date.'"
               />
             }
             <app-input
@@ -120,7 +120,7 @@
         </app-card>
 
         <app-card title="Preview today">
-          <p class="lead">See how many students would be reminded today. A preview sends nothing.</p>
+          <p class="lead">See how many parents would be reminded today. A preview sends nothing.</p>
           <app-button variant="secondary" [disabled]="previewing()" (click)="runPreview()">
             <app-icon [name]="previewing() ? 'loader-circle' : 'eye'" [size]="16" />{{ previewing() ? 'Checking…' : 'Preview today' }}
           </app-button>
@@ -133,8 +133,8 @@
           @if (preview(); as p) {
             <div class="stats" role="group" aria-label="Preview of today's fee reminders">
               <div class="stat">
-                <span class="num">{{ p.studentsToRemind }}</span>
-                <span>Students would be reminded</span>
+                <span class="num">{{ p.parentsToRemind }}</span>
+                <span>Parents would be reminded</span>
               </div>
               <div class="stat">
                 <span class="num ok">{{ p.withDevice }}</span>
@@ -146,7 +146,7 @@
               </div>
             </div>
             <p class="help">
-              Students without the app registered will not receive anything. Counted for {{ p.date }} with a grace period of {{ p.graceDays }}
+              Parents without the app registered will not receive anything, and a child whose primary guardian has no app login is not counted. Students covered: {{ p.studentsToRemind }}. Counted for {{ p.date }} with a grace period of {{ p.graceDays }}
               {{ p.graceDays === 1 ? 'day' : 'days' }}.
             </p>
           }

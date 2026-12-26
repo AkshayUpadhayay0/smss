@@ -2,7 +2,10 @@ using smss_api_db_layer.entity;
 
 namespace smss_api_db_layer.@interface
 {
-    public record EligibleStudent(string StudentId, long UserId);
+    /// <summary>One child a parent login can be reminded about: the login is that of the child's PRIMARY guardian, with portal access on.</summary>
+    public record FeeRecipient(string StudentId, string FirstName, long UserId);
+    /// <summary>One combined message for one parent: the children it speaks about are kept for the log.</summary>
+    public record ParentPush(long UserId, string Title, string Body, string[] StudentIds);
     public record ActiveDevice(long UserId, long DeviceId, string Token);
 
     /// <summary>
@@ -33,11 +36,11 @@ namespace smss_api_db_layer.@interface
         /// <summary>Releases the lock on the SAME connection that took it, then gives the connection back. True when this session really held the lock. Never throws: if the lock cannot be confirmed released, the connection is discarded from the pool instead of being returned still locked.</summary>
         Task<bool> UnlockSchoolRunAsync(string schoolId);
         Task<long?> GetCurrentAcademicYearIdAsync(string schoolId, CancellationToken ct);
-        /// <summary>Active students enrolled (Active) in the year, each with an Active Student login. School id on every table.</summary>
-        Task<List<EligibleStudent>> GetEligibleStudentsAsync(string schoolId, long academicYearId, string studentUserType, CancellationToken ct);
-        /// <summary>One PENDING row per student for the day; a row that already exists (unique student + type + day) is left alone. Returns the rows really inserted.</summary>
-        Task<int> CreateLogRowsAsync(string schoolId, DateOnly date, string type, string title, string body, IReadOnlyCollection<EligibleStudent> students, CancellationToken ct);
-        /// <summary>The day's rows still to send: PENDING, plus FAILED ones under the attempt cap, plus (only when <paramref name="includeDryRun"/>, i.e. a REAL run) the day's DRY_RUN rows, which were validated but never delivered. Tracked, for updating.</summary>
+        /// <summary>Active students enrolled (Active) in the year whose primary guardian (Active, not merged, portal access on) has an Active Guardian login. School id on every table.</summary>
+        Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct);
+        /// <summary>One PENDING row per parent for the day and slot; a row that already exists is left alone. Returns the rows really inserted.</summary>
+        Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct);
+        /// <summary>The day's rows still to send: PENDING, plus FAILED ones under the attempt cap, plus (only when <paramref name="includeDryRun"/>, i.e. a REAL run) the day's DRY_RUN rows, which were validated but never delivered. A row is dropped once the parent has a newer one that day. Tracked, for updating.</summary>
         Task<List<TbPushNotificationLog>> GetOpenLogRowsAsync(string schoolId, DateOnly date, string type, short maxAttempts, bool includeDryRun, CancellationToken ct);
 
         // admin reads

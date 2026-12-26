@@ -20,7 +20,7 @@ const failure = (statusCode: number, message: string) => ({ status: false, statu
 
 const DEFAULTS: NotificationSettings = { feeReminderEnabled: false, feeReminderSendTime: '09:00', feeReminderGraceDays: 0, lastFeeReminderRunDate: null, absentAlertEnabled: false, absentAlertSendTime: '11:00', lastAbsentAlertRunDate: null, feeDueAlertEnabled: false, feeDueAlertDay: 1, feeDueAlertSendTime: '10:00', lastFeeDueAlertRunMonth: null, feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: null, absentPushEnabled: false, noticePushEnabled: false };
 const SAVED: NotificationSettings = { feeReminderEnabled: true, feeReminderSendTime: '10:30', feeReminderGraceDays: 3, lastFeeReminderRunDate: '2026-11-18', absentAlertEnabled: true, absentAlertSendTime: '10:00', lastAbsentAlertRunDate: '2026-11-18', feeDueAlertEnabled: true, feeDueAlertDay: 5, feeDueAlertSendTime: '09:30', lastFeeDueAlertRunMonth: '2026-11-01', feeReminderTime2: '14:00', feeReminderTime3: '18:00', feeDueSoonDays: 4, feeOverdueMaxDays: null, absentPushEnabled: false, noticePushEnabled: false };
-const PREVIEW: FeeReminderPreview = { date: '2026-11-19', graceDays: 3, studentsToRemind: 5, withDevice: 3, withoutDevice: 2 };
+const PREVIEW: FeeReminderPreview = { date: '2026-11-19', graceDays: 3, parentsToRemind: 5, studentsToRemind: 7, withDevice: 3, withoutDevice: 2 };
 
 describe('NotificationSettingsComponent', () => {
   let fixture: ComponentFixture<NotificationSettingsComponent>;
@@ -72,8 +72,8 @@ describe('NotificationSettingsComponent', () => {
     it('shows the title, the explanation and the defaults (off, 09:00, 0 days) when nothing was saved', () => {
       open();
       expect(el().textContent).toContain('Notification Settings');
-      expect(el().textContent).toContain('one notification a day');
-      expect(el().textContent).toContain('does not show the amount');
+      expect(el().textContent).toContain('before the due date one a day');
+      expect(el().textContent).toContain('never an amount');
       expect(el().querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
       expect(field('feeReminderSendTime').value).toBe('09:00');
       expect(field('feeReminderGraceDays').value).toBe('0');
@@ -406,7 +406,7 @@ describe('NotificationSettingsComponent', () => {
       open();
       const details = [...el().querySelectorAll('details')].map((d) => d.textContent!.replace(/\s+/g, ' '));
       expect(details).toHaveLength(3);
-      expect(details[0]).toContain('until the dues are paid. The message does not show the amount.');
+      expect(details[0]).toContain('until the dues are paid. The message shows names and due dates, never an amount.');
       expect(details[1]).toContain('approved leave for the day are skipped, and so are guardians without consent or a WhatsApp number');
       expect(details[1]).toContain('at most once a day');
       expect(details[2]).toContain('earlier dues included, late fee not) and the last due date of the month');
@@ -486,8 +486,8 @@ describe('NotificationSettingsComponent', () => {
       fixture.detectChanges();
 
       const stats = [...el().querySelectorAll('.stat')].map((s) => s.textContent!.replace(/\s+/g, ' ').trim());
-      expect(stats).toEqual(['5Students would be reminded', '3Have the app registered', '2Do not have the app registered']);
-      expect(el().textContent).toContain('Students without the app registered will not receive anything');
+      expect(stats).toEqual(['5Parents would be reminded', '3Have the app registered', '2Do not have the app registered']);
+      expect(el().textContent).toContain('Parents without the app registered will not receive anything');
       expect(button('Preview today')!.disabled).toBe(false);
     });
 

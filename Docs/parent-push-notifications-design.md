@@ -35,3 +35,15 @@ FcmSender treats InvalidArgument as a dead token, so one over-long payload could
 
 ## 6. Stages
 0 Owner checks the VPS (lut_roles GUARDIAN row, scripts 41/42 applied, Firebase env, count of parents who set a password). 1 Mobile registers Guardians and releases a build. 2 Migration, settings, web screen, token fix. 3 Fee reminders to parents. 4 Absence push. 5 Notice push. 6 Deploy with Firebase DryRun, then one test parent on a real phone.
+
+## 7. Stage 3 as built (26 Dec 2026, scratch databases only)
+
+Fee reminders now go to the primary guardian's login (portal access on), one row per parent, day and slot. Student logins get no fee push. Choices made where this document was silent:
+
+- **Due-soon days 0** also means no "due today" message, so schools that already had reminders on get nothing new before or on the due date.
+- **First message of the day** carries everything, whichever time it goes out at (after downtime too). Later ones carry overdue only.
+- **Quiet hours:** a saved time outside 07:00 to 21:00 is moved to the nearest end. Nothing is sent from 21:10 to 07:00.
+- **A failed message** is not retried once the parent has a newer one that day.
+- **Server switch:** `Firebase:PushEnabled` (default true). `Firebase:DryRun` is still true in the committed settings.
+
+Do not deploy before the mobile release that registers parents' phones (stage 1), or nobody receives fee reminders.

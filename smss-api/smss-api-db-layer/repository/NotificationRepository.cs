@@ -130,37 +130,40 @@ namespace smss_api_db_layer.repository
             _db.AcademicYears.AsNoTracking().Where(y => y.SchoolId == schoolId && y.IsCurrent).OrderByDescending(y => y.StartDate)
                 .Select(y => (long?)y.AcademicYearId).FirstOrDefaultAsync(ct);
 
-        public async Task<List<EligibleStudent>> GetEligibleStudentsAsync(string schoolId, long academicYearId, string studentUserType, CancellationToken ct)
+        public async Task<List<FeeRecipient>> GetFeeRecipientsAsync(string schoolId, long academicYearId, string guardianUserType, CancellationToken ct)
         {
             var activeId = await ActiveStatusIdAsync(ct);
             if (activeId == null) return new();
             var rows = await (
                 from s in _db.Students.AsNoTracking()
                 join e in _db.StudentEnrollments.AsNoTracking().LiveOutcome(_db.AcademicYears) on s.StudentId equals e.StudentId
-                join u in _db.Users.AsNoTracking() on s.StudentId equals u.OrgUserId
-                where s.SchoolId == schoolId && e.SchoolId == schoolId && u.SchoolId == schoolId
+                join l in _db.StudentGuardians.AsNoTracking() on s.StudentId equals l.StudentId
+                join g in _db.Guardians.AsNoTracking() on l.GuardianId equals g.GuardianId
+                join u in _db.Users.AsNoTracking() on g.UserId equals (long?)u.UserId
+                where s.SchoolId == schoolId && e.SchoolId == schoolId && g.SchoolId == schoolId && u.SchoolId == schoolId
                       && s.StatusId == activeId && e.StatusId == activeId && e.AcademicYearId == academicYearId
-                      && u.UserType == studentUserType && u.StatusId == activeId
-                select new { s.StudentId, u.UserId }).Distinct().ToListAsync(ct);
-            return rows.Select(r => new EligibleStudent(r.StudentId, r.UserId)).OrderBy(r => r.StudentId, StringComparer.Ordinal).ToList();
+                      && l.IsPrimary && l.PortalAccess && g.StatusId == activeId && g.MergedIntoGuardianId == null
+                      && u.UserType == guardianUserType && u.StatusId == activeId
+                select new { s.StudentId, s.FirstName, u.UserId }).Distinct().ToListAsync(ct);
+            return rows.Select(r => new FeeRecipient(r.StudentId, r.FirstName, r.UserId)).OrderBy(r => r.StudentId, StringComparer.Ordinal).ToList();
         }
 
-        public async Task<int> CreateLogRowsAsync(string schoolId, DateOnly date, string type, string title, string body, IReadOnlyCollection<EligibleStudent> students, CancellationToken ct)
+        public async Task<int> CreateParentLogRowsAsync(string schoolId, DateOnly date, string type, short slot, IReadOnlyCollection<ParentPush> pushes, CancellationToken ct)
         {
-            if (students.Count == 0) return 0;
-            var studentIds = students.Select(s => s.StudentId).ToArray();
-            var userIds = students.Select(s => s.UserId).ToArray();
+            if (pushes.Count == 0) return 0;
+            var json = System.Text.Json.JsonSerializer.Serialize(pushes.Select(p => new { user_id = p.UserId, title = p.Title, body = p.Body, student_ids = p.StudentIds }));
             return await _db.Database.ExecuteSqlInterpolatedAsync($@"
-                INSERT INTO public.tb_push_notification_log (school_id, user_id, student_id, notification_type, notify_date, title, body, status)
-                SELECT {schoolId}, x.user_id, x.student_id, {type}, {date}, {title}, {body}, 'PENDING'
-                FROM unnest({studentIds}::varchar[], {userIds}::bigint[]) AS x(student_id, user_id)
-                ON CONFLICT (student_id, notification_type, notify_date) DO NOTHING", ct);
+                INSERT INTO public.tb_push_notification_log (school_id, user_id, notification_type, notify_date, slot, title, body, status, student_ids)
+                SELECT {schoolId}, x.user_id, {type}, {date}, {slot}, x.title, x.body, 'PENDING', ARRAY(SELECT jsonb_array_elements_text(x.student_ids))::varchar[]
+                FROM jsonb_to_recordset({json}::jsonb) AS x(user_id bigint, title text, body text, student_ids jsonb)
+                ON CONFLICT (user_id, notification_type, notify_date, slot) WHERE student_id IS NULL AND notice_id IS NULL DO NOTHING", ct);
         }
 
         public Task<List<TbPushNotificationLog>> GetOpenLogRowsAsync(string schoolId, DateOnly date, string type, short maxAttempts, bool includeDryRun, CancellationToken ct) =>
             _db.PushNotificationLog
                 .Where(l => l.SchoolId == schoolId && l.NotifyDate == date && l.NotificationType == type
-                            && (l.Status == "PENDING" || (l.Status == "FAILED" && l.AttemptCount < maxAttempts) || (includeDryRun && l.Status == "DRY_RUN")))
+                            && (l.Status == "PENDING" || (l.Status == "FAILED" && l.AttemptCount < maxAttempts) || (includeDryRun && l.Status == "DRY_RUN"))
+                            && !_db.PushNotificationLog.Any(n => n.SchoolId == schoolId && n.NotifyDate == date && n.NotificationType == type && n.UserId == l.UserId && n.NotificationId > l.NotificationId))
                 .OrderBy(l => l.NotificationId).ToListAsync(ct);
 
         // ---- admin reads ----
@@ -170,7 +173,7 @@ namespace smss_api_db_layer.repository
         public Task<List<TbPushNotificationLog>> GetLogAsync(string schoolId, string? studentId, DateOnly from, DateOnly to, int take, CancellationToken ct)
         {
             var q = _db.PushNotificationLog.AsNoTracking().Where(l => l.SchoolId == schoolId && l.NotifyDate >= from && l.NotifyDate <= to);
-            if (studentId != null) q = q.Where(l => l.StudentId == studentId);
+            if (studentId != null) q = q.Where(l => l.StudentId == studentId || (l.StudentIds != null && l.StudentIds.Contains(studentId)));
             return q.OrderByDescending(l => l.NotifyDate).ThenBy(l => l.StudentId).Take(take).ToListAsync(ct);
         }
 

@@ -79,10 +79,26 @@ namespace smss_api_tests
             return list;
         }
 
-        /// <summary>School A students that have an Active Student login, in id order: (student id, user id).</summary>
+        /// <summary>School A students that have a Student login, in id order, each given a PARENT login as primary guardian: (student id, the parent's user id).</summary>
         private static List<(string Student, long User)> LoginStudents(TaxDb db) =>
-            Rows(db, $"select s.student_id, u.user_id from tb_students s join tb_users u on u.org_user_id = s.student_id and u.school_id = s.school_id and u.user_type = 'Student' " +
-                     $"where s.school_id = '{SchoolA}' order by s.student_id").Select(r => ((string)r[0], (long)r[1])).ToList();
+            Rows(db, $"select s.student_id from tb_students s join tb_users u on u.org_user_id = s.student_id and u.school_id = s.school_id and u.user_type = 'Student' " +
+                     $"where s.school_id = '{SchoolA}' order by s.student_id").Select(r => ((string)r[0], Parent(db, (string)r[0]))).ToList();
+
+        /// <summary>A new parent login as the student's primary guardian, with portal access (any earlier primary link is made secondary).</summary>
+        private static long Parent(TaxDb db, string student, string school = SchoolA)
+        {
+            var login = "PAR" + student;
+            var user = db.Scalar<long>($"insert into tb_users (school_id, user_type, org_user_id, display_name, password_hash, is_first_login, status_id) values ('{school}', 'Guardian', '{login}', 'Parent', 'x', false, 1) returning user_id");
+            var guardian = db.Scalar<long>($"insert into tb_guardians (school_id, first_name, last_name, relationship, mobile_number, status_id, user_id, created_at, updated_at) values ('{school}', 'Parent', 'Of', 'Mother', '9000000000', 1, {user}, now(), now()) returning guardian_id");
+            Link(db, student, guardian);
+            return user;
+        }
+
+        private static void Link(TaxDb db, string student, long guardian)
+        {
+            db.Exec($"update tb_student_guardians set is_primary = false where student_id = '{student}'");
+            db.Exec($"insert into tb_student_guardians (student_id, guardian_id, relationship, is_primary, portal_access, is_emergency_contact, can_pickup_student, created_at, updated_at) values ('{student}', {guardian}, 'Mother', true, true, false, true, now(), now())");
+        }
 
         /// <summary>Everybody in school A fully paid: a clean slate where each test then makes exactly the students it wants overdue.</summary>
         private static void PayAll(TaxDb db) => db.Exec($"update tb_student_fee_dues set amount_paid = amount_due where school_id = '{SchoolA}'");
@@ -95,16 +111,18 @@ namespace smss_api_tests
             db.Exec($"update tb_student_fee_dues set amount_due = 1000 where student_id = '{student}' and amount_paid = {paid} and due_date = '{due:yyyy-MM-dd}' and amount_due < 1000");
         }
 
-        private static void Enable(TaxDb db, int grace = 0, string time = "09:00", string? lastRun = null, string school = SchoolA) =>
-            db.Exec($"insert into tb_school_notification_settings (school_id, fee_reminder_enabled, fee_reminder_send_time, fee_reminder_grace_days, last_fee_reminder_run_date) " +
-                    $"values ('{school}', true, '{time}', {grace}, {(lastRun == null ? "null" : $"'{lastRun}'")}) " +
+        private static void Enable(TaxDb db, int grace = 0, string time = "09:00", string? lastRun = null, string school = SchoolA)
+        {
+            db.Exec($"insert into tb_school_notification_settings (school_id, fee_reminder_enabled, fee_reminder_send_time, fee_reminder_grace_days, last_fee_reminder_run_date, fee_due_soon_days) " +
+                    $"values ('{school}', true, '{time}', {grace}, {(lastRun == null ? "null" : $"'{lastRun}'")}, 0) " +
                     $"on conflict (school_id) do update set fee_reminder_enabled = true, fee_reminder_send_time = '{time}', fee_reminder_grace_days = {grace}, last_fee_reminder_run_date = {(lastRun == null ? "null" : $"'{lastRun}'")}");
+        }
 
         private static Task Register(TaxDb db, long user, string token, string school = SchoolA) =>
             Devices(db).RegisterAsync(school, user, new RegisterDeviceRequest { FcmToken = token, Platform = "android" }, default);
 
         private static string? LogStatus(TaxDb db, string student, string? date = null) =>
-            db.Scalar<string?>($"select status from tb_push_notification_log where student_id = '{student}'{(date == null ? "" : $" and notify_date = '{date}'")} order by notification_id desc limit 1");
+            db.Scalar<string?>($"select status from tb_push_notification_log where '{student}' = any(student_ids){(date == null ? "" : $" and notify_date = '{date}'")} order by notification_id desc limit 1");
 
         private static int LogCount(TaxDb db) => db.Scalar<int>("select count(*) from tb_push_notification_log");
 
@@ -159,7 +177,7 @@ namespace smss_api_tests
 
             var p = (await Svc(db, fcm, new FixedClock(0, 9, 5)).PreviewAsync(SchoolA, default)).Data!;
 
-            Assert.Equal((today, 3, 2, 1, 1), (p.Date, p.GraceDays, p.StudentsToRemind, p.WithDevice, p.WithoutDevice));
+            Assert.Equal((today, 3, 2, 2, 1, 1), (p.Date, p.GraceDays, p.ParentsToRemind, p.StudentsToRemind, p.WithDevice, p.WithoutDevice));
             Assert.Empty(fcm.Sent);
             Assert.Equal(0, LogCount(db));
         }
@@ -201,8 +219,8 @@ namespace smss_api_tests
             foreach (var x in s.Take(6)) SetDue(db, x.Student, Yesterday, 0);
             db.Exec($"update tb_students set status_id = 2 where student_id = '{s[1].Student}'");                       // inactive student
             db.Exec($"update tb_student_enrollments set status_id = 2 where student_id = '{s[2].Student}'");            // inactive enrollment
-            db.Exec($"update tb_users set status_id = 2 where org_user_id = '{s[3].Student}' and user_type = 'Student'"); // login blocked
-            db.Exec($"delete from tb_users where org_user_id = '{s[4].Student}' and user_type = 'Student'");             // no login at all
+            db.Exec($"update tb_users set status_id = 2 where org_user_id = 'PAR{s[3].Student}'"); // parent login blocked
+            db.Exec($"update tb_guardians set user_id = null where user_id = {s[4].User}");                             // the parent has no login
             db.Exec($"update tb_academic_years set is_current = false where school_id = '{SchoolA}'");                    // temporarily: nothing current...
             db.Exec($"update tb_academic_years set is_current = true where academic_year_id = {TaxDb.YearA}");
             db.Exec($"insert into tb_academic_years (school_id, year_name, start_date, end_date, is_current, status_id) select school_id, 'Other', '2025-04-01', '2026-03-31', false, status_id from tb_academic_years where academic_year_id = {TaxDb.YearA}");
@@ -288,12 +306,13 @@ namespace smss_api_tests
             using var db = new TaxDb();
             var s = LoginStudents(db);
             var repo = new NotificationRepository(db.Ctx());
-            var one = new[] { new smss_api_db_layer.@interface.EligibleStudent(s[0].Student, s[0].User) };
+            var one = new[] { new smss_api_db_layer.@interface.ParentPush(s[0].User, "t", "b", new[] { s[0].Student }) };
             var date = FixedClock.Day1;
-            Assert.Equal(1, await repo.CreateLogRowsAsync(SchoolA, date, "FEE_OVERDUE", "t", "b", one, default));
-            Assert.Equal(0, await repo.CreateLogRowsAsync(SchoolA, date, "FEE_OVERDUE", "t", "b", one, default));   // ON CONFLICT DO NOTHING
+            Assert.Equal(1, await repo.CreateParentLogRowsAsync(SchoolA, date, "FEE_REMINDER", 1, one, default));
+            Assert.Equal(0, await repo.CreateParentLogRowsAsync(SchoolA, date, "FEE_REMINDER", 1, one, default));   // ON CONFLICT DO NOTHING
+            Assert.Equal(1, await repo.CreateParentLogRowsAsync(SchoolA, date, "FEE_REMINDER", 2, one, default));   // the next slot is its own row
             var ex = Assert.Throws<PostgresException>(() => db.Exec(
-                $"insert into tb_push_notification_log (school_id, student_id, notification_type, notify_date, title, body) values ('{SchoolA}', '{s[0].Student}', 'FEE_OVERDUE', '2026-11-19', 't', 'b')"));
+                $"insert into tb_push_notification_log (school_id, user_id, notification_type, notify_date, slot, title, body) values ('{SchoolA}', {s[0].User}, 'FEE_REMINDER', '2026-11-19', 1, 't', 'b')"));
             Assert.Equal("23505", ex.SqlState);
         }
 
@@ -314,6 +333,159 @@ namespace smss_api_tests
             Assert.Equal(1, results.Sum(r => r.SchoolsSkippedLocked));
             Assert.Equal(4, fcm.Sent.Count);
             Assert.Equal(4, LogCount(db));
+        }
+
+        // ------------------------------------------------------------------ parents: combined messages, slots, due soon, quiet hours, cap
+
+        private static void Times(TaxDb db, string? second = "14:00", string? third = "18:00", int soon = 0, int? cap = null) =>
+            db.Exec($"update tb_school_notification_settings set fee_reminder_time_2 = {(second == null ? "null" : $"'{second}'")}, fee_reminder_time_3 = {(third == null ? "null" : $"'{third}'")}, " +
+                    $"fee_due_soon_days = {soon}, fee_overdue_max_days = {(cap?.ToString() ?? "null")} where school_id = '{SchoolA}'");
+
+        private static string Name(TaxDb db, string student) => db.Scalar<string>($"select first_name from tb_students where student_id = '{student}'");
+
+        private static async Task<FakeFcm> Tick(TaxDb db, int hour, int minute, FakeFcm? fcm = null, int day = 0)
+        {
+            fcm ??= new FakeFcm();
+            await Svc(db, fcm, new FixedClock(day, hour, minute)).RunTickAsync(default);
+            return fcm;
+        }
+
+        [DbFact]
+        public async Task Siblings_GetOneMessageNamingBoth()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            var guardian = db.Scalar<long>($"select guardian_id from tb_guardians where user_id = {s[0].User}");
+            Link(db, s[1].Student, guardian);
+            SetDue(db, s[0].Student, Yesterday, 0); SetDue(db, s[1].Student, Yesterday, 0); Enable(db);
+            await Register(db, s[0].User, "tok-a");
+
+            var m = Assert.Single((await Tick(db, 9, 5)).Sent);
+
+            Assert.Contains(Name(db, s[0].Student), m.Body); Assert.Contains(Name(db, s[1].Student), m.Body);
+            Assert.Equal(1, LogCount(db));
+            Assert.Equal(2, db.Scalar<int>("select cardinality(student_ids) from tb_push_notification_log"));
+        }
+
+        [DbFact]
+        public async Task Slots_TheFirstMessageHasEverything_LaterOnesOverdueOnly_AndStopWhenPaid()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, Yesterday, 0);
+            SetDue(db, s[1].Student, FixedClock.Day1, 0);                  // due today
+            SetDue(db, s[2].Student, FixedClock.Day1.AddDays(4), 0);       // the first day of "due soon"
+            SetDue(db, s[3].Student, FixedClock.Day1.AddDays(5), 0);       // one day too early
+            Enable(db); Times(db, soon: 4);
+            foreach (var i in new[] { 0, 1, 2, 3 }) await Register(db, s[i].User, "tok-" + i);
+
+            var morning = await Tick(db, 9, 5);
+            Assert.Equal(new[] { "tok-0:Fee overdue:FEE_OVERDUE", "tok-1:Fee due today:FEE_DUE", "tok-2:Fee due soon:FEE_DUE" }, morning.Sent.Select(m => $"{m.Token}:{m.Title}:{m.DataType}").Order().ToArray());
+            Assert.Contains("(23 Nov)", morning.Sent.Single(m => m.Token == "tok-2").Body);
+            Assert.Empty((await Tick(db, 13, 55)).Sent);                    // nothing between the times
+            Assert.Equal("tok-0", Assert.Single((await Tick(db, 14, 0)).Sent).Token);
+            db.Exec($"update tb_student_fee_dues set amount_paid = amount_due where student_id = '{s[0].Student}'");
+            Assert.Empty((await Tick(db, 18, 5)).Sent);
+            Assert.Equal(3, db.Scalar<short>($"select last_fee_reminder_slot from tb_school_notification_settings where school_id = '{SchoolA}'"));
+        }
+
+        [DbFact]
+        public async Task AfterDowntime_OnlyTheLatestMissedTimeIsSent_WithEverything()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, FixedClock.Day1, 0); Enable(db); Times(db, soon: 4);
+            await Register(db, s[0].User, "tok-a");
+
+            var fcm = await Tick(db, 15, 0);
+            await Tick(db, 15, 5, fcm);
+
+            Assert.Equal("Fee due today", Assert.Single(fcm.Sent).Title);
+            Assert.Equal(2, db.Scalar<short>("select slot from tb_push_notification_log"));
+        }
+
+        [DbFact]
+        public async Task QuietHours_AnOldOutOfHoursTimeIsMovedInside_AndNothingGoesOutAtNight()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, Yesterday, 0); Enable(db, time: "05:00");
+            await Register(db, s[0].User, "tok-a");
+
+            Assert.Empty((await Tick(db, 6, 55)).Sent);
+            Assert.Empty((await Tick(db, 22, 0)).Sent);                     // down all day: not made up at night
+            Assert.Single((await Tick(db, 7, 0, day: 1)).Sent);
+        }
+
+        [DbFact]
+        public async Task OverdueCap_CountsFromTheLatestMissedDueDate()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, FixedClock.Day1.AddDays(-7), 0);      // the last day inside a cap of 7
+            SetDue(db, s[1].Student, FixedClock.Day1.AddDays(-8), 0);      // past it
+            Enable(db); Times(db, null, null, cap: 7);
+            await Register(db, s[0].User, "tok-a"); await Register(db, s[1].User, "tok-b");
+
+            Assert.Equal("tok-a", Assert.Single((await Tick(db, 9, 5)).Sent).Token);
+        }
+
+        [DbFact]
+        public async Task OnlyThePrimaryGuardianWithPortalAccessIsTold()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, Yesterday, 0); SetDue(db, s[1].Student, Yesterday, 0); Enable(db);
+            await Register(db, s[0].User, "tok-off"); await Register(db, s[1].User, "tok-second");
+            db.Exec($"update tb_student_guardians set portal_access = false where student_id = '{s[0].Student}'");
+            db.Exec($"update tb_student_guardians set is_primary = false where student_id = '{s[1].Student}'");
+
+            Assert.Empty((await Tick(db, 9, 5)).Sent);
+            Assert.Equal(0, LogCount(db));
+        }
+
+        [DbFact]
+        public async Task AFailedMorningMessageIsNotResentOnceALaterOneExists()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, Yesterday, 0); Enable(db); Times(db);
+            await Register(db, s[0].User, "tok-a");
+            var fcm = new FakeFcm { Answer = _ => new FcmResult(FcmResultKind.Transient, "Unavailable") };
+            await Tick(db, 9, 5, fcm);
+            fcm.Answer = _ => new FcmResult(FcmResultKind.Success);
+
+            await Tick(db, 14, 0, fcm);
+            await Tick(db, 14, 5, fcm);
+
+            Assert.Equal(2, fcm.Sent.Count);                                // the failed 09:00 attempt and the 14:00 message
+        }
+
+        [DbFact]
+        public async Task TheServerSwitchOff_SendsAndWritesNothing()
+        {
+            using var db = new TaxDb(); PayAll(db);
+            var s = LoginStudents(db);
+            SetDue(db, s[0].Student, Yesterday, 0); Enable(db);
+            await Register(db, s[0].User, "tok-a");
+            var c = db.Ctx();
+            var fcm = new FakeFcm();
+            await new FeeReminderService(new NotificationRepository(c), new StudentRepository(c), fcm, new FixedClock(0, 9, 5),
+                Options.Create(new FirebaseOptions { DryRun = false, PushEnabled = false }), NullLogger<FeeReminderService>.Instance).RunTickAsync(default);
+            Assert.Empty(fcm.Sent);
+            Assert.Equal(0, LogCount(db));
+        }
+
+        [Fact]
+        public void TheText_NamesWhatFits_ThenSaysHowManyMore_AndStaysShort()
+        {
+            var children = Enumerable.Range(1, 12).Select(i => new FeeChild("S" + i, "Childnumber" + i, true, new DateOnly(2026, 11, 10), true, new DateOnly(2026, 11, 23))).ToList();
+            var (title, body) = FeeReminderText.Compose(children);
+            Assert.Equal("Fee overdue", title);
+            Assert.Contains("Overdue: Childnumber1 (10 Nov)", body);
+            Assert.Contains("more. Due today: ", body);
+            Assert.True(body.Length <= 300, body.Length + " characters");
+            Assert.DoesNotContain("₹", body);
         }
 
         // ------------------------------------------------------------------ devices and send results
@@ -368,7 +540,7 @@ namespace smss_api_tests
 
             Assert.Equal("FAILED", LogStatus(db, s[0].Student));
             Assert.False(db.Scalar<bool>("select is_active from tb_user_devices where fcm_token = 'dead-token'"));
-            Assert.Equal(3, db.Scalar<int>($"select attempt_count from tb_push_notification_log where student_id = '{s[0].Student}'"));   // permanent: not retried
+            Assert.Equal(3, db.Scalar<int>($"select attempt_count from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));   // permanent: not retried
             await Svc(db, fcm, new FixedClock(0, 9, 10)).RunTickAsync(default);
             Assert.Single(fcm.Sent);                                                                          // nothing more today
         }
@@ -395,13 +567,13 @@ namespace smss_api_tests
             Assert.Equal(1, fcm.Sent.Count(m => m.Token == "tok-ok"));                                              // the delivered one is never sent again
 
             fcm.Answer = _ => new FcmResult(FcmResultKind.Success);                                                    // and recovery inside the cap works
-            db.Exec($"update tb_push_notification_log set attempt_count = 1 where student_id = '{s[0].Student}'");
+            db.Exec($"update tb_push_notification_log set attempt_count = 1 where '{s[0].Student}' = any(student_ids)");
             await Svc(db, fcm, new FixedClock(0, 9, 25)).RunTickAsync(default);
             Assert.Equal("SENT", LogStatus(db, s[0].Student));
         }
 
         [DbFact]
-        public async Task SendResults_NoDeviceIsLogged_AndOneMessagePerDevice_WithNeutralTextAndNoStudentData()
+        public async Task SendResults_NoDeviceIsLogged_AndOneMessagePerDevice_NamingTheChildAndTheDueDate_NeverAnAmount()
         {
             using var db = new TaxDb(); PayAll(db);
             var s = LoginStudents(db);
@@ -414,10 +586,10 @@ namespace smss_api_tests
 
             Assert.Equal("NO_DEVICE", LogStatus(db, s[1].Student));
             Assert.Equal(2, fcm.Sent.Count);
-            Assert.Equal(1, db.Scalar<int>($"select count(*) from tb_push_notification_log where student_id = '{s[0].Student}'"));
-            Assert.Equal(2, db.Scalar<int>($"select devices_succeeded from tb_push_notification_log where student_id = '{s[0].Student}'"));
-            Assert.All(fcm.Sent, m => { Assert.Equal("FEE_OVERDUE", m.DataType); Assert.Equal(FeeReminderService.Title, m.Title); Assert.Equal(FeeReminderService.Body, m.Body); });
-            Assert.DoesNotContain(fcm.Sent, m => m.Body.Any(char.IsDigit) || m.Title.Any(char.IsDigit));        // no amount, no id on a lock screen
+            Assert.Equal(1, db.Scalar<int>($"select count(*) from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
+            Assert.Equal(2, db.Scalar<int>($"select devices_succeeded from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
+            var name = db.Scalar<string>($"select first_name from tb_students where student_id = '{s[0].Student}'");
+            Assert.All(fcm.Sent, m => Assert.Equal(("FEE_OVERDUE", "Fee overdue", $"Overdue: {name} (18 Nov). Open the app for details."), (m.DataType, m.Title, m.Body)));
         }
 
         [DbFact]
@@ -431,8 +603,8 @@ namespace smss_api_tests
             var r = await Svc(db, fcm, new FixedClock(0, 9, 5), dryRun: true).RunTickAsync(default);
             Assert.Equal(0, r.Sent);
             Assert.Equal("DRY_RUN", LogStatus(db, s[0].Student));
-            Assert.Null(db.Scalar<string?>($"select sent_at::text from tb_push_notification_log where student_id = '{s[0].Student}'"));
-            Assert.Contains("Dry run", db.Scalar<string>($"select error_summary from tb_push_notification_log where student_id = '{s[0].Student}'"));
+            Assert.Null(db.Scalar<string?>($"select sent_at::text from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
+            Assert.Contains("Dry run", db.Scalar<string>($"select error_summary from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
             await Svc(db, fcm, new FixedClock(0, 9, 10), dryRun: true).RunTickAsync(default);
             Assert.Single(fcm.Sent);                                    // a second dry tick does not validate the same row again
         }
@@ -447,7 +619,7 @@ namespace smss_api_tests
             var dry = new FakeFcm(); var real = new FakeFcm();
 
             await Svc(db, dry, new FixedClock(0, 9, 5), dryRun: true).RunTickAsync(default);
-            var id = db.Scalar<long>($"select notification_id from tb_push_notification_log where student_id = '{s[0].Student}'");
+            var id = db.Scalar<long>($"select notification_id from tb_push_notification_log where '{s[0].Student}' = any(student_ids)");
             Assert.Equal("DRY_RUN", LogStatus(db, s[0].Student));
 
             var r = await Svc(db, real, new FixedClock(0, 9, 10), dryRun: false).RunTickAsync(default);
@@ -455,9 +627,9 @@ namespace smss_api_tests
             Assert.Equal("SENT", LogStatus(db, s[0].Student));
             Assert.Single(real.Sent);
             Assert.Equal(1, LogCount(db));                                                   // same row, unique index intact
-            Assert.Equal(id, db.Scalar<long>($"select notification_id from tb_push_notification_log where student_id = '{s[0].Student}'"));
-            Assert.NotNull(db.Scalar<string?>($"select sent_at::text from tb_push_notification_log where student_id = '{s[0].Student}'"));
-            Assert.Null(db.Scalar<string?>($"select error_summary from tb_push_notification_log where student_id = '{s[0].Student}'"));
+            Assert.Equal(id, db.Scalar<long>($"select notification_id from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
+            Assert.NotNull(db.Scalar<string?>($"select sent_at::text from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
+            Assert.Null(db.Scalar<string?>($"select error_summary from tb_push_notification_log where '{s[0].Student}' = any(student_ids)"));
 
             await Svc(db, real, new FixedClock(0, 9, 15), dryRun: false).RunTickAsync(default);
             Assert.Single(real.Sent);                                                          // and never a second real push
@@ -473,7 +645,7 @@ namespace smss_api_tests
             var real = new FakeFcm(); var dry = new FakeFcm();
 
             await Svc(db, real, new FixedClock(0, 9, 5), dryRun: false).RunTickAsync(default);
-            var q = $"select status, sent_at::text, attempt_count::text, devices_succeeded::text from tb_push_notification_log where student_id = '{s[0].Student}'";
+            var q = $"select status, sent_at::text, attempt_count::text, devices_succeeded::text from tb_push_notification_log where '{s[0].Student}' = any(student_ids)";
             var before = Rows(db, q)[0];
             Assert.Equal("SENT", before[0]);
 
@@ -511,7 +683,7 @@ namespace smss_api_tests
             SetDue(db, a[0].Student, Yesterday, 0);
             const string studentB = "APS001ST001";
             db.Exec($"update tb_student_fee_dues set due_date = '2026-11-18', amount_paid = 0 where fee_due_id = (select min(fee_due_id) from tb_student_fee_dues where student_id = '{studentB}')");
-            var userB = db.Scalar<long>($"select user_id from tb_users where org_user_id = '{studentB}' and user_type = 'Student'");
+            var userB = Parent(db, studentB, SchoolB);
             Enable(db, school: SchoolB); Enable(db);
             await Register(db, a[0].User, "tok-a"); await Register(db, userB, "tok-b", SchoolB);
             // school B is processed first (APS... sorts before GHS...) and its send blows up
@@ -617,7 +789,7 @@ namespace smss_api_tests
             await Svc(db, fcm, new FixedClock(0, 9, 5)).RunTickAsync(default);
             Assert.Equal(new[] { "tok-a" }, fcm.Sent.Select(m => m.Token).ToArray());
             Assert.Equal(0, db.Scalar<int>($"select count(*) from tb_push_notification_log where school_id <> '{SchoolA}'"));
-            Assert.Equal(0, db.Scalar<int>("select count(*) from tb_push_notification_log l join tb_students s on s.student_id = l.student_id where s.school_id <> l.school_id"));
+            Assert.Equal(0, db.Scalar<int>("select count(*) from tb_push_notification_log l join tb_students s on s.student_id = any(l.student_ids) where s.school_id <> l.school_id"));
 
             // a token registered for a school-B user is not reachable from school A's device query
             if (b.Count == 1)
@@ -709,7 +881,7 @@ namespace smss_api_tests
             var from = new DateOnly(2026, 11, 1); var to = new DateOnly(2026, 11, 30);
             var own = (ApiResponse<List<PushLogItemDto>>)((ObjectResult)await adminA.List(s[0].Student, from, to, default)).Value!;
             Assert.Single(own.Data!);
-            Assert.Equal(("SENT", "FEE_OVERDUE"), (own.Data![0].Status, own.Data[0].NotificationType));
+            Assert.Equal(("SENT", "FEE_REMINDER"), (own.Data![0].Status, own.Data[0].NotificationType));
 
             var adminB = Fake.WithUser(new NotificationLogController(Log(db)), Fake.User(SchoolB, TaxDb.UserB, "School Admin"));
             Assert.Equal(404, Fake.Code(await adminB.List(s[0].Student, from, to, default)));                 // another school's student

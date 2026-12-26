@@ -56,6 +56,7 @@ export interface NotificationSettingsRequest {
 export interface FeeReminderPreview {
   date: string;
   graceDays: number;
+  parentsToRemind: number;
   studentsToRemind: number;
   withDevice: number;
   withoutDevice: number;

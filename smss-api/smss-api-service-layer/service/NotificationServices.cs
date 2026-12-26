@@ -230,7 +230,7 @@ namespace smss_api_service_layer.service
                 var rows = await _repo.GetLogAsync(schoolId, student, start, end, NotificationRules.MaxLogRows, ct);
                 return Reply(200, "Successfully fetched", rows.Select(r => new PushLogItemDto
                 {
-                    NotificationId = r.NotificationId, StudentId = r.StudentId, NotificationType = r.NotificationType, NotifyDate = r.NotifyDate,
+                    NotificationId = r.NotificationId, StudentId = r.StudentId, StudentIds = r.StudentIds, NotificationType = r.NotificationType, NotifyDate = r.NotifyDate,
                     Title = r.Title, Status = r.Status, AttemptCount = r.AttemptCount, DevicesTargeted = r.DevicesTargeted, DevicesSucceeded = r.DevicesSucceeded,
                     ErrorSummary = r.ErrorSummary, CreatedAt = r.CreatedAt, SentAt = r.SentAt
                 }).ToList());

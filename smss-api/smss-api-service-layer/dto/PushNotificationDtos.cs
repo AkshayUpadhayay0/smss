@@ -90,8 +90,11 @@ namespace smss_api_service_layer.dto
     {
         public DateOnly Date { get; set; }
         public int GraceDays { get; set; }
-        /// <summary>Students with an overdue installment and an Active Student login.</summary>
+        /// <summary>Parents who would get the first message of the day.</summary>
+        public int ParentsToRemind { get; set; }
+        /// <summary>The children those messages speak about (only those whose primary guardian has an app login).</summary>
         public int StudentsToRemind { get; set; }
+        /// <summary>Of <see cref="ParentsToRemind"/>.</summary>
         public int WithDevice { get; set; }
         public int WithoutDevice { get; set; }
     }
@@ -100,6 +103,8 @@ namespace smss_api_service_layer.dto
     {
         public long NotificationId { get; set; }
         public string? StudentId { get; set; }
+        /// <summary>The children a parent's message spoke about.</summary>
+        public string[]? StudentIds { get; set; }
         public string NotificationType { get; set; } = null!;
         public DateOnly NotifyDate { get; set; }
         public string Title { get; set; } = null!;

@@ -9,7 +9,10 @@ namespace smss_api_service_layer.service
 {
     public static class NotificationTypes
     {
-        public const string FeeOverdue = "FEE_OVERDUE";
+        /// <summary>The log row of one parent's combined message.</summary>
+        public const string FeeReminder = "FEE_REMINDER";
+        /// <summary>The data payload of a message: what the most urgent thing in it is.</summary>
+        public const string FeeOverdue = "FEE_OVERDUE", FeeDue = "FEE_DUE";
     }
 
     public static class PushStatuses
@@ -17,16 +20,54 @@ namespace smss_api_service_layer.service
         public const string Pending = "PENDING", Sent = "SENT", Failed = "FAILED", NoDevice = "NO_DEVICE", DryRun = "DRY_RUN";
     }
 
+    /// <summary>One child as the message speaks about it. A date is null when there is nothing of that kind (or, for an earlier year's arrears, when it is not known).</summary>
+    public record FeeChild(string StudentId, string Name, bool Overdue, DateOnly? OverdueSince, bool DueToday, DateOnly? DueSoon);
+
+    /// <summary>The words of a parent's fee message: child names and due dates, NEVER an amount (Docs/parent-push-notifications-design.md section 1).</summary>
+    public static class FeeReminderText
+    {
+        public const string TitleOverdue = "Fee overdue", TitleToday = "Fee due today", TitleSoon = "Fee due soon";
+        private const string Closing = " Open the app for details.";
+        private const int NamesBudget = 180, MaxName = 30;
+
+        public static (string Title, string Body) Compose(IReadOnlyList<FeeChild> children)
+        {
+            var sections = new List<(string Label, List<string> Entries)>
+            {
+                ("Overdue: ", children.Where(c => c.Overdue).Select(c => Entry(c.Name, c.OverdueSince)).ToList()),
+                ("Due today: ", children.Where(c => c.DueToday).Select(c => Entry(c.Name, null)).ToList()),
+                ("Due soon: ", children.Where(c => c.DueSoon != null).Select(c => Entry(c.Name, c.DueSoon)).ToList())
+            }.Where(x => x.Entries.Count > 0).ToList();
+            var title = children.Any(c => c.Overdue) ? TitleOverdue : children.Any(c => c.DueToday) ? TitleToday : TitleSoon;
+            var each = NamesBudget / Math.Max(1, sections.Count);
+            return (title, string.Join(" ", sections.Select(x => x.Label + Fit(x.Entries, each) + ".")) + Closing);
+        }
+
+        private static string Entry(string name, DateOnly? date)
+        {
+            var n = name.Trim();
+            if (n.Length > MaxName) n = n[..MaxName];
+            return date is { } d ? $"{n} ({d.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)})" : n;
+        }
+
+        /// <summary>As many whole entries as fit (always at least one), then "and N more".</summary>
+        private static string Fit(List<string> entries, int budget)
+        {
+            var used = 1;
+            var length = entries[0].Length;
+            while (used < entries.Count && length + 2 + entries[used].Length <= budget) length += 2 + entries[used++].Length;
+            var text = string.Join(", ", entries.Take(used));
+            return used == entries.Count ? text : $"{text} and {entries.Count - used} more";
+        }
+    }
+
     /// <summary>
-    /// The daily fee-overdue push. "Overdue" is NOT defined here: it is the Student module's own grouped query (the one behind the student-list fee status and the
-    /// Fee Dashboard, <see cref="IStudentRepository.GetFeeAggregatesAsync"/>: still owed and due date before the given day). The grace period is applied by moving
-    /// that day back (due_date + grace &lt; today is due_date &lt; today - grace), so there is exactly one definition of overdue.
+    /// The fee push to PARENTS: up to three times a day, one combined message per primary guardian. The first message of the day carries overdue, due today and due soon;
+    /// the later ones carry overdue only. "Overdue" is NOT defined here: it is the Student module's own grouped query (<see cref="IStudentRepository.GetFeeAggregatesAsync"/>:
+    /// still owed and due date before the given day); grace and the optional day cap only move the days it is asked about. Nothing goes out before 07:00 or after 21:00.
     /// </summary>
     public class FeeReminderService : IFeeReminderService
     {
-        /// <summary>Neutral on purpose: no amount, no name on a lock screen a classmate can read.</summary>
-        public const string Title = "Fee payment pending";
-        public const string Body = "Please clear your dues at the school office.";
         public const short MaxAttempts = 3;
         private const int AggregateChunk = 500;
         private const int SendBatchRows = 250;
@@ -57,16 +98,20 @@ namespace smss_api_service_layer.service
 
         private enum Action { None, FullRun, Retry }
 
+        /// <summary>A slot's run is allowed up to one tick after 21:00, so a 21:00 time is not lost between two ticks.</summary>
+        private static readonly TimeOnly QuietFrom = NotificationRules.LatestPush.AddMinutes(10);
+
         public async Task<FeeReminderTickResult> RunTickAsync(CancellationToken ct)
         {
             var result = new FeeReminderTickResult();
+            if (!_firebase.Value.PushEnabled) return result;
             var nowUtc = _clock.GetUtcNow().UtcDateTime;
             var today = SchoolClock.DateOf(nowUtc);
             var timeNow = IndiaTimeOfDay(nowUtc, today);
 
             var enabled = await _repo.GetEnabledSettingsAsync(ct);
             result.SchoolsChecked = enabled.Count;
-            var due = enabled.Select(s => (s.SchoolId, Action: Decide(s, today, timeNow))).Where(x => x.Action != Action.None).ToList();
+            var due = enabled.Select(s => (s.SchoolId, Action: Decide(s, today, timeNow).Action)).Where(x => x.Action != Action.None).ToList();
             if (due.Count == 0) return result;
 
             // One clear error per run, nothing sent. The API itself has already started fine.
@@ -97,13 +142,25 @@ namespace smss_api_service_layer.service
             return result;
         }
 
-        /// <summary>After the send time and not yet run today = the full run (also the catch-up tick after downtime); already run today = retry only.</summary>
-        private static Action Decide(TbSchoolNotificationSettings s, DateOnly today, TimeOnly timeNow)
+        /// <summary>
+        /// The latest reminder time that has passed wins: not yet run today = the full run of that time (also the catch-up after downtime: earlier missed times are not made up);
+        /// a later time than the last one run = its run; otherwise a retry of what failed. Times saved before the 07:00 to 21:00 rule are moved inside it.
+        /// </summary>
+        private static (Action Action, short Slot) Decide(TbSchoolNotificationSettings s, DateOnly today, TimeOnly timeNow)
         {
-            if (!s.FeeReminderEnabled) return Action.None;
-            if (timeNow < s.FeeReminderSendTime) return Action.None;
-            return s.LastFeeReminderRunDate is { } last && last >= today ? Action.Retry : Action.FullRun;
+            if (!s.FeeReminderEnabled || timeNow < NotificationRules.EarliestPush || timeNow >= QuietFrom) return (Action.None, 0);
+            var times = new TimeOnly?[] { s.FeeReminderSendTime, s.FeeReminderTime2, s.FeeReminderTime3 }
+                .Select((t, i) => (Slot: (short)(i + 1), Time: t is { } v ? Clamp(v) : (TimeOnly?)null)).Where(x => x.Time != null).ToList();
+            var passed = times.Where(x => x.Time <= timeNow).OrderBy(x => x.Time).ThenBy(x => x.Slot).LastOrDefault();
+            if (passed.Time == null) return (Action.None, 0);
+            if (s.LastFeeReminderRunDate is not { } last || last < today) return (Action.FullRun, passed.Slot);
+            var done = s.LastFeeReminderSlot ?? 1;
+            var doneTime = times.FirstOrDefault(x => x.Slot == done).Time ?? Clamp(s.FeeReminderSendTime);
+            return passed.Slot != done && passed.Time > doneTime ? (Action.FullRun, passed.Slot) : (Action.Retry, done);
         }
+
+        private static TimeOnly Clamp(TimeOnly t) =>
+            t < NotificationRules.EarliestPush ? NotificationRules.EarliestPush : t > NotificationRules.LatestPush ? NotificationRules.LatestPush : t;
 
         private async Task RunSchoolAsync(string schoolId, DateOnly today, DateTime nowUtc, TimeOnly timeNow, FeeReminderTickResult result, CancellationToken ct)
         {
@@ -114,7 +171,7 @@ namespace smss_api_service_layer.service
                 _repo.ClearTracking();
                 var settings = await _repo.GetSettingsForUpdateAsync(schoolId, ct);
                 if (settings == null) return;
-                var action = Decide(settings, today, timeNow);
+                var (action, slot) = Decide(settings, today, timeNow);
                 if (action == Action.None) return;
 
                 // This run's own counters, so the one log line below describes this school only
@@ -128,12 +185,14 @@ namespace smss_api_service_layer.service
                     var yearId = await _repo.GetCurrentAcademicYearIdAsync(schoolId, ct);
                     if (yearId != null)
                     {
-                        var overdue = await FindOverdueStudentsAsync(schoolId, yearId.Value, settings.FeeReminderGraceDays, today, ct);
-                        eligible = overdue.Count;
-                        await _repo.CreateLogRowsAsync(schoolId, today, NotificationTypes.FeeOverdue, Title, Body, overdue, ct);
+                        var firstOfDay = settings.LastFeeReminderRunDate is not { } ran || ran < today;
+                        var pushes = await BuildPushesAsync(schoolId, yearId.Value, settings, today, firstOfDay, ct);
+                        eligible = pushes.Count;
+                        await _repo.CreateParentLogRowsAsync(schoolId, today, NotificationTypes.FeeReminder, slot, pushes, ct);
                     }
                     await SendOpenRowsAsync(schoolId, today, nowUtc, school, ct);
                     settings.LastFeeReminderRunDate = today;
+                    settings.LastFeeReminderSlot = slot;
                     settings.UpdatedAt = DateTime.UtcNow;
                     await _repo.SaveChangesAsync(ct);
                     result.SchoolsRun++;
@@ -155,30 +214,55 @@ namespace smss_api_service_layer.service
             finally { await _repo.UnlockSchoolRunAsync(schoolId); }
         }
 
-        // ------------------------------------------------------------------ who is overdue (reuses the Student module's definition)
+        // ------------------------------------------------------------------ who is told what
 
         private readonly IEarlierYearDuesRepository? _earlier;
 
-        private async Task<List<EligibleStudent>> FindOverdueStudentsAsync(string schoolId, long yearId, int graceDays, DateOnly today, CancellationToken ct)
+        private async Task<List<ParentPush>> BuildPushesAsync(string schoolId, long yearId, TbSchoolNotificationSettings settings, DateOnly today, bool firstOfDay, CancellationToken ct)
         {
-            var eligible = await _repo.GetEligibleStudentsAsync(schoolId, yearId, UserTypes.Student, ct);
-            if (eligible.Count == 0) return eligible;
-            var cutoff = today.AddDays(-Math.Max(0, graceDays));
-            var overdue = new List<EligibleStudent>();
+            var recipients = await _repo.GetFeeRecipientsAsync(schoolId, yearId, UserTypes.Guardian, ct);
+            if (recipients.Count == 0) return new();
+            var cutoff = today.AddDays(-Math.Max(0, (int)settings.FeeReminderGraceDays));
+            // with a cap, only a due date missed within the last N days still counts; a newer missed installment starts it again
+            DateOnly? windowStart = settings.FeeOverdueMaxDays is { } cap ? today.AddDays(-cap) : null;
+            // 0 due-soon days = the school gets nothing before or on the due date, as before
+            var before = firstOfDay ? (int)settings.FeeDueSoonDays : 0;
             var yearStart = _earlier == null ? null : await _earlier.GetYearStartAsync(schoolId, yearId, ct);
-            foreach (var chunk in eligible.Chunk(AggregateChunk))
+
+            var children = new Dictionary<string, FeeChild>(StringComparer.Ordinal);
+            foreach (var chunk in recipients.DistinctBy(r => r.StudentId).Chunk(AggregateChunk))
             {
-                var aggregates = await _students.GetFeeAggregatesAsync(schoolId, yearId, chunk.Select(e => e.StudentId).ToArray(), cutoff, ct);
-                // an installment still unpaid from an EARLIER year counts toward the overdue count too (the reminder text stays the same, neutral, no amounts)
-                var earlierOverdue = new HashSet<string>(StringComparer.Ordinal);
+                var ids = chunk.Select(e => e.StudentId).ToList();
+                var aggregates = await _students.GetFeeAggregatesAsync(schoolId, yearId, ids, cutoff, ct, windowStart);
+                // an installment still unpaid from an EARLIER year counts as overdue too
+                var earlier = new HashSet<string>(StringComparer.Ordinal);
                 if (_earlier != null && yearStart != null)
                 {
-                    var ids = chunk.Select(e => e.StudentId).ToList();
-                    foreach (var r in await _earlier.GetOutstandingAsync(schoolId, ids, ids.Select(_ => yearStart.Value).ToList(), cutoff, ct)) if (r.OverdueCount > 0) earlierOverdue.Add(r.StudentId);
+                    var starts = ids.Select(_ => yearStart.Value).ToList();
+                    var all = (await _earlier.GetOutstandingAsync(schoolId, ids, starts, cutoff, ct)).GroupBy(r => r.StudentId).ToDictionary(g => g.Key, g => g.Sum(r => r.OverdueCount));
+                    var old = windowStart == null ? null
+                        : (await _earlier.GetOutstandingAsync(schoolId, ids, starts, windowStart.Value, ct)).GroupBy(r => r.StudentId).ToDictionary(g => g.Key, g => g.Sum(r => r.OverdueCount));
+                    foreach (var (id, count) in all) if (count > (old?.GetValueOrDefault(id) ?? 0)) earlier.Add(id);
                 }
-                overdue.AddRange(chunk.Where(e => (aggregates.TryGetValue(e.StudentId, out var a) && a.OverdueCount > 0) || earlierOverdue.Contains(e.StudentId)));
+                var unpaid = (await _students.GetFeeDueRowsAsync(schoolId, yearId, ids, ct)).Where(d => d.AmountPaid < d.AmountDue).ToLookup(d => d.StudentId, d => d.DueDate, StringComparer.Ordinal);
+
+                foreach (var r in chunk)
+                {
+                    var dates = unpaid[r.StudentId].OrderBy(d => d).ToList();
+                    var overdue = (aggregates.TryGetValue(r.StudentId, out var a) && a.OverdueCount > 0) || earlier.Contains(r.StudentId);
+                    var since = dates.Where(d => d < cutoff && (windowStart == null || d >= windowStart)).Select(d => (DateOnly?)d).FirstOrDefault();
+                    var dueToday = before > 0 && dates.Contains(today);
+                    var soon = dates.Where(d => d > today && d <= today.AddDays(before)).Select(d => (DateOnly?)d).FirstOrDefault();
+                    if (overdue || dueToday || soon != null) children[r.StudentId] = new FeeChild(r.StudentId, r.FirstName, overdue, overdue ? since : null, dueToday, soon);
+                }
             }
-            return overdue;
+
+            return recipients.Where(r => children.ContainsKey(r.StudentId)).GroupBy(r => r.UserId).Select(g =>
+            {
+                var own = g.Select(r => children[r.StudentId]).ToList();
+                var (title, body) = FeeReminderText.Compose(own);
+                return new ParentPush(g.Key, title, body, own.Select(c => c.StudentId).ToArray());
+            }).ToList();
         }
 
         public async Task<ApiResponse<FeeReminderPreviewDto>> PreviewAsync(string? schoolId, CancellationToken ct)
@@ -187,18 +271,18 @@ namespace smss_api_service_layer.service
             try
             {
                 var today = SchoolClock.Today();
-                var settings = await _repo.GetSettingsAsync(schoolId, ct);
-                var grace = settings?.FeeReminderGraceDays ?? 0;
-                var dto = new FeeReminderPreviewDto { Date = today, GraceDays = grace };
+                var settings = await _repo.GetSettingsAsync(schoolId, ct) ?? new TbSchoolNotificationSettings { SchoolId = schoolId };
+                var dto = new FeeReminderPreviewDto { Date = today, GraceDays = settings.FeeReminderGraceDays };
                 var yearId = await _repo.GetCurrentAcademicYearIdAsync(schoolId, ct);
                 if (yearId != null)
                 {
-                    var overdue = await FindOverdueStudentsAsync(schoolId, yearId.Value, grace, today, ct);
-                    var devices = overdue.Count == 0 ? new List<ActiveDevice>() : await _repo.GetActiveDevicesAsync(schoolId, overdue.Select(o => o.UserId).ToArray(), ct);
+                    var pushes = await BuildPushesAsync(schoolId, yearId.Value, settings, today, true, ct);
+                    var devices = pushes.Count == 0 ? new List<ActiveDevice>() : await _repo.GetActiveDevicesAsync(schoolId, pushes.Select(p => p.UserId).ToArray(), ct);
                     var withDevice = devices.Select(d => d.UserId).ToHashSet();
-                    dto.StudentsToRemind = overdue.Count;
-                    dto.WithDevice = overdue.Count(o => withDevice.Contains(o.UserId));
-                    dto.WithoutDevice = dto.StudentsToRemind - dto.WithDevice;
+                    dto.ParentsToRemind = pushes.Count;
+                    dto.StudentsToRemind = pushes.SelectMany(p => p.StudentIds).Distinct().Count();
+                    dto.WithDevice = pushes.Count(p => withDevice.Contains(p.UserId));
+                    dto.WithoutDevice = dto.ParentsToRemind - dto.WithDevice;
                 }
                 return Reply(200, "Successfully fetched", dto);
             }
@@ -214,7 +298,7 @@ namespace smss_api_service_layer.service
         /// <summary>Sends every open row of the school's day and returns how many rows it handled.</summary>
         private async Task<int> SendOpenRowsAsync(string schoolId, DateOnly today, DateTime nowUtc, FeeReminderTickResult result, CancellationToken ct)
         {
-            var rows = await _repo.GetOpenLogRowsAsync(schoolId, today, NotificationTypes.FeeOverdue, MaxAttempts, includeDryRun: !_firebase.Value.DryRun, ct);
+            var rows = await _repo.GetOpenLogRowsAsync(schoolId, today, NotificationTypes.FeeReminder, MaxAttempts, includeDryRun: !_firebase.Value.DryRun, ct);
             foreach (var batch in rows.Chunk(SendBatchRows))
             {
                 ct.ThrowIfCancellationRequested();
@@ -228,7 +312,7 @@ namespace smss_api_service_layer.service
                 foreach (var row in batch)
                 {
                     if (row.UserId is long uid && byUser.TryGetValue(uid, out var own))
-                        foreach (var d in own) { messages.Add(new FcmMessage(d.Token, row.Title, row.Body, NotificationTypes.FeeOverdue)); owners.Add(row); }
+                        foreach (var d in own) { messages.Add(new FcmMessage(d.Token, row.Title, row.Body, row.Title == FeeReminderText.TitleOverdue ? NotificationTypes.FeeOverdue : NotificationTypes.FeeDue)); owners.Add(row); }
                     else
                     {
                         row.Status = PushStatuses.NoDevice;

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace smss_api_db_layer.entity
 {
-    /// <summary>One push per student, type and India day (UNIQUE): the audit trail and the idempotency record of the daily job.</summary>
+    /// <summary>The audit trail and idempotency record of the push jobs. A fee reminder is one row per PARENT login, India day and time slot (student_id empty, the children in student_ids).</summary>
     [Table("tb_push_notification_log", Schema = "public")]
     public class TbPushNotificationLog
     {
@@ -23,5 +23,9 @@ namespace smss_api_db_layer.entity
         [Column("error_summary")][StringLength(500)] public string? ErrorSummary { get; set; }
         [Column("created_at")] public DateTime CreatedAt { get; set; }
         [Column("sent_at")] public DateTime? SentAt { get; set; }
+        /// <summary>Which of the school's reminder times (1 to 3); 0 on rows of the older one-a-day student reminder.</summary>
+        [Column("slot")] public short Slot { get; set; }
+        [Column("student_ids", TypeName = "character varying(20)[]")] public string[]? StudentIds { get; set; }
+        [Column("notice_id")] public long? NoticeId { get; set; }
     }
 }
