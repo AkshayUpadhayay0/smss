@@ -178,6 +178,7 @@ export const ROUTE_ROLES: Readonly<Record<string, RouteAccess>> = {
   '/transport/areas': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/transport/vehicles': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   '/transport/drivers': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
+  '/transport/student-buses': [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL],
   // Fee dashboard + reports: read-only for the Principal (the API sends canManage=false; the screens hide drill-down / export)
   '/fee-dashboard': [ROLES.SCHOOL_ADMIN, ROLES.ACCOUNTANT, ROLES.PRINCIPAL],
   // Fee Status of a class teacher's own section (read-only; the API checks WHICH teacher). The School Admin has the fee dashboard and reports instead.

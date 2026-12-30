@@ -71,6 +71,35 @@ namespace smss_api.Controllers
         }
     }
 
+    // api/StudentBuses: which bus each transport student uses (vehicle earnings V1). School Admin writes, Principal reads.
+    [ApiController]
+    [Route("api/StudentBuses")]
+    [Authorize]
+    [RequireFeature(FeatureCodes.Transport)]
+    public class StudentBusesController : ControllerBase
+    {
+        private readonly IStudentBusService _service;
+        public StudentBusesController(IStudentBusService service) => _service = service;
+        private IActionResult Reply<T>(ApiResponse<T> r) => StatusCode(r.StatusCode, r);
+
+        // GET api/StudentBuses   every student using transport this year, with their bus (or none)
+        [HttpGet]
+        public async Task<IActionResult> List(CancellationToken ct)
+        {
+            if (!User.CanViewTransport()) return this.Forbidden("Only a School Admin or a Principal can view the students' buses.");
+            return Reply(await _service.ListAsync(User.GetSchoolId(), ct));
+        }
+
+        // POST api/StudentBuses   body { studentIds, vehicleId }
+        [HttpPost]
+        public async Task<IActionResult> Set([FromBody] SetStudentBusRequest? request, CancellationToken ct)
+        {
+            if (!User.CanConfigureTransport()) return this.Forbidden("Only a School Admin can change a student's bus.");
+            if (!long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            return Reply(await _service.SetAsync(User.GetSchoolId(), request, userId, ct));
+        }
+    }
+
     // api/TransportBilling: the previewed School Admin actions of transport billing (an area fee change, billing the assignments that already exist) and the read of the school's billing setting.
     [ApiController]
     [Route("api/TransportBilling")]

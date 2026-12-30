@@ -13,6 +13,7 @@ export const SETUP_GATED_PREFIXES: readonly string[] = [
   '/transport/areas',
   '/transport/vehicles',
   '/transport/drivers',
+  '/transport/student-buses',
 ];
 
 /** Roles that may read the setup status (the same three the API allows). */

@@ -175,6 +175,19 @@ namespace smss_api_db_layer.entity
         [NotMapped] public decimal EffectiveFee => OverrideAmount ?? FeeAmount;
     }
 
+    /// <summary>Which bus an assignment uses from a date on (script 45). Null vehicle = not known from that date. Written by a database trigger and the Student Buses screen.</summary>
+    [Table("tb_student_transport_vehicles", Schema = "public")]
+    public class TbStudentTransportVehicle
+    {
+        [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("transport_vehicle_id")] public long TransportVehicleId { get; set; }
+        [Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
+        [Column("student_transport_id")] public long StudentTransportId { get; set; }
+        [Column("vehicle_id")] public long? VehicleId { get; set; }
+        [Column("from_date", TypeName = "date")] public DateOnly FromDate { get; set; }
+        [Column("created_by")] public long? CreatedBy { get; set; }
+        [Column("created_at")] public DateTime CreatedAt { get; set; }
+    }
+
     /// <summary>One school's transport billing setting. No row = Monthly, due day 10, no installment plan (see TransportBilling.Defaults).</summary>
     [Table("tb_transport_billing_settings", Schema = "public")]
     public class TbTransportBillingSetting

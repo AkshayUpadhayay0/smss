@@ -56,7 +56,7 @@ namespace smss_api_tests
             [typeof(EmployeeLeaveController)] = FeatureCodes.Leave, [typeof(StudentLeaveController)] = FeatureCodes.Leave, [typeof(LeaveTypeController)] = FeatureCodes.Leave,
             [typeof(NoticeController)] = FeatureCodes.Notices, [typeof(SchoolEventController)] = FeatureCodes.Calendar,
             [typeof(TransportAreasController)] = FeatureCodes.Transport, [typeof(VehiclesController)] = FeatureCodes.Transport, [typeof(DriversController)] = FeatureCodes.Transport,
-            [typeof(TransportBillingController)] = FeatureCodes.Transport, [typeof(StudentTransportController)] = FeatureCodes.Transport,
+            [typeof(TransportBillingController)] = FeatureCodes.Transport, [typeof(StudentTransportController)] = FeatureCodes.Transport, [typeof(StudentBusesController)] = FeatureCodes.Transport,
             [typeof(TransportLiveController)] = FeatureCodes.LiveTracking, [typeof(StudentBusController)] = FeatureCodes.LiveTracking, [typeof(DriverDutyController)] = FeatureCodes.LiveTracking,
         };
 

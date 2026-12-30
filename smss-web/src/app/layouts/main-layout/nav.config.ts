@@ -71,6 +71,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Areas', route: '/transport/areas' },
       { label: 'Vehicles', route: '/transport/vehicles' },
       { label: 'Drivers', route: '/transport/drivers' },
+      { label: 'Student Buses', route: '/transport/student-buses' },
     ],
   },
   {

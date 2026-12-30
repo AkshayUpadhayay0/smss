@@ -39,6 +39,7 @@ namespace smss_api_tests
             public World()
             {
                 Db.Exec(File.ReadAllText(Path.Combine(Root(), "Docs", "smss-delete-school-RUN-ME.sql")));
+                Db.Exec(File.ReadAllText(Path.Combine(Root(), "Docs", "smss-student-bus-RUN-ME.sql")));   // a later school table is covered too
                 foreach (var (id, code) in new[] { (Platform, "PLATFORM1"), (Gone, "GONE-CODE"), (Stays, "STAYS-CODE") })
                     Db.Exec($"insert into tb_schools (school_id, school_code, school_name, school_status_id) values ('{id}', '{code}', '{id} name', (select sid from lut_status where sname = 'Active' and stype = 'general status'))");
                 Db.Exec($@"insert into tb_users (user_id, school_id, user_type, org_user_id, password_hash) overriding system value values

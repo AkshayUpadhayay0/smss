@@ -23,8 +23,7 @@ import {
   TransportChangePreview,
   Vehicle,
   VehicleLookups,
-  VehicleRequest,
-} from '../models/transport.model';
+  VehicleRequest, StudentBusList } from '../models/transport.model';
 
 export interface ListQuery {
   search?: string;
@@ -47,6 +46,15 @@ function params(query: ListQuery, extra: Record<string, string> = {}): Record<st
 @Injectable({ providedIn: 'root' })
 export class TransportService {
   private readonly api = inject(ApiService);
+
+  // ---- which bus each student uses
+  studentBuses(): Observable<StudentBusList> {
+    return this.api.get<StudentBusList>('/api/StudentBuses');
+  }
+
+  setStudentBus(studentIds: string[], vehicleId: number): Observable<{ changed: number }> {
+    return this.api.post<{ changed: number }>('/api/StudentBuses', { studentIds, vehicleId });
+  }
 
   // ---- areas
   listAreas(query: ListQuery): Observable<Paged<TransportArea>> {

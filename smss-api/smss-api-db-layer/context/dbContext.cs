@@ -101,6 +101,7 @@ namespace smss_api_db_layer.context
         public DbSet<TbStudentTransport> StudentTransports { get; set; } = null!;
         public DbSet<TbTransportBillingSetting> TransportBillingSettings { get; set; } = null!;
         public DbSet<TbStudentTransportHistory> StudentTransportHistory { get; set; } = null!;
+        public DbSet<TbStudentTransportVehicle> StudentTransportVehicles { get; set; } = null!;
         public DbSet<TbTransportAreaFeeChange> TransportAreaFeeChanges { get; set; } = null!;
         public DbSet<TbClassTeacherAssignment> ClassTeacherAssignments { get; set; } = null!;
         public DbSet<LutAttendanceStatus> LutAttendanceStatuses { get; set; } = null!;

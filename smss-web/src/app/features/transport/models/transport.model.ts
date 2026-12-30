@@ -434,3 +434,29 @@ export function ordinalDay(n: number): string {
   const suffix = v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
   return `${n}${suffix}`;
 }
+
+// ── Student buses: which bus each transport student uses (current year) ──
+export interface StudentBusVehicle {
+  vehicleId: number;
+  vehicleLabel: string;
+  registrationNumber: string;
+}
+
+export interface StudentBusRow {
+  studentId: string;
+  studentName: string;
+  areaId: number;
+  areaName: string;
+  vehicleId: number | null;
+  vehicleLabel: string | null;
+  /** The buses whose drivers cover the student's area (suggestions). */
+  areaVehicleIds: number[];
+}
+
+export interface StudentBusList {
+  academicYearName: string;
+  isClosedYear: boolean;
+  withoutBus: number;
+  vehicles: StudentBusVehicle[];
+  students: StudentBusRow[];
+}

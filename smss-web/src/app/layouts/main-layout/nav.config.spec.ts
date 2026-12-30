@@ -113,7 +113,7 @@ describe('visibleNav: Transport group', () => {
 
   it('School Admin and Principal get Areas, Vehicles and Drivers (Live Dashboard is its own item)', () => {
     for (const role of [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL]) {
-      expect(transport([role])?.children?.map((c) => c.route)).toEqual(['/transport/areas', '/transport/vehicles', '/transport/drivers']);
+      expect(transport([role])?.children?.map((c) => c.route)).toEqual(['/transport/areas', '/transport/vehicles', '/transport/drivers', '/transport/student-buses']);
     }
   });
 

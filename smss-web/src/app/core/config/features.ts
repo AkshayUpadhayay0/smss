@@ -70,6 +70,7 @@ const ROUTE_FEATURES: readonly (readonly [string, FeatureCode])[] = [
   ['/transport/areas', FEATURES.TRANSPORT],
   ['/transport/vehicles', FEATURES.TRANSPORT],
   ['/transport/drivers', FEATURES.TRANSPORT],
+  ['/transport/student-buses', FEATURES.TRANSPORT],
   ['/inventory', FEATURES.INVENTORY],
 ];
 
