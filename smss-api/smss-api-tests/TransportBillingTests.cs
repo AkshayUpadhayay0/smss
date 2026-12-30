@@ -144,6 +144,7 @@ namespace smss_api_tests
             db.Exec("insert into tb_fee_types (school_id, fee_type_name, fee_type_code, is_optional) values ('ZT3', 'Transport', 'TRANSPORT', true), ('ZT3', 'Transport', 'TRN2', true)");
             // the shape before the script
             db.Exec(@"drop table tb_transport_area_fee_changes, tb_student_transport_history, tb_transport_billing_settings;
+                      drop trigger if exists trg_tb_student_transport_bus on tb_student_transport;
                       alter table tb_student_transport drop column start_date, drop column end_date, drop column fee_amount, drop column override_amount, drop column override_reason, drop column override_by, drop column override_at, drop column changed_by;
                       alter table tb_student_fee_items drop column source;
                       drop index uq_tb_fee_types_school_system_key; alter table tb_fee_types drop column system_key;");

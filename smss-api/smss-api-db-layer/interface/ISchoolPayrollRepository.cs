@@ -32,6 +32,8 @@ namespace smss_api_db_layer.@interface
         Task<TbSalaryPayment?> GetPaymentForUpdateAsync(string schoolId, long salaryPaymentId, CancellationToken ct);
         Task<bool> HasActivePaymentAsync(string schoolId, string employeeId, int year, int month, CancellationToken ct);
         Task<int> GetMaxVoucherSequenceAsync(string schoolId, string prefix, CancellationToken ct);
+        /// <summary>The bus of the employee's driver record; null for anyone who is not a driver or has no bus.</summary>
+        Task<long?> GetDriverVehicleAsync(string schoolId, string employeeId, CancellationToken ct);
         Task AddPaymentAsync(TbSalaryPayment payment, CancellationToken ct);
 
         Task<string?> GetUserLoginIdAsync(string schoolId, long userId, CancellationToken ct);

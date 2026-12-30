@@ -28,6 +28,7 @@ namespace smss_api_tests
             public World(bool script = true)
             {
                 if (script) Db.Exec(Script());
+                else Db.Exec("drop trigger if exists trg_tb_student_transport_bus on tb_student_transport; drop table if exists tb_student_transport_vehicles");   // as before script 45
                 Active = Db.Scalar<long>("select sid from lut_status where sname = 'Active' and stype = 'general status'");
                 Inactive = Db.Scalar<long>("select sid from lut_status where sname = 'Inactive' and stype = 'general status'");
                 foreach (var s in new[] { School, Other })

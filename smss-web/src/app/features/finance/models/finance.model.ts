@@ -110,6 +110,16 @@ export interface FinanceCategory {
   kind: FinanceKind;
   categoryName: string;
   isActive: boolean;
+  /** Expense categories only: a transport cost. */
+  isTransport?: boolean;
+}
+
+/** A bus an expense can be marked for. */
+export interface FinanceVehicle {
+  vehicleId: number;
+  vehicleLabel: string;
+  registrationNumber: string;
+  isActive: boolean;
 }
 
 export interface FinanceAttachment {
@@ -127,6 +137,8 @@ export interface FinanceEntry {
   categoryName: string;
   amount: number;
   party?: string | null;
+  vehicleId?: number | null;
+  vehicleName?: string | null;
   description: string;
   paymentMode: string;
   reference?: string | null;
@@ -151,6 +163,7 @@ export interface FinanceEntryRequest {
   categoryId: number;
   amount: number;
   party: string | null;
+  vehicleId: number | null;
   description: string;
   paymentMode: string;
   reference: string | null;

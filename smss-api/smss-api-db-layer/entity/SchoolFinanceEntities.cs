@@ -32,6 +32,8 @@ namespace smss_api_db_layer.entity
         [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("salary_payment_id")] public long SalaryPaymentId { get; set; }
         [Column("school_id")][StringLength(100)] public string SchoolId { get; set; } = null!;
         [Column("employee_id")][StringLength(20)] public string EmployeeId { get; set; } = null!;
+        /// <summary>A driver's bus when the salary was recorded, so moving the driver does not rewrite past months (script 46).</summary>
+        [Column("vehicle_id")] public long? VehicleId { get; set; }
         [Column("period_month")] public int PeriodMonth { get; set; }
         [Column("period_year")] public int PeriodYear { get; set; }
         [Column("salary_id")] public long SalaryId { get; set; }

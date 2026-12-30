@@ -26,6 +26,8 @@ describe('FinanceBookPageComponent', () => {
   const list = (path = 'expenses') => http.expectOne((r) => r.method === 'GET' && r.url === `${API}/api/SchoolFinance/${path}`);
   const child = (name: string) => fixture.debugElement.query((d) => d.name === name).componentInstance as Record<string, any>;
 
+  const VEHICLES = [{ vehicleId: 5, vehicleLabel: 'Bus 1', registrationNumber: 'UP32', isActive: true }];
+
   function open(items: FinanceEntry[], kind: FinanceKind = 'EXPENSE') {
     clearSessions();
     seedSession({ user: makeUser({ schoolId: 'DPS261013001', roles: ['Accountant'] }) });
@@ -35,6 +37,7 @@ describe('FinanceBookPageComponent', () => {
     fixture.componentRef.setInput('kind', kind);
     fixture.detectChanges();
     http.expectOne(`${API}/api/SchoolFinance/categories?kind=${kind}`).flush(env(CATEGORIES));
+    if (kind === 'EXPENSE') http.expectOne(`${API}/api/SchoolFinance/vehicles`).flush(env(VEHICLES));
     list(kind === 'EXPENSE' ? 'expenses' : 'incomes').flush(env(page(items)));
     fixture.detectChanges();
   }
@@ -64,7 +67,7 @@ describe('FinanceBookPageComponent', () => {
     list().flush(env(page([entry()])));
   });
 
-  it('editing sends only the description and the reference', () => {
+  it('editing sends only the description, the reference and the vehicle', () => {
     open([entry()]);
     button(row('EXP-2026-0001'), 'Edit')!.click();
     fixture.detectChanges();
@@ -72,9 +75,34 @@ describe('FinanceBookPageComponent', () => {
     modal['form'].patchValue({ description: 'Water tanker', reference: 'B-9' });
     modal['submit']();
     const req = http.expectOne(`${API}/api/SchoolFinance/expenses/7`);
-    expect([req.request.method, req.request.body]).toEqual(['PUT', { description: 'Water tanker', reference: 'B-9' }]);
+    expect([req.request.method, req.request.body]).toEqual(['PUT', { description: 'Water tanker', reference: 'B-9', vehicleId: null }]);
     req.flush(env(entry()));
     list().flush(env(page([entry()])));
+  });
+
+  it('shows the bus of an expense, keeps it on edit and can move it', () => {
+    open([entry({ vehicleId: 5, vehicleName: 'Bus 1 (UP32)' })]);
+    expect(row('EXP-2026-0001').textContent).toContain('Vehicle: Bus 1 (UP32)');
+    button(row('EXP-2026-0001'), 'Edit')!.click();
+    fixture.detectChanges();
+    const modal = child('app-finance-entry-modal');
+    expect(modal['form'].controls.vehicleId.value).toBe('5');
+    expect(modal['vehicleOptions']().map((o: { label: string }) => o.label)).toEqual(['Not for a vehicle', 'Bus 1 (UP32)']);
+    modal['submit']();
+    const req = http.expectOne(`${API}/api/SchoolFinance/expenses/7`);
+    expect(req.request.body.vehicleId).toBe(5);
+    req.flush(env(entry()));
+    list().flush(env(page([entry()])));
+  });
+
+  it('marks a transport category', () => {
+    open([]);
+    button(el(), 'Categories')!.click();
+    fixture.detectChanges();
+    button(el().querySelector('li[data-category="3"]')!, 'Mark transport')!.click();
+    http.expectOne((r) => r.method === 'POST' && r.url === `${API}/api/SchoolFinance/categories/3/toggle-transport`).flush(env({ ...CATEGORIES[0], isTransport: true }));
+    http.expectOne(`${API}/api/SchoolFinance/categories?kind=EXPENSE`).flush(env(CATEGORIES));
+    list().flush(env(page([])));
   });
 
   it('voiding sends the reason and reloads', () => {

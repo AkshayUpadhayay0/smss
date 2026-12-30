@@ -90,6 +90,22 @@ namespace smss_api_service_layer.service
             catch (Exception ex) { return Error<FinanceCategoryDto>(ex, "changing a finance category"); }
         }
 
+        public async Task<ApiResponse<FinanceCategoryDto>> ToggleTransportAsync(string? schoolId, long categoryId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(schoolId)) return Result<FinanceCategoryDto>(400, TenantMessages.NoSchool, null);
+            try
+            {
+                var category = await _repo.GetCategoryAsync(schoolId, categoryId, ct);
+                if (category == null) return Result<FinanceCategoryDto>(404, "Category not found.", null);
+                if (category.Kind != FinanceRules.Expense) return Result<FinanceCategoryDto>(400, "Only an expense category can be a transport category.", null);
+                category.IsTransport = !category.IsTransport;
+                category.UpdatedAt = DateTime.UtcNow;
+                await _repo.SaveChangesAsync(ct);
+                return Result(200, category.IsTransport ? "Marked as a transport category." : "No longer a transport category.", Map(category));
+            }
+            catch (Exception ex) { return Error<FinanceCategoryDto>(ex, "changing a finance category"); }
+        }
+
         private async Task AddSuggestedAsync(string schoolId, string kind, CancellationToken ct)
         {
             await using var tx = await _repo.BeginTransactionAsync(ct);
@@ -100,7 +116,7 @@ namespace smss_api_service_layer.service
             await tx.CommitAsync(ct);
         }
 
-        private static FinanceCategoryDto Map(TbFinanceCategory c) => new() { CategoryId = c.CategoryId, Kind = c.Kind, CategoryName = c.CategoryName, IsActive = c.IsActive };
+        private static FinanceCategoryDto Map(TbFinanceCategory c) => new() { CategoryId = c.CategoryId, Kind = c.Kind, CategoryName = c.CategoryName, IsActive = c.IsActive, IsTransport = c.IsTransport };
 
         private static ApiResponse<T> Result<T>(int code, string message, T? data) => new() { Status = code < 400, StatusCode = code, Message = message, Data = data };
 

@@ -73,6 +73,9 @@ namespace smss_api_db_layer.repository
             return last != null && int.TryParse(last[prefix.Length..], out var n) ? n : 0;
         }
 
+        public Task<long?> GetDriverVehicleAsync(string schoolId, string employeeId, CancellationToken ct) =>
+            _db.Drivers.AsNoTracking().Where(d => d.SchoolId == schoolId && d.DriverId == employeeId).Select(d => d.VehicleId).FirstOrDefaultAsync(ct);
+
         public async Task AddPaymentAsync(TbSalaryPayment payment, CancellationToken ct) => await _db.SalaryPayments.AddAsync(payment, ct);
 
         public Task<string?> GetUserLoginIdAsync(string schoolId, long userId, CancellationToken ct) =>

@@ -26,6 +26,19 @@ namespace smss_api_service_layer.service
         private static bool IsExpense(string kind) => kind == FinanceRules.Expense;
         private static string Noun(string kind) => IsExpense(kind) ? "Expense" : "Income";
         private static string NotFound(string kind) => Noun(kind) + " not found.";
+        private const string VehicleNotFound = "The selected vehicle was not found for your school.";
+        private const string VehicleOnIncome = "A vehicle can be chosen for an expense only.";
+
+        public async Task<ApiResponse<List<FinanceVehicleDto>>> VehiclesAsync(string? schoolId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(schoolId)) return Result<List<FinanceVehicleDto>>(400, TenantMessages.NoSchool, null);
+            try
+            {
+                return Result(200, "Successfully fetched", (await _repo.GetVehiclesAsync(schoolId, ct))
+                    .Select(v => new FinanceVehicleDto { VehicleId = v.VehicleId, VehicleLabel = v.VehicleLabel, RegistrationNumber = v.RegistrationNumber, IsActive = v.IsActive }).ToList());
+            }
+            catch (Exception ex) { return Error<List<FinanceVehicleDto>>(ex, "listing vehicles for finance"); }
+        }
 
         public Task<ApiResponse<FinanceEntryPageDto>> ListAsync(string? schoolId, string kind, FinanceEntryFilter filter, int page, int pageSize, bool isSchoolAdmin, CancellationToken ct) =>
             IsExpense(kind) ? List<TbSchoolExpense>(schoolId, kind, filter, page, pageSize, isSchoolAdmin, ct) : List<TbSchoolIncome>(schoolId, kind, filter, page, pageSize, isSchoolAdmin, ct);
@@ -79,6 +92,7 @@ namespace smss_api_service_layer.service
             if (PaymentModes.Canonical(req.PaymentMode) is not { } mode) return Result<FinanceEntryDto>(400, $"Payment mode must be one of: {string.Join(", ", PaymentModes.All)}.", null);
             if (Clean(req.Description) is not { } description) return Result<FinanceEntryDto>(400, "Description is required.", null);
             if (req.RequestId is not { } requestId || requestId == Guid.Empty) return Result<FinanceEntryDto>(400, "Request id is required.", null);
+            if (req.VehicleId != null && !IsExpense(kind)) return Result<FinanceEntryDto>(400, VehicleOnIncome, null);
             try
             {
                 await using var tx = await _repo.BeginTransactionAsync(ct);
@@ -92,6 +106,8 @@ namespace smss_api_service_layer.service
                 if (category == null || category.Kind != kind) return Result<FinanceEntryDto>(400, "The selected category was not found for your school.", null);
                 if (!category.IsActive) return Result<FinanceEntryDto>(400, "This category is inactive. Choose another one.", null);
 
+                if (req.VehicleId is { } vehicleId && !await IsOwnVehicleAsync(schoolId, vehicleId, ct)) return Result<FinanceEntryDto>(400, VehicleNotFound, null);
+
                 var prefix = $"{voucherType}-{today.Year}-";
                 var now = DateTime.UtcNow;
                 var entry = new T
@@ -101,6 +117,7 @@ namespace smss_api_service_layer.service
                     VoucherNumber = $"{prefix}{await _repo.GetMaxVoucherSequenceAsync<T>(schoolId, prefix, ct) + 1:D4}",
                     Status = SalaryRules.Active, RecordedBy = userId, CreatedAt = now, UpdatedAt = now
                 };
+                if (entry is TbSchoolExpense spent) spent.VehicleId = req.VehicleId;
                 await _repo.AddEntryAsync(entry, ct);
                 await _repo.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
@@ -113,6 +130,7 @@ namespace smss_api_service_layer.service
         {
             if (string.IsNullOrWhiteSpace(schoolId)) return Result<FinanceEntryDto>(400, TenantMessages.NoSchool, null);
             if (Clean(req.Description) is not { } description) return Result<FinanceEntryDto>(400, "Description is required.", null);
+            if (req.VehicleId != null && !IsExpense(kind)) return Result<FinanceEntryDto>(400, VehicleOnIncome, null);
             try
             {
                 var entry = await _repo.GetEntryAsync<T>(schoolId, entryId, ct);
@@ -123,6 +141,13 @@ namespace smss_api_service_layer.service
                 if (description != entry.Description || reference != entry.Reference)
                     _logger.LogInformation("{Voucher} of school {SchoolId} edited by user {UserId}: description \"{OldDescription}\" -> \"{NewDescription}\", reference \"{OldReference}\" -> \"{NewReference}\"",
                         entry.VoucherNumber, schoolId, userId, entry.Description, description, entry.Reference, reference);
+                if (entry is TbSchoolExpense expense && expense.VehicleId != req.VehicleId)
+                {
+                    if (req.VehicleId is { } vehicleId && !await IsOwnVehicleAsync(schoolId, vehicleId, ct)) return Result<FinanceEntryDto>(400, VehicleNotFound, null);
+                    _logger.LogInformation("{Voucher} of school {SchoolId} edited by user {UserId}: vehicle {OldVehicle} -> {NewVehicle}",
+                        entry.VoucherNumber, schoolId, userId, expense.VehicleId, req.VehicleId);
+                    expense.VehicleId = req.VehicleId;
+                }
                 entry.Description = description;
                 entry.Reference = reference;
                 entry.UpdatedAt = DateTime.UtcNow;
@@ -223,6 +248,9 @@ namespace smss_api_service_layer.service
         }
 
         // ---------------------------------------------------------------- helpers
+        private async Task<bool> IsOwnVehicleAsync(string schoolId, long vehicleId, CancellationToken ct) =>
+            (await _repo.GetVehiclesAsync(schoolId, ct)).Any(v => v.VehicleId == vehicleId);
+
         private async Task<FinanceEntryDto> OneAsync<T>(string schoolId, string kind, T entry, bool isSchoolAdmin, CancellationToken ct) where T : TbFinanceEntry =>
             (await MapAsync(schoolId, kind, new List<T> { entry }, isSchoolAdmin, ct))[0];
 
@@ -233,10 +261,14 @@ namespace smss_api_service_layer.service
             var files = IsExpense(kind)
                 ? (await _repo.GetAttachmentsAsync(schoolId, entries.Select(e => e.EntryId).ToList(), ct)).ToLookup(a => a.ExpenseId)
                 : Enumerable.Empty<TbFinanceAttachment>().ToLookup(a => a.ExpenseId);
+            var vehicles = entries.OfType<TbSchoolExpense>().Any(x => x.VehicleId != null)
+                ? (await _repo.GetVehiclesAsync(schoolId, ct)).ToDictionary(v => v.VehicleId, v => $"{v.VehicleLabel} ({v.RegistrationNumber})")
+                : new Dictionary<long, string>();
             var today = SchoolClock.Today();
             return entries.Select(e => new FinanceEntryDto
             {
                 EntryId = e.EntryId, VoucherNumber = e.VoucherNumber, Date = e.EntryDate, CategoryId = e.CategoryId, CategoryName = categories.GetValueOrDefault(e.CategoryId, ""),
+                VehicleId = (e as TbSchoolExpense)?.VehicleId, VehicleName = (e as TbSchoolExpense)?.VehicleId is long bus ? vehicles.GetValueOrDefault(bus) : null,
                 Amount = e.Amount, Party = e.Party, Description = e.Description, PaymentMode = e.PaymentMode, Reference = e.Reference, Status = e.Status,
                 RecordedByName = names.GetValueOrDefault(e.RecordedBy), CreatedAt = e.CreatedAt, VoidedByName = e.VoidedBy is long v ? names.GetValueOrDefault(v) : null,
                 VoidedAt = e.VoidedAt, VoidReason = e.VoidReason, CanVoid = e.Status == SalaryRules.Active && FinanceRules.MayVoid(e.EntryDate, isSchoolAdmin, today),

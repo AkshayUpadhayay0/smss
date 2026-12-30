@@ -5,6 +5,8 @@ namespace smss_api_db_layer.@interface
 {
     public record FinanceEntryFilter(DateOnly? From, DateOnly? To, long? CategoryId, string? PaymentMode, string? Status, string? Search);
 
+    public record FinanceVehicleRef(long VehicleId, string VehicleLabel, string RegistrationNumber, bool IsActive);
+
     /// <summary>Categories, expenses, other income and bill files. Every method takes the school (from the token) and filters by it.</summary>
     public interface ISchoolFinanceBookRepository
     {
@@ -25,6 +27,9 @@ namespace smss_api_db_layer.@interface
         Task<List<TbFinanceAttachment>> GetAttachmentsAsync(string schoolId, IReadOnlyCollection<long> expenseIds, CancellationToken ct);
         Task<TbFinanceAttachment?> GetAttachmentAsync(string schoolId, long expenseId, long attachmentId, CancellationToken ct);
         Task AddAttachmentAsync(TbFinanceAttachment attachment, CancellationToken ct);
+
+        /// <summary>The school's vehicles, retired ones too: an old bill may be for one.</summary>
+        Task<List<FinanceVehicleRef>> GetVehiclesAsync(string schoolId, CancellationToken ct);
 
         Task<string?> GetSchoolCodeAsync(string schoolId, CancellationToken ct);
         Task<Dictionary<long, string>> GetUserNamesAsync(IReadOnlyCollection<long> userIds, CancellationToken ct);

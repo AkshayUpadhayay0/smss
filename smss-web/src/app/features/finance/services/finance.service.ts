@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { FeeRefund, FeeRefundPage, FeeRefundRequest, BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { FeeRefund, FeeRefundPage, FeeRefundRequest, BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceVehicle, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
@@ -62,6 +62,14 @@ export class SchoolFinanceService {
     return this.api.post<FinanceCategory>(`${BASE}/categories/${categoryId}/toggle-status`);
   }
 
+  toggleTransportCategory(categoryId: number): Observable<FinanceCategory> {
+    return this.api.post<FinanceCategory>(`${BASE}/categories/${categoryId}/toggle-transport`);
+  }
+
+  vehicles(): Observable<FinanceVehicle[]> {
+    return this.api.get<FinanceVehicle[]>(`${BASE}/vehicles`);
+  }
+
   entries(kind: FinanceKind, filter: FinanceEntryFilter): Observable<FinanceEntryPage> {
     const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined && v !== ''));
     return this.api.get<FinanceEntryPage>(books(kind), params);
@@ -71,8 +79,9 @@ export class SchoolFinanceService {
     return this.api.post<FinanceEntry>(books(kind), request);
   }
 
-  editEntry(kind: FinanceKind, entryId: number, description: string, reference: string | null): Observable<FinanceEntry> {
-    return this.api.put<FinanceEntry>(`${books(kind)}/${entryId}`, { description, reference });
+  /** `vehicleId` (expenses only) replaces what is saved, like the reference: null takes the vehicle off. */
+  editEntry(kind: FinanceKind, entryId: number, description: string, reference: string | null, vehicleId: number | null = null): Observable<FinanceEntry> {
+    return this.api.put<FinanceEntry>(`${books(kind)}/${entryId}`, { description, reference, vehicleId });
   }
 
   voidEntry(kind: FinanceKind, entryId: number, reason: string): Observable<FinanceEntry> {

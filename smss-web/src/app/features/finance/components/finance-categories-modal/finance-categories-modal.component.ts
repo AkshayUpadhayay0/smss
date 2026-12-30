@@ -20,6 +20,9 @@ import { SchoolFinanceService } from '../../services/finance.service';
   `,
   template: `
     <app-modal [title]="(kind() === 'EXPENSE' ? 'Expense' : 'Income') + ' categories'" (closed)="closed.emit()">
+      @if (transport()) {
+        <p class="off">Mark the categories that are transport costs (fuel, repairs and so on), for the vehicle earnings report.</p>
+      }
       <form class="add" (ngSubmit)="add()">
         <app-input label="New category" [formControl]="name" />
         <app-button type="submit" [disabled]="busy()">Add</app-button>
@@ -33,6 +36,9 @@ import { SchoolFinanceService } from '../../services/finance.service';
               <app-button variant="secondary" size="sm" (click)="editing.set(null)">Cancel</app-button>
             } @else {
               <span [class.off]="!c.isActive">{{ c.categoryName }}{{ c.isActive ? '' : ' (inactive)' }}</span>
+              @if (transport()) {
+                <app-button [variant]="c.isTransport ? 'primary' : 'secondary'" size="sm" [disabled]="busy()" (click)="toggleTransport(c)">{{ c.isTransport ? '✓ Transport' : 'Mark transport' }}</app-button>
+              }
               <app-button variant="secondary" size="sm" (click)="edit(c)">Rename</app-button>
               <app-button variant="secondary" size="sm" [disabled]="busy()" (click)="toggle(c)">{{ c.isActive ? 'Deactivate' : 'Activate' }}</app-button>
             }
@@ -50,6 +56,8 @@ export class FinanceCategoriesModalComponent {
 
   readonly kind = input.required<FinanceKind>();
   readonly categories = input.required<FinanceCategory[]>();
+  /** Show the transport mark: expense categories of a school with Transport. */
+  readonly transport = input(false);
   /** The list changed: the page reloads it. */
   readonly changed = output<void>();
   readonly closed = output<void>();
@@ -76,6 +84,10 @@ export class FinanceCategoriesModalComponent {
 
   protected toggle(c: FinanceCategory): void {
     this.run(this.service.toggleCategory(c.categoryId));
+  }
+
+  protected toggleTransport(c: FinanceCategory): void {
+    this.run(this.service.toggleTransportCategory(c.categoryId));
   }
 
   private run(call: Observable<FinanceCategory>, done?: () => void): void {

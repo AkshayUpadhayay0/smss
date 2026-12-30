@@ -58,6 +58,9 @@
                   }
                   by {{ e.recordedByName || '—' }}
                 </div>
+                @if (e.vehicleName) {
+                  <div class="muted">Vehicle: {{ e.vehicleName }}</div>
+                }
                 @if (e.status === 'Voided') {
                   <div class="muted">Voided by {{ e.voidedByName || '—' }}: {{ e.voidReason }}</div>
                 }
@@ -96,10 +99,10 @@
 </app-card>
 
 @if (editing(); as ed) {
-  <app-finance-entry-modal [kind]="kind()" [categories]="categories()" [entry]="ed.entry" (saved)="load()" (closed)="editing.set(null)" />
+  <app-finance-entry-modal [kind]="kind()" [categories]="categories()" [entry]="ed.entry" [vehicles]="transport() ? vehicles() : []" (saved)="load()" (closed)="editing.set(null)" />
 }
 @if (managing()) {
-  <app-finance-categories-modal [kind]="kind()" [categories]="categories()" (changed)="categoriesChanged()" (closed)="managing.set(false)" />
+  <app-finance-categories-modal [kind]="kind()" [categories]="categories()" [transport]="transport()" (changed)="categoriesChanged()" (closed)="managing.set(false)" />
 }
 @if (voiding(); as v) {
   <app-void-reason-modal

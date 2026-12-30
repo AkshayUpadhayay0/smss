@@ -177,8 +177,8 @@ namespace smss_api_tests
             var e = await Save(db, 500);
             var edited = await Entries(db).UpdateAsync(School, FinanceRules.Expense, e.EntryId, new FinanceEntryUpdateRequest { Description = "Corrected", Reference = "R1" }, Admin, true, default);
             Assert.Equal(("Corrected", "R1", 500m, Today), (edited.Data!.Description, edited.Data.Reference, edited.Data.Amount, edited.Data.Date));
-            // the update request has nothing else to change
-            Assert.Equal(new[] { "Description", "Reference" }, typeof(FinanceEntryUpdateRequest).GetProperties().Select(p => p.Name).Order().ToArray());
+            // the update request has nothing else to change (the vehicle is not money: Docs/vehicle-earnings-design.md)
+            Assert.Equal(new[] { "Description", "Reference", "VehicleId" }, typeof(FinanceEntryUpdateRequest).GetProperties().Select(p => p.Name).Order().ToArray());
 
             Assert.Equal(400, (await Entries(db).VoidAsync(School, FinanceRules.Expense, e.EntryId, new FinanceVoidRequest { Reason = " " }, Admin, true, default)).StatusCode);
             var voided = await Entries(db).VoidAsync(School, FinanceRules.Expense, e.EntryId, new FinanceVoidRequest { Reason = "Entered twice" }, Accountant, false, default);

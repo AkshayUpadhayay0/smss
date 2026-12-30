@@ -3,12 +3,12 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ButtonComponent, InputComponent, ModalComponent, SelectComponent, SelectOption, TextareaComponent } from '../../../../shared/components';
-import { FINANCE_MODES, FinanceCategory, FinanceEntry, FinanceKind, localToday } from '../../models/finance.model';
+import { FINANCE_MODES, FinanceCategory, FinanceEntry, FinanceKind, FinanceVehicle, localToday } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
 
 /**
- * Adds an expense or an other income. With `entry`, edits the only two things that can change on a saved one (description and reference):
- * amount, date, mode and category are corrected by voiding and entering again.
+ * Adds an expense or an other income. With `entry`, edits the only things that can change on a saved one (description, reference and, for an
+ * expense, the vehicle): amount, date, mode and category are corrected by voiding and entering again.
  */
 @Component({
   selector: 'app-finance-entry-modal',
@@ -35,6 +35,9 @@ import { SchoolFinanceService } from '../../services/finance.service';
           </div>
           <app-input [label]="kind() === 'EXPENSE' ? 'Paid to' : 'Received from'" placeholder="Optional" formControlName="party" />
         }
+        @if (vehicleOptions().length > 1) {
+          <app-select label="Vehicle" [options]="vehicleOptions()" formControlName="vehicleId" />
+        }
         <app-textarea label="Description" [required]="true" [rows]="2" [maxLength]="1000" formControlName="description" [errorText]="error('description', 'Description is required')" />
         <app-input label="Reference" placeholder="Optional: bill, cheque or transaction number" formControlName="reference" />
       </form>
@@ -52,11 +55,18 @@ export class FinanceEntryModalComponent implements OnInit {
   readonly kind = input.required<FinanceKind>();
   readonly categories = input<FinanceCategory[]>([]);
   readonly entry = input<FinanceEntry | null>(null);
+  /** Given for expenses when the school has Transport; empty = no vehicle field. */
+  readonly vehicles = input<FinanceVehicle[]>([]);
   readonly saved = output<void>();
   readonly closed = output<void>();
 
   protected readonly modes: SelectOption[] = FINANCE_MODES.map((m) => ({ label: m, value: m }));
   protected readonly categoryOptions = computed<SelectOption[]>(() => this.categories().filter((c) => c.isActive).map((c) => ({ label: c.categoryName, value: String(c.categoryId) })));
+  /** Retired vehicles stay listed: an old bill may be for one. */
+  protected readonly vehicleOptions = computed<SelectOption[]>(() => [
+    { label: 'Not for a vehicle', value: '' },
+    ...this.vehicles().map((v) => ({ label: `${v.vehicleLabel} (${v.registrationNumber})${v.isActive ? '' : ', inactive'}`, value: String(v.vehicleId) })),
+  ]);
   protected readonly title = computed(() => `${this.entry() ? 'Edit' : 'Add'} ${this.kind() === 'EXPENSE' ? 'expense' : 'income'}`);
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
@@ -69,6 +79,7 @@ export class FinanceEntryModalComponent implements OnInit {
     amount: new FormControl<number | string | null>(null, { validators: [Validators.required, Validators.min(0.01)] }),
     paymentMode: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     party: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
+    vehicleId: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
     reference: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
   });
@@ -80,7 +91,8 @@ export class FinanceEntryModalComponent implements OnInit {
       return;
     }
     for (const name of ['date', 'categoryId', 'amount', 'paymentMode', 'party'] as const) this.form.controls[name].disable();
-    this.form.patchValue({ description: e.description, reference: e.reference ?? '' });
+    // the saved vehicle is sent back even when the field is hidden, so editing never drops it
+    this.form.patchValue({ description: e.description, reference: e.reference ?? '', vehicleId: e.vehicleId ? String(e.vehicleId) : '' });
   }
 
   protected error(name: keyof typeof this.form.controls, text: string): string | undefined {
@@ -100,12 +112,13 @@ export class FinanceEntryModalComponent implements OnInit {
     const v = this.form.getRawValue();
     const description = v.description.trim();
     const reference = v.reference.trim() || null;
+    const vehicleId = v.vehicleId ? Number(v.vehicleId) : null;
     const e = this.entry();
     const call = e
-      ? this.service.editEntry(this.kind(), e.entryId, description, reference)
+      ? this.service.editEntry(this.kind(), e.entryId, description, reference, vehicleId)
       : this.service.addEntry(this.kind(), {
           date: v.date, categoryId: Number(v.categoryId), amount: Number(v.amount), paymentMode: v.paymentMode,
-          party: v.party.trim() || null, description, reference, requestId: this.requestId,
+          party: v.party.trim() || null, vehicleId, description, reference, requestId: this.requestId,
         });
     this.saving.set(true);
     call.pipe(finalize(() => this.saving.set(false))).subscribe({

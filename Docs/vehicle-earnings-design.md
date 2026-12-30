@@ -1,4 +1,4 @@
-# Design: vehicle earnings report (30 Dec 2026). V1 built; V2 and V3 not started.
+# Design: vehicle earnings report (30 Dec 2026). V1 and V2 built; V3 not started.
 
 A school wants to see, per bus and per month, what it earns and what it costs.
 
@@ -23,7 +23,7 @@ Not counted: late fees, tax, voided entries. One month, or a whole academic year
 
 A collected amount can include arrears from earlier months, so Collected can be higher than Billed.
 
-## What has to be added (script 45)
+## What has to be added (script 45, and script 46 for parts 2 and 3)
 
 ### 1. Which bus a student uses
 New table `tb_student_transport_vehicles`: assignment, vehicle, from date. A change of bus adds a row, so earlier months keep the old bus. Money follows the bus the student was on when the due fell due.
@@ -36,10 +36,11 @@ New table `tb_student_transport_vehicles`: assignment, vehicle, from date. A cha
 ### 2. Which bus an expense was for
 - `tb_school_expenses.vehicle_id`, optional.
 - `tb_finance_categories.is_transport`: the school ticks its transport categories (Fuel, Repairs, Bus rent and so on). Without this, the "Not assigned" line would also collect electricity and stationery.
-- The vehicle of an **existing** expense can be set or corrected, so past months can be fixed. Amount, date and category stay locked.
+- The vehicle of an **existing** expense can be set or corrected (the Edit dialog, both roles, any month), so past months can be fixed. Amount, date, mode and category stay locked. A voided entry can't be changed.
+- The vehicle fields and the transport mark are shown only when the school's Transport feature is open. Their endpoints sit under Finance only: they return and change nothing but the school's own labels.
 
 ### 3. Which bus a salary belongs to
-`tb_salary_payments.vehicle_id`, copied from the driver when the salary is recorded, so moving a driver does not rewrite past months. Payments made before the script get the driver's current bus, which may be wrong for a driver who has moved.
+`tb_salary_payments.vehicle_id`, copied from the driver when the salary is recorded, so moving a driver does not rewrite past months. Payments made before the script get the driver's current bus, which may be wrong for a driver who has moved. No screen changes a payment's bus: voiding it and marking it paid again takes the driver's bus of that day.
 
 ## The "Not assigned to a vehicle" line
 Transport dues and money of students with no bus (including a transport fee billed from a class fee structure), expenses in a transport category with no vehicle, and salaries of drivers with no bus.

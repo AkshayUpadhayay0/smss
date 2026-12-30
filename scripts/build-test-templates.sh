@@ -20,7 +20,7 @@ say() { echo "[$(date +%H:%M:%S)] $*"; }
 P() { "$PGBIN/psql" -h 127.0.0.1 -p "$PORT" -U scratch "$@"; }
 
 # written after the create script was dumped (11 Dec 2026), in order
-MIGRATIONS=(smss-users-temp-password-RUN-ME.sql smss-parent-alerts-b-RUN-ME.sql smss-parent-alerts-c-RUN-ME.sql smss-push-parents-RUN-ME.sql)
+MIGRATIONS=(smss-users-temp-password-RUN-ME.sql smss-parent-alerts-b-RUN-ME.sql smss-parent-alerts-c-RUN-ME.sql smss-push-parents-RUN-ME.sql smss-delete-school-RUN-ME.sql smss-student-bus-RUN-ME.sql smss-vehicle-costs-RUN-ME.sql)
 CREATE="$SRC/create_table_query_smss_plain.sql"; INSERTS="$SRC/insert_query_master_data.sql"
 for f in "$CREATE" "$INSERTS"; do [ -f "$f" ] || { say "missing $f"; exit 1; }; done
 case "$(cd "$(dirname "$DATA")" 2>/dev/null && pwd)/$(basename "$DATA")" in "$(cd "$HERE/.." && pwd)"/*) say "the cluster folder must be outside the repository"; exit 1;; esac

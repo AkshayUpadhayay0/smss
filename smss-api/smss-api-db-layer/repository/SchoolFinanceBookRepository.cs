@@ -71,6 +71,12 @@ namespace smss_api_db_layer.repository
 
         public async Task AddAttachmentAsync(TbFinanceAttachment attachment, CancellationToken ct) => await _db.FinanceAttachments.AddAsync(attachment, ct);
 
+        public Task<List<FinanceVehicleRef>> GetVehiclesAsync(string schoolId, CancellationToken ct) =>
+            _db.Vehicles.AsNoTracking().Where(v => v.SchoolId == schoolId).OrderBy(v => v.VehicleLabel).ThenBy(v => v.VehicleId)
+                .Select(v => new FinanceVehicleRef(v.VehicleId, v.VehicleLabel, v.RegistrationNumber,
+                    _db.LutStatus.Any(s => s.Sid == v.StatusId && s.Sname == "Active")))
+                .ToListAsync(ct);
+
         public Task<string?> GetSchoolCodeAsync(string schoolId, CancellationToken ct) =>
             _db.Schools.AsNoTracking().Where(s => s.SchoolId == schoolId).Select(s => (string?)s.SchoolCode).FirstOrDefaultAsync(ct);
 

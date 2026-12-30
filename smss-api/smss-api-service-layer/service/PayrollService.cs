@@ -137,7 +137,7 @@ namespace smss_api_service_layer.service
                 var now = DateTime.UtcNow;
                 var payment = new TbSalaryPayment
                 {
-                    SchoolId = schoolId, EmployeeId = e.EmployeeId, PeriodMonth = month, PeriodYear = year,
+                    SchoolId = schoolId, EmployeeId = e.EmployeeId, VehicleId = await _repo.GetDriverVehicleAsync(schoolId, e.EmployeeId, ct), PeriodMonth = month, PeriodYear = year,
                     SalaryId = salary.SalaryId, SalaryAmount = salary.MonthlyAmount, Amount = amount, DifferenceNote = note,
                     PaymentDate = req.PaymentDate!.Value, PaymentMode = SalaryRules.CanonicalMode(req.PaymentMode)!,
                     Reference = Clean(req.Reference), Remarks = Clean(req.Remarks),

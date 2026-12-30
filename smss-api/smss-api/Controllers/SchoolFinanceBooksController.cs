@@ -44,6 +44,16 @@ namespace smss_api.Controllers
         public async Task<IActionResult> ToggleCategory(long categoryId, CancellationToken ct) =>
             Refuse() ?? Reply(await _categories.ToggleStatusAsync(User.GetSchoolId(), categoryId, ct));
 
+        // ---------------------------------------------------------------- vehicle costs (the screens show these only when Transport is open)
+        [HttpPost("categories/{categoryId:long}/toggle-transport")]
+        public async Task<IActionResult> ToggleTransport(long categoryId, CancellationToken ct) =>
+            Refuse() ?? Reply(await _categories.ToggleTransportAsync(User.GetSchoolId(), categoryId, ct));
+
+        // GET api/SchoolFinance/vehicles : what an expense can be marked for
+        [HttpGet("vehicles")]
+        public async Task<IActionResult> GetVehicles(CancellationToken ct) =>
+            Refuse() ?? Reply(await _entries.VehiclesAsync(User.GetSchoolId(), ct));
+
         // ---------------------------------------------------------------- expenses
         // GET api/SchoolFinance/expenses?from=&to=&categoryId=&mode=&status=&search=&page=&pageSize=
         [HttpGet("expenses")]

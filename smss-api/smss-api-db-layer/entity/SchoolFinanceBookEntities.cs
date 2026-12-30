@@ -14,6 +14,8 @@ namespace smss_api_db_layer.entity
         [Column("kind")][StringLength(10)] public string Kind { get; set; } = null!;
         [Column("category_name")][StringLength(100)] public string CategoryName { get; set; } = null!;
         [Column("isactive")] public bool IsActive { get; set; } = true;
+        /// <summary>Expense categories only: the school's transport costs (vehicle earnings; script 46).</summary>
+        [Column("is_transport")] public bool IsTransport { get; set; }
         [Column("created_at")] public DateTime CreatedAt { get; set; }
         [Column("updated_at")] public DateTime UpdatedAt { get; set; }
     }
@@ -53,6 +55,8 @@ namespace smss_api_db_layer.entity
         [Key][DatabaseGenerated(DatabaseGeneratedOption.Identity)][Column("expense_id")] public override long EntryId { get; set; }
         [Column("expense_date", TypeName = "date")] public override DateOnly EntryDate { get; set; }
         [Column("paid_to")][StringLength(200)] public override string? Party { get; set; }
+        /// <summary>The bus the money was spent on, if it was for one. Unlike the money fields it can be corrected later.</summary>
+        [Column("vehicle_id")] public long? VehicleId { get; set; }
     }
 
     [Table("tb_school_incomes", Schema = "public")]

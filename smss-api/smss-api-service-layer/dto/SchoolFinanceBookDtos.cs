@@ -8,6 +8,16 @@ namespace smss_api_service_layer.dto
         public string Kind { get; set; } = null!;
         public string CategoryName { get; set; } = null!;
         public bool IsActive { get; set; }
+        /// <summary>A transport cost (expense categories only).</summary>
+        public bool IsTransport { get; set; }
+    }
+
+    public class FinanceVehicleDto
+    {
+        public long VehicleId { get; set; }
+        public string VehicleLabel { get; set; } = null!;
+        public string RegistrationNumber { get; set; } = null!;
+        public bool IsActive { get; set; }
     }
 
     public class FinanceCategoryRequest
@@ -37,6 +47,9 @@ namespace smss_api_service_layer.dto
         public decimal Amount { get; set; }
         /// <summary>Paid to / received from.</summary>
         public string? Party { get; set; }
+        /// <summary>Expenses only: the bus it was spent on.</summary>
+        public long? VehicleId { get; set; }
+        public string? VehicleName { get; set; }
         public string Description { get; set; } = null!;
         public string PaymentMode { get; set; } = null!;
         public string? Reference { get; set; }
@@ -67,6 +80,8 @@ namespace smss_api_service_layer.dto
         [Required(ErrorMessage = "Category is required.")] public long? CategoryId { get; set; }
         [Required(ErrorMessage = "Amount is required.")] public decimal? Amount { get; set; }
         [MaxLength(200)] public string? Party { get; set; }
+        /// <summary>Expenses only, optional.</summary>
+        public long? VehicleId { get; set; }
         [Required(ErrorMessage = "Description is required."), MaxLength(1000)] public string? Description { get; set; }
         [Required(ErrorMessage = "Payment mode is required."), MaxLength(30)] public string? PaymentMode { get; set; }
         [MaxLength(100)] public string? Reference { get; set; }
@@ -79,6 +94,8 @@ namespace smss_api_service_layer.dto
     {
         [Required(ErrorMessage = "Description is required."), MaxLength(1000)] public string? Description { get; set; }
         [MaxLength(100)] public string? Reference { get; set; }
+        /// <summary>Expenses only. Like the reference, what is sent replaces what is saved: null takes the vehicle off.</summary>
+        public long? VehicleId { get; set; }
     }
 
     public record FinanceFile(Stream Content, string ContentType, string FileName);

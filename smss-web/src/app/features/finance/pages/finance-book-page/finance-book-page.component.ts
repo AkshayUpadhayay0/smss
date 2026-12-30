@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription, debounceTime } from 'rxjs';
+import { FEATURES } from '../../../../core/config/features';
 import { ConfirmDialogService } from '../../../../core/services/confirm-dialog.service';
+import { FeatureService } from '../../../../core/services/feature.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { formatInr } from '../../../../core/utils/currency';
 import { ButtonComponent, CardComponent, InputComponent, PageHeaderComponent, PaginationComponent, SelectComponent, SelectOption } from '../../../../shared/components';
@@ -10,7 +12,7 @@ import { formatDate } from '../../../admissions/models/admission.model';
 import { VoidReasonModalComponent } from '../../../company-finance/components/void-reason-modal/void-reason-modal.component';
 import { FinanceCategoriesModalComponent } from '../../components/finance-categories-modal/finance-categories-modal.component';
 import { FinanceEntryModalComponent } from '../../components/finance-entry-modal/finance-entry-modal.component';
-import { FINANCE_MODES, FinanceAttachment, FinanceCategory, FinanceEntry, FinanceEntryPage, FinanceKind, localToday } from '../../models/finance.model';
+import { FINANCE_MODES, FinanceAttachment, FinanceCategory, FinanceEntry, FinanceEntryPage, FinanceKind, FinanceVehicle, localToday } from '../../models/finance.model';
 import { SchoolFinanceService } from '../../services/finance.service';
 
 /** Expenses, or other income (the route says which). School Admin and Accountant; what may be voided is decided by the server (canVoid). */
@@ -25,6 +27,7 @@ export class FinanceBookPageComponent implements OnInit {
   private readonly service = inject(SchoolFinanceService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly features = inject(FeatureService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly kind = input.required<FinanceKind>();
@@ -48,6 +51,9 @@ export class FinanceBookPageComponent implements OnInit {
 
   protected readonly categories = signal<FinanceCategory[]>([]);
   protected readonly categoryOptions = computed<SelectOption[]>(() => [{ label: 'All categories', value: '' }, ...this.categories().map((c) => ({ label: c.categoryName, value: String(c.categoryId) }))]);
+  /** Vehicle fields: expenses of a school whose Transport feature is open. */
+  protected readonly transport = computed(() => this.isExpense() && !this.features.isLocked(FEATURES.TRANSPORT));
+  protected readonly vehicles = signal<FinanceVehicle[]>([]);
   protected readonly data = signal<FinanceEntryPage | null>(null);
   protected readonly page = signal(1);
   protected readonly pageSize = signal(25);
@@ -64,6 +70,12 @@ export class FinanceBookPageComponent implements OnInit {
   ngOnInit(): void {
     this.filters.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.search());
     this.loadCategories();
+    if (this.transport()) {
+      this.service
+        .vehicles()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: (v) => this.vehicles.set(v), error: () => undefined });
+    }
     this.load();
   }
 
