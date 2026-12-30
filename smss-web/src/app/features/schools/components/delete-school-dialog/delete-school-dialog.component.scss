@@ -1,0 +1,23 @@
+.state { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-muted); }
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-lg);
+  app-icon { margin-top: 2px; flex: none; color: var(--color-danger); }
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  dt { color: var(--color-text-muted); font-size: var(--text-sm); }
+  dd { margin: 0; font-weight: var(--weight-medium); }
+}
+
+form { display: flex; flex-direction: column; gap: var(--space-3); }
+.error { margin: var(--space-3) 0 0; color: var(--color-danger); font-size: var(--text-sm); }

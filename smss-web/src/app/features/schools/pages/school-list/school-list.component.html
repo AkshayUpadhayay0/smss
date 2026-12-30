@@ -54,6 +54,11 @@
           <app-icon name="toggle-right" [size]="14" />Activate
         </app-button>
       }
+      @if (!isPlatform(row) && isInactive(row)) {
+        <app-button variant="danger-ghost" size="sm" data-action="delete-school" title="Delete this school and all its data permanently" (click)="deleteTarget.set(row)">
+          <app-icon name="trash-2" [size]="14" />Delete permanently
+        </app-button>
+      }
     </ng-template>
   </app-table>
 
@@ -76,4 +81,8 @@
 
 @if (welcomeTarget(); as w) {
   <app-resend-welcome-dialog [schoolId]="w.schoolId" [schoolName]="w.schoolName" (done)="welcomeTarget.set(null)" (closed)="welcomeTarget.set(null)" />
+}
+
+@if (deleteTarget(); as d) {
+  <app-delete-school-dialog [schoolId]="d.schoolId" [schoolName]="d.schoolName" (deleted)="onDeleted($event)" (closed)="deleteTarget.set(null)" />
 }

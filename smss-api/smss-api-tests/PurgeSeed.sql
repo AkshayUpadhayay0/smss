@@ -25,6 +25,9 @@ DECLARE
         'tb_student_documents',      'select jsonb_build_object(''status'', ''WAIVED'', ''waiver_reason'', ''seed'', ''waived_by'', (select min(user_id) from tb_users where school_id = {s}), ''waived_at'', now())',
         'tb_student_section_changes','select jsonb_build_object(''from_section_id'', min(section_id), ''to_section_id'', max(section_id)) from tb_sections where school_id = {s}',
         'tb_tax_types',              'select jsonb_build_object(''rate_percent'', 5)',
+        'tb_periods',                'select jsonb_build_object(''slot_type'', ''PERIOD'', ''period_number'', 1, ''start_time'', ''09:00'', ''end_time'', ''09:45'')',
+        'tb_student_assessment_marks', 'select jsonb_build_object(''is_absent'', true)',
+        'tb_subscription_invoices',  'select jsonb_build_object(''gross_amount'', 100, ''discount_amount'', 0, ''net_amount'', 100, ''student_count'', 1, ''teacher_count'', 0, ''staff_count'', 0, ''staff_billed'', false, ''billable_user_count'', 1)',
         'tb_employee_salaries',      'select jsonb_build_object(''monthly_amount'', 1000)',
         'tb_salary_payments',        'select jsonb_build_object(''amount'', 1000, ''salary_amount'', 1000, ''period_month'', 1, ''period_year'', 2026, ''payment_mode'', ''Cash'')',
         'tb_school_expenses',        'select jsonb_build_object(''category_id'', min(category_id), ''category_kind'', ''EXPENSE'', ''amount'', 100, ''payment_mode'', ''Cash'') from tb_finance_categories where school_id = {s} and kind = ''EXPENSE''',
@@ -50,7 +53,7 @@ BEGIN
         progress := false;
         FOR t IN SELECT c.oid AS relid, c.relname, format('public.%I', c.relname) AS q FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                   WHERE n.nspname = 'public' AND c.relkind = 'r' AND (c.relname LIKE 'tb\_%' OR c.relname LIKE 'mig\_%')
-                    AND c.relname NOT IN ('tb_enquiries', 'tb_company_employees', 'tb_company_expenses', 'tb_company_salary_payments', 'tb_subscription_pricing', 'tb_schools', 'tb_users', 'tb_user_roles')
+                    AND c.relname NOT IN ('tb_enquiries', 'tb_company_employees', 'tb_company_expenses', 'tb_company_salary_payments', 'tb_subscription_pricing', 'tb_school_deletion_log', 'tb_schools', 'tb_users', 'tb_user_roles')
                   ORDER BY c.relname
         LOOP
             has_school := EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = t.relid AND attname = 'school_id' AND NOT attisdropped);
@@ -122,7 +125,7 @@ BEGIN
                 END LOOP;
                 BEGIN
                     IF overrides ? t.relname THEN
-                        EXECUTE replace(overrides ->> t.relname, '{s}', quote_literal(s)) INTO extra;
+                        EXECUTE replace(overrides ->> t.relname, '{s}', coalesce(quote_literal(s), 'NULL')) INTO extra;
                         asg := asg || extra;
                     END IF;
                     SELECT string_agg(format('%I', k), ', ') INTO cond FROM jsonb_object_keys(asg) AS k;

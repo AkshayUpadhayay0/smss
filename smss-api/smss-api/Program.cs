@@ -303,6 +303,11 @@ if (!Path.IsPathRooted(privateRoot))
     privateRoot = Path.Combine(builder.Environment.ContentRootPath, privateRoot);
 Directory.CreateDirectory(privateRoot);
 
+// Permanent school deletion (Super Admin): the database function of script 44, then the school's two upload folders
+builder.Services.AddScoped<smss_api_db_layer.@interface.ISchoolDeletionRepository, smss_api_db_layer.repository.SchoolDeletionRepository>();
+builder.Services.AddScoped<ISchoolDeletionService, SchoolDeletionService>();
+builder.Services.AddSingleton<ISchoolFolderRemover>(sp => new SchoolFolderRemover(uploadsRoot, privateRoot, sp.GetRequiredService<ILogger<SchoolFolderRemover>>()));
+
 builder.Services.AddSingleton<IFileStorageService>(sp =>
     new LocalFileStorageService(uploadsRoot, uploadsRequestPath, privateRoot, sp.GetRequiredService<ILogger<LocalFileStorageService>>()));
 

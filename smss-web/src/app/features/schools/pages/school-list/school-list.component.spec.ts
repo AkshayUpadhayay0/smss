@@ -32,6 +32,11 @@ describe('SchoolListComponent', () => {
   });
   afterEach(() => http.verify());
 
+  it('offers permanent delete for an Inactive school only', () => {
+    const offered = bodyRows().map((r) => !!r.querySelector('[data-action="delete-school"]'));
+    expect(offered).toEqual([false, true, false]);
+  });
+
   it('lists schools with the status resolved from schoolStatusId (never the raw number)', () => {
     expect(bodyRows()).toHaveLength(3);
     const pills = [...el().querySelectorAll('.pill')].map((p) => p.textContent?.trim()).filter((t) => t !== 'Yes' && t !== 'No'); // the "On website" badge is Yes / No

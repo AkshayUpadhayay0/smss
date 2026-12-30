@@ -116,6 +116,33 @@ export interface SchoolWelcomeResendResult {
   resendsLeftIn24Hours: number;
 }
 
+/** What a permanent delete would remove, or why the server refuses it. */
+export interface SchoolDeletionPreview {
+  schoolId: string;
+  schoolCode: string | null;
+  schoolName: string | null;
+  canDelete: boolean;
+  blockers: string[];
+  students: number;
+  employees: number;
+  logins: number;
+  feePayments: number;
+  totalRows: number;
+}
+
+export interface DeleteSchoolRequest {
+  schoolCode: string;
+  password: string;
+  reason: string;
+}
+
+export interface SchoolDeletionResult {
+  schoolId: string;
+  schoolName: string | null;
+  rowsDeleted: number;
+  filesRemoved: boolean;
+}
+
 /** Where a resent welcome would go, already masked by the server (the dialog never sees a full address or number). */
 export interface SchoolWelcomePreview {
   schoolId: string;

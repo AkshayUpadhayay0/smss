@@ -47,7 +47,12 @@ Controller → Service → Repository → DbContext. Projects:
   (e.g. "School Admin") — sids/role_ids are not stable across
   environments.
 - "Delete" generally means toggling an `isactive`/`status_id` flag, not
-  removing the row — see School's toggle-status pattern below.
+  removing the row — see School's toggle-status pattern below. The ONE exception is a whole school (30 Dec 2026):
+- **Permanent school deletion** (Super Admin, Registered Schools; script 44 `Docs/smss-delete-school-RUN-ME.sql`, BEFORE the API build):
+  `GET api/superadmin/schools/{id}/deletion-preview`, `POST .../delete` `{schoolCode, password, reason}`. Only an Inactive school; never the platform school;
+  never one with a subscription payment. The rules and the delete are in `public.smss_delete_school` (one statement, all or nothing), which finds the tables
+  from the catalog: a new school table needs `school_id` or a NOT NULL foreign key to one, or it is not deleted with the school. A new append-only delete
+  trigger needs the same `WHEN smss.deleting_school` exception. Upload folders are removed after commit; `tb_school_deletion_log` keeps who / why / counts.
 
 ### API response contract — every endpoint returns this shape
     { "status": bool, "statusCode": int, "message": string, "data": T|null }

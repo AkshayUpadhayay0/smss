@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/services/api.service';
-import { CreateSchoolRequest, SchoolBrand, SchoolStats, SchoolRegistrationResponse, SchoolsListModel, SchoolWelcomePreview, SchoolWelcomeResendResult, UpdateMySchoolProfileRequest, UpdateSchoolRequest, WebsiteVisibility } from '../models/school.model';
+import { CreateSchoolRequest, SchoolBrand, SchoolStats, SchoolRegistrationResponse, SchoolsListModel, SchoolWelcomePreview, SchoolWelcomeResendResult, DeleteSchoolRequest, SchoolDeletionPreview, SchoolDeletionResult, UpdateMySchoolProfileRequest, UpdateSchoolRequest, WebsiteVisibility } from '../models/school.model';
 
 const BASE = '/api/SchoolRegistration';
 
@@ -58,7 +58,7 @@ export class SchoolService {
     return this.api.post<SchoolsListModel>(`${BASE}/me/logo/remove`, {}, { skipErrorToast: true });
   }
 
-  /** Flips Active/Inactive. This is the only way a school's status changes ("delete" is never real). */
+  /** Flips Active/Inactive. This is the only way a school's status changes (permanent removal is deleteSchool, for an Inactive school only). */
   toggleStatus(schoolId: string): Observable<SchoolsListModel> {
     return this.api.post<SchoolsListModel>(`${BASE}/schools/${encodeURIComponent(schoolId)}/toggle-status`);
   }
@@ -76,6 +76,16 @@ export class SchoolService {
   /** Super Admin: a new temporary password by email and the WhatsApp welcome again. A POST with no body: the server reads the school, its admin login and its contacts itself. */
   resendWelcome(schoolId: string): Observable<SchoolWelcomeResendResult> {
     return this.api.post<SchoolWelcomeResendResult>(`/api/Schools/${encodeURIComponent(schoolId)}/resend-welcome`, {}, { skipErrorToast: true });
+  }
+
+  /** Super Admin: what a permanent delete would remove. The dialog shows its own errors, so no global toast. */
+  getDeletionPreview(schoolId: string): Observable<SchoolDeletionPreview> {
+    return this.api.get<SchoolDeletionPreview>(`/api/superadmin/schools/${encodeURIComponent(schoolId)}/deletion-preview`, undefined, { skipErrorToast: true });
+  }
+
+  /** Super Admin: PERMANENTLY deletes an Inactive school and all its data. There is no undo. */
+  deleteSchool(schoolId: string, request: DeleteSchoolRequest): Observable<SchoolDeletionResult> {
+    return this.api.post<SchoolDeletionResult>(`/api/superadmin/schools/${encodeURIComponent(schoolId)}/delete`, request, { skipErrorToast: true });
   }
 
   /** Callers handle failure themselves (the school itself is already saved), so no global toast. */
