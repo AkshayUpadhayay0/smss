@@ -17,7 +17,8 @@ namespace smss_api.Controllers
     public class SchoolFinanceReportsController : ControllerBase
     {
         private readonly ISchoolFinanceReportService _reports;
-        public SchoolFinanceReportsController(ISchoolFinanceReportService reports) => _reports = reports;
+        private readonly IVehicleEarningsService _vehicles;
+        public SchoolFinanceReportsController(ISchoolFinanceReportService reports, IVehicleEarningsService vehicles) { _reports = reports; _vehicles = vehicles; }
 
         private IActionResult Reply<T>(ApiResponse<T> response) => StatusCode(response.StatusCode, response);
         private bool Detailed => User.IsSchoolAdmin() || User.IsAccountant();
@@ -34,6 +35,20 @@ namespace smss_api.Controllers
         [HttpGet("reports/salary-register")]
         public async Task<IActionResult> GetSalaryRegister([FromQuery] string? view, [FromQuery] int? year, [FromQuery] long? academicYearId, CancellationToken ct) =>
             !Detailed ? DetailOnly() : Reply(await _reports.GetSalaryRegisterAsync(User.GetSchoolId(), new FinanceReportQuery(view, year, academicYearId), ct));
+
+        // Vehicle earnings (Docs/vehicle-earnings-design.md): carries driver salaries, so School Admin and Accountant only; needs Transport as well as Finance.
+        // GET api/SchoolFinance/reports/vehicle-earnings?view=month|academic&month=&year=&academicYearId=
+        [HttpGet("reports/vehicle-earnings")]
+        [RequireFeature(FeatureCodes.Transport)]
+        public async Task<IActionResult> GetVehicleEarnings([FromQuery] string? view, [FromQuery] int? month, [FromQuery] int? year, [FromQuery] long? academicYearId, CancellationToken ct) =>
+            !Detailed ? DetailOnly() : Reply(await _vehicles.GetAsync(User.GetSchoolId(), new VehicleEarningsQuery(view, month, year, academicYearId), ct));
+
+        // GET api/SchoolFinance/reports/vehicle-earnings/details?...&vehicleId=   (no vehicleId = "Not assigned to a vehicle")
+        [HttpGet("reports/vehicle-earnings/details")]
+        [RequireFeature(FeatureCodes.Transport)]
+        public async Task<IActionResult> GetVehicleEarningDetails([FromQuery] string? view, [FromQuery] int? month, [FromQuery] int? year, [FromQuery] long? academicYearId,
+            [FromQuery] long? vehicleId, CancellationToken ct) =>
+            !Detailed ? DetailOnly() : Reply(await _vehicles.GetDetailsAsync(User.GetSchoolId(), new VehicleEarningsQuery(view, month, year, academicYearId), vehicleId, ct));
 
         // GET api/SchoolFinance/dashboard
         [HttpGet("dashboard")]

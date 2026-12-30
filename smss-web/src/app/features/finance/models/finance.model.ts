@@ -449,3 +449,39 @@ export function periodOf(preset: 'today' | 'month' | 'last-month' | 'financial-y
       return { from: iso(m >= 4 ? y : y - 1, 3, 1), to: today };
   }
 }
+
+// ---------------------------------------------------------------- vehicle earnings (Docs/vehicle-earnings-design.md)
+export interface VehicleFigures {
+  students: number;
+  billed: number;
+  collected: number;
+  expenses: number;
+  driverSalary: number;
+  profit: number;
+}
+
+export interface VehicleEarningRow extends VehicleFigures {
+  /** Null = "Not assigned to a vehicle". */
+  vehicleId: number | null;
+  vehicleName: string;
+}
+
+export interface VehicleEarnings {
+  label: string;
+  from: string;
+  to: string;
+  rows: VehicleEarningRow[];
+  total: VehicleFigures;
+  months: (VehicleFigures & { month: string })[];
+}
+
+export interface VehicleEarningDetails {
+  vehicleId: number | null;
+  vehicleName: string;
+  label: string;
+  students: { studentId: string; name: string; billed: number; collected: number }[];
+  expenses: { date: string; voucherNumber: string; categoryName: string; description: string; amount: number }[];
+  driverPay: { employeeId: string; name: string; month: string; amount: number }[];
+}
+
+export type VehiclePeriod = { view: 'month'; month: number; year: number } | { view: 'academic'; academicYearId?: number };

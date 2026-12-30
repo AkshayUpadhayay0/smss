@@ -227,7 +227,7 @@ namespace smss_api_tests
             var span = await Summary(db, academicYearId: academic);
             Assert.True(span.From <= day && day <= span.To, "the seeded current academic year must hold the test day");
             await Kit.Book(db, FinanceRules.Expense, 120.40m, day);
-            var controller = new SchoolFinanceReportsController(Reports(db))
+            var controller = new SchoolFinanceReportsController(Reports(db), Fake.Of<IVehicleEarningsService>())
             {
                 ControllerContext = new ControllerContext
                 {
@@ -316,7 +316,7 @@ namespace smss_api_tests
         public async Task Who_gets_through()
         {
             var actions = typeof(SchoolFinanceReportsController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-            Assert.Equal(3, actions.Length);
+            Assert.Equal(5, actions.Length);
             foreach (var action in actions)
                 foreach (var role in new[] { "School Admin", "Accountant", "Principal", "Teacher", "Student", "Guardian", "Admission Staff", "Store Keeper", "Super Admin", "Driver" })
                 {

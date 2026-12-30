@@ -75,6 +75,13 @@ namespace smss_api_tests
             (FeatureCodes.Fees, "LateFeeController", "Report Preview"), (FeatureCodes.FeeSetup, "LateFeeController", "GetRule SaveRule PreviewRule DeleteVersion"),
         }.SelectMany(x => x.Item3.Split(' ').Select(a => (Key: $"{x.Item2}.{a}", Code: x.Item1))).ToDictionary(x => x.Key, x => x.Code);
 
+        /// <summary>Actions that need a second feature on top of their controller's.</summary>
+        private static readonly Dictionary<string, string> AlsoGated = new()
+        {
+            ["SchoolFinanceReportsController.GetVehicleEarnings"] = FeatureCodes.Transport,
+            ["SchoolFinanceReportsController.GetVehicleEarningDetails"] = FeatureCodes.Transport,
+        };
+
         /// <summary>Every action of a gated controller that stays open when its feature is locked. Adding one is a decision, so it is listed here by name.</summary>
         private static readonly string[] OpenWhenLockedActions =
         {
@@ -94,8 +101,12 @@ namespace smss_api_tests
         private static List<RequireFeatureAttribute> Gates(Type t, MethodInfo m) =>
             t.GetCustomAttributes<RequireFeatureAttribute>(true).Concat(m.GetCustomAttributes<RequireFeatureAttribute>(true)).ToList();
 
-        private static string? Expected(Type t, MethodInfo m) =>
-            GatedControllers.TryGetValue(t, out var c) ? c : GatedActions.GetValueOrDefault($"{t.Name}.{m.Name}");
+        private static string? Expected(Type t, MethodInfo m)
+        {
+            var key = $"{t.Name}.{m.Name}";
+            var first = GatedControllers.TryGetValue(t, out var c) ? c : GatedActions.GetValueOrDefault(key);
+            return AlsoGated.TryGetValue(key, out var also) ? $"{first},{also}" : first;
+        }
 
         [Fact]
         public void Exactly_the_mapped_actions_require_their_feature()
@@ -163,7 +174,10 @@ namespace smss_api_tests
             Assert.True(mapped.Count > 100, $"found {mapped.Count}");
             foreach (var (type, method) in mapped)
             {
-                var gate = Assert.Single(Gates(type, method));
+                var gates = Gates(type, method);
+                Assert.Equal(Expected(type, method)!.Split(','), gates.Select(g => g.FeatureCode));
+                foreach (var (gate, code) in gates.Zip(Expected(type, method)!.Split(',')))
+                {
                 if (OpenWhenLockedActions.Contains($"{type.Name}.{method.Name}"))
                 {
                     Assert.Null(await Run(gate, open: false, action: method));
@@ -173,8 +187,9 @@ namespace smss_api_tests
                 var refused = Assert.IsType<ObjectResult>(await Run(gate, open: false, asked: asked, action: method));
                 var body = Assert.IsType<ApiResponse<object>>(refused.Value);
                 Assert.Equal((403, 403, "FEATURE_LOCKED", false, "This feature is only available in the paid version."), (refused.StatusCode, body.StatusCode, body.Code, body.Status, body.Message));
-                Assert.Equal((School, Expected(type, method)!), Assert.Single(asked));   // the school of the token
+                Assert.Equal((School, code), Assert.Single(asked));   // the school of the token
                 Assert.Null(await Run(gate, open: true, action: method));
+                }
             }
         }
 

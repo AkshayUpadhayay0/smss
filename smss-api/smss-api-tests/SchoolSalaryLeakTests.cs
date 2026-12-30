@@ -43,6 +43,7 @@ namespace smss_api_tests
             {
                 "SchoolFinanceEntities.cs", "dbContext.cs", "ISchoolPayrollRepository.cs", "SchoolPayrollRepository.cs", "SalaryRules.cs", "EmployeeSalaryService.cs", "PayrollService.cs",
                 "SchoolLedgerRepository.cs",   // the transactions list and cash book: School Admin and Accountant only
+                "VehicleEarningsRepository.cs",   // vehicle earnings (driver salary per bus): School Admin and Accountant only
                 "IEmployeeRepository.cs", "EmployeeRepository.cs", "EmployeeService.cs",   // the form's write path only (the response tests below cover what comes back)
                 "DriverService.cs",   // Add Driver's write path (the same two write-only fields) and the joining-date guard
             };
@@ -62,6 +63,7 @@ namespace smss_api_tests
             var financeDtos = new[] { nameof(SalaryRevisionDto), nameof(EmployeeSalaryDto), nameof(SalaryRevisionRequest), nameof(SalaryPaymentDto), nameof(PayrollRowDto), nameof(PayrollMonthDto),
                                       nameof(PaySalaryRequest), nameof(BulkPayItemRequest), nameof(BulkPaySalaryRequest), nameof(BulkPayRowResultDto), nameof(BulkPayResultDto),
                                       nameof(SalaryRegisterRowDto), nameof(SalaryRegisterDto), nameof(SalarySlipDto),
+                                      nameof(VehicleFiguresDto), nameof(VehicleEarningRowDto), nameof(VehicleEarningMonthDto),   // vehicle earnings: School Admin and Accountant only
                                       nameof(SchoolAdminDashboardMoneyDto) };   // salary TOTALS on the School Admin's own dashboard (the endpoint refuses every other role)
             var found = typeof(ApiResponse<object>).Assembly.GetTypes()
                 .Where(t => t.Namespace == "smss_api_service_layer.dto" && !financeDtos.Contains(t.Name) && !t.Name.Contains("Company") && !t.Name.Contains("Finance") && !t.Name.Contains("SuperAdmin") && t.Name != "DashboardStatsDto")   // Company* and DashboardStatsDto are the Super Admin's own company, not a school's staff

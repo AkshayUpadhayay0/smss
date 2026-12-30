@@ -389,6 +389,8 @@ SchoolFinanceRefundsController.VoidRefund(Int64,FinanceVoidRequest,CancellationT
 SchoolFinanceReportsController.GetDashboard(CancellationToken) => Accountant|School Admin
 SchoolFinanceReportsController.GetSalaryRegister(String,Nullable`1,Nullable`1,CancellationToken) => Accountant|School Admin
 SchoolFinanceReportsController.GetSummary(String,Nullable`1,Nullable`1,CancellationToken) => Accountant|Principal|School Admin
+SchoolFinanceReportsController.GetVehicleEarningDetails(String,Nullable`1,Nullable`1,Nullable`1,Nullable`1,CancellationToken) => Accountant|School Admin
+SchoolFinanceReportsController.GetVehicleEarnings(String,Nullable`1,Nullable`1,Nullable`1,CancellationToken) => Accountant|School Admin
 SchoolLedgerController.AddTransfer(CashTransferRequest,CancellationToken) => Accountant|School Admin
 SchoolLedgerController.GetCashBook(Nullable`1,CancellationToken) => Accountant|School Admin
 SchoolLedgerController.GetSettings(CancellationToken) => Accountant|School Admin

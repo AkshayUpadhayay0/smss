@@ -1,0 +1,144 @@
+<app-page-header title="Vehicle earnings" subtitle="What each vehicle earns and what it costs" icon="file-text" [breadcrumbs]="breadcrumbs">
+  <app-button [variant]="view() === 'month' ? 'primary' : 'secondary'" size="sm" data-view="month" (click)="view.set('month')">Month</app-button>
+  <app-button [variant]="view() === 'academic' ? 'primary' : 'secondary'" size="sm" data-view="academic" (click)="view.set('academic')">Academic year</app-button>
+</app-page-header>
+
+<app-card [noPadding]="true">
+  <div class="toolbar">
+    @if (view() === 'month') {
+      <div class="filter"><app-select label="Month" [options]="monthOptions" [formControl]="monthControl" /></div>
+    } @else if (data(); as d) {
+      <p class="totals">Academic year {{ d.label }}. Choose another year in the top bar.</p>
+    }
+    @if (data(); as d) {
+      <app-button variant="secondary" size="sm" data-export="earnings" (click)="exportCsv(d)">Export CSV</app-button>
+    }
+  </div>
+
+  @if (noAcademicYear()) {
+    <p class="state">The school has no academic year yet.</p>
+  } @else if (loading()) {
+    <p class="state" role="status">Loading the report…</p>
+  } @else if (failed()) {
+    <p class="state" role="alert">Could not load the report. <app-button variant="secondary" size="sm" (click)="load()">Retry</app-button></p>
+  } @else if (data(); as d) {
+    <div class="scroll">
+      <table data-table="vehicles">
+        <thead>
+          <tr>
+            <th>Vehicle</th>
+            <th class="num">Students</th>
+            <th class="num">Fees billed</th>
+            <th class="num">Collected</th>
+            <th class="num">Expenses</th>
+            <th class="num">Driver salary</th>
+            <th class="num">Profit</th>
+            <th aria-label="Actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of d.rows; track r.vehicleId) {
+            <tr [attr.data-vehicle]="r.vehicleId ?? 'none'">
+              <td>{{ r.vehicleName }}</td>
+              <td class="num">{{ r.students }}</td>
+              <td class="num">{{ inr(r.billed) }}</td>
+              <td class="num">{{ inr(r.collected) }}</td>
+              <td class="num">{{ inr(r.expenses) }}</td>
+              <td class="num">{{ inr(r.driverSalary) }}</td>
+              <td class="num"><strong>{{ inr(r.profit) }}</strong></td>
+              <td><app-button variant="secondary" size="sm" (click)="open(r)">Details</app-button></td>
+            </tr>
+          }
+          <tr data-vehicle="total">
+            <td><strong>Total</strong></td>
+            <td class="num">{{ d.total.students }}</td>
+            <td class="num">{{ inr(d.total.billed) }}</td>
+            <td class="num">{{ inr(d.total.collected) }}</td>
+            <td class="num">{{ inr(d.total.expenses) }}</td>
+            <td class="num">{{ inr(d.total.driverSalary) }}</td>
+            <td class="num"><strong>{{ inr(d.total.profit) }}</strong></td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="summary muted">
+      Profit is the money collected less expenses and driver salary. Collected can be higher than billed when earlier months are paid. Late fees and tax are not counted.
+    </p>
+  }
+</app-card>
+
+@if (data(); as d) {
+  @if (d.months.length > 1) {
+    <app-card [noPadding]="true">
+      <div class="toolbar"><p class="totals">Month by month</p></div>
+      <div class="scroll">
+        <table data-table="months">
+          <thead>
+            <tr><th>Month</th><th class="num">Students</th><th class="num">Fees billed</th><th class="num">Collected</th><th class="num">Expenses</th><th class="num">Driver salary</th><th class="num">Profit</th></tr>
+          </thead>
+          <tbody>
+            @for (m of d.months; track m.month) {
+              <tr>
+                <td>{{ monthName(m.month) }}</td>
+                <td class="num">{{ m.students }}</td>
+                <td class="num">{{ inr(m.billed) }}</td>
+                <td class="num">{{ inr(m.collected) }}</td>
+                <td class="num">{{ inr(m.expenses) }}</td>
+                <td class="num">{{ inr(m.driverSalary) }}</td>
+                <td class="num">{{ inr(m.profit) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-card>
+  }
+}
+
+@if (selected(); as row) {
+  <app-card [noPadding]="true">
+    <div class="toolbar">
+      <p class="totals">{{ row.vehicleName }}</p>
+      <app-button variant="secondary" size="sm" (click)="close()">Close</app-button>
+    </div>
+    @if (detailsFailed()) {
+      <p class="state" role="alert">Could not load the details. <app-button variant="secondary" size="sm" (click)="open(row)">Retry</app-button></p>
+    } @else if (details(); as x) {
+      <div class="scroll">
+        <table data-table="students">
+          <thead><tr><th>Student</th><th class="num">Fees billed</th><th class="num">Collected</th></tr></thead>
+          <tbody>
+            @for (s of x.students; track s.studentId) {
+              <tr><td>{{ s.name }} <span class="muted">{{ s.studentId }}</span></td><td class="num">{{ inr(s.billed) }}</td><td class="num">{{ inr(s.collected) }}</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="muted">No students.</td></tr>
+            }
+          </tbody>
+        </table>
+        <table data-table="expenses">
+          <thead><tr><th>Expense</th><th>Category</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            @for (e of x.expenses; track e.voucherNumber) {
+              <tr><td>{{ fmt(e.date) }} · {{ e.voucherNumber }} <div class="muted">{{ e.description }}</div></td><td>{{ e.categoryName }}</td><td class="num">{{ inr(e.amount) }}</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="muted">No expenses.</td></tr>
+            }
+          </tbody>
+        </table>
+        <table data-table="driver-pay">
+          <thead><tr><th>Driver</th><th>Salary month</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            @for (p of x.driverPay; track p.employeeId + p.month) {
+              <tr><td>{{ p.name }}</td><td>{{ monthName(p.month) }}</td><td class="num">{{ inr(p.amount) }}</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="muted">No driver salary.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="state" role="status">Loading…</p>
+    }
+  </app-card>
+}

@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, shareReplay, tap, timeout } from 'rxjs';
-import { FEATURE_LOCKED_MESSAGE, FeatureCode, featureForUrl } from '../config/features';
+import { FEATURE_LOCKED_MESSAGE, FeatureCode, featuresForUrl } from '../config/features';
 import { ROLES } from '../config/route-roles';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
@@ -34,8 +34,7 @@ export class FeatureService {
   }
 
   isRouteLocked(url: string): boolean {
-    const code = featureForUrl(url);
-    return !!code && this.isLocked(code);
+    return featuresForUrl(url).some((code) => this.isLocked(code));
   }
 
   /** Completes once the list is known (or could not be read). Never errors. */

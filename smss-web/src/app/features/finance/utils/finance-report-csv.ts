@@ -1,5 +1,5 @@
 import { csvCell } from '../../fee-reports/models/fee-report.model';
-import { FinanceCategoryTotal, FinanceSummary, FinanceTotals, LEDGER_TYPE_LABEL, SalaryRegister, monthLabel } from '../models/finance.model';
+import { FinanceCategoryTotal, FinanceSummary, FinanceTotals, LEDGER_TYPE_LABEL, SalaryRegister, VehicleEarnings, VehicleFigures, monthLabel } from '../models/finance.model';
 
 /** Money stays a plain number a spreadsheet can add up (a negative one is not a formula); text goes through the same defusing as every other export. */
 const cell = (v: string | number | null): string => (typeof v === 'number' ? v.toFixed(2) : csvCell(v ?? ''));
@@ -26,6 +26,17 @@ export function salaryRegisterCsv(r: SalaryRegister): string {
     ['Paid on', 'Voucher', 'Employee ID', 'Employee', 'Designation', 'Salary month', 'Monthly salary', 'Paid', 'Mode', 'Reference', 'Note'],
     ...r.rows.map((x) => [x.paymentDate, x.voucherNumber, x.employeeId, x.employeeName, x.designationName, monthLabel(`${x.year}-${String(x.month).padStart(2, '0')}-01`), x.salaryAmount, x.amount, x.paymentMode, x.reference ?? '', x.differenceNote ?? '']),
     ['Total', '', '', '', '', '', '', r.totalAmount, '', '', ''],
+  ]);
+}
+
+export function vehicleEarningsCsv(r: VehicleEarnings): string {
+  const figures = (t: VehicleFigures): (string | number)[] => [String(t.students), t.billed, t.collected, t.expenses, t.driverSalary, t.profit];
+  const head = ['Students', 'Fees billed', 'Fees collected', 'Expenses', 'Driver salary', 'Profit'];
+  return csv([
+    ['Vehicle', ...head],
+    ...r.rows.map((x) => [x.vehicleName, ...figures(x)]),
+    [`Total ${r.label}`, ...figures(r.total)],
+    ...(r.months.length > 1 ? [[''], ['Month', ...head], ...r.months.map((m) => [monthLabel(m.month), ...figures(m)])] : []),
   ]);
 }
 

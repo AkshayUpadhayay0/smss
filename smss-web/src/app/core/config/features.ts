@@ -74,6 +74,15 @@ const ROUTE_FEATURES: readonly (readonly [string, FeatureCode])[] = [
   ['/inventory', FEATURES.INVENTORY],
 ];
 
+/** Pages that need a second feature besides the one of their prefix. */
+const ALSO_NEEDS: Readonly<Record<string, FeatureCode>> = { '/finance/vehicle-earnings': FEATURES.TRANSPORT };
+
+/** Every feature a page needs: it is locked when any one of them is. */
+export function featuresForUrl(url: string): FeatureCode[] {
+  const also = ALSO_NEEDS[url.split(/[?#]/)[0]];
+  return [featureForUrl(url), also].filter((c): c is FeatureCode => !!c);
+}
+
 export function featureForUrl(url: string): FeatureCode | null {
   const path = url.split(/[?#]/)[0];
   return ROUTE_FEATURES.find(([prefix]) => path === prefix || path.startsWith(prefix + '/'))?.[1] ?? null;

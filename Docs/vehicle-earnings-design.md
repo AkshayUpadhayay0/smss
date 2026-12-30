@@ -1,4 +1,4 @@
-# Design: vehicle earnings report (30 Dec 2026). V1 and V2 built; V3 not started.
+# Design: vehicle earnings report (30 Dec 2026). V1, V2 and V3 built.
 
 A school wants to see, per bus and per month, what it earns and what it costs.
 
@@ -49,6 +49,14 @@ Transport dues and money of students with no bus (including a transport fee bill
 - Endpoints under `api/SchoolFinance` (the only place salary data may come from). Needs both the Transport and Finance features unlocked.
 - School Admin and Accountant; everyone else gets 403.
 - Attendants and helpers are not drivers, so their salary is not included. Possible later addition.
+
+## As built (V3)
+- Finance > Vehicle Earnings. `GET api/SchoolFinance/reports/vehicle-earnings` (`view=month&month=&year=` or `view=academic&academicYearId=`) and `/details?vehicleId=` (none = the "Not assigned" line).
+- A month is whole calendar months; an academic year is every month it touches.
+- "Students" on a bus in a month: those on it at the end of the month, or on their last day of transport in it. The year counts each student once.
+- A refund takes from transport the same share of it that transport was of the whole receipt (tax and late fee included in the whole).
+- Every Active vehicle is listed, and a retired one when it has figures.
+- The export is CSV (opens in Excel), like the other finance exports.
 
 ## Stages
 Each on scratch first, committed separately, with a stop for your approval.

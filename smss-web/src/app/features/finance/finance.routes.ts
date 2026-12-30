@@ -7,6 +7,10 @@ export const SCHOOL_FINANCE_ROUTES: Routes = [
     loadComponent: () => import('./pages/finance-reports-page/finance-reports-page.component').then((m) => m.FinanceReportsPageComponent),
   },
   {
+    path: 'finance/vehicle-earnings',
+    loadComponent: () => import('./pages/vehicle-earnings-page/vehicle-earnings-page.component').then((m) => m.VehicleEarningsPageComponent),
+  },
+  {
     path: 'finance/transactions',
     loadComponent: () => import('./pages/transactions-page/transactions-page.component').then((m) => m.TransactionsPageComponent),
   },

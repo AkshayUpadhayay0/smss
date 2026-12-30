@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
-import { FeeRefund, FeeRefundPage, FeeRefundRequest, BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceVehicle, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
+import { FeeRefund, FeeRefundPage, FeeRefundRequest, BulkPayResult, CashBook, CashTransfer, CashTransferRequest, FinanceSettings, LedgerFilter, LedgerPage, EmployeeSalary, FinanceCategory, FinanceEntry, FinanceEntryFilter, FinanceEntryPage, FinanceEntryRequest, FinanceKind, FinanceVehicle, VehicleEarnings, VehicleEarningDetails, VehiclePeriod, FinanceDashboard, FinanceSummary, ReportView, SalaryRegister, SalarySlip, PayItem, PaymentHeader, PayrollMonth, SalaryPayment, SalaryRevisionRequest } from '../models/finance.model';
 
 const BASE = '/api/SchoolFinance';
 const reportParams = (view: ReportView, year: number, academicYearId?: number): Record<string, string | number> =>
@@ -11,6 +11,8 @@ export const EXPORT_LIMIT = 10_000;
 /** An export that was refused rather than written incomplete; its message is for the user. */
 export class ExportRefused extends Error {}
 
+const periodParams = (p: VehiclePeriod): Record<string, string | number> =>
+  p.view === 'month' ? { view: p.view, month: p.month, year: p.year } : { view: p.view, ...(p.academicYearId === undefined ? {} : { academicYearId: p.academicYearId }) };
 const books = (kind: FinanceKind) => `${BASE}/${kind === 'EXPENSE' ? 'expenses' : 'incomes'}`;
 
 /** The signed-in user's own school only: the server takes the school from the token. */
@@ -148,6 +150,15 @@ export class SchoolFinanceService {
         return { ...pages[0], items };
       }),
     );
+  }
+
+  vehicleEarnings(period: VehiclePeriod): Observable<VehicleEarnings> {
+    return this.api.get<VehicleEarnings>(`${BASE}/reports/vehicle-earnings`, periodParams(period));
+  }
+
+  /** `vehicleId` null = the "Not assigned to a vehicle" line. */
+  vehicleEarningDetails(period: VehiclePeriod, vehicleId: number | null): Observable<VehicleEarningDetails> {
+    return this.api.get<VehicleEarningDetails>(`${BASE}/reports/vehicle-earnings/details`, { ...periodParams(period), ...(vehicleId === null ? {} : { vehicleId }) });
   }
 
   cashBook(date: string): Observable<CashBook> {
