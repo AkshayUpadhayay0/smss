@@ -103,6 +103,10 @@ namespace smss_api_db_layer.repository
                 SchoolId = school.SchoolId, FeeTypeName = "Transport Fee", FeeTypeCode = "TRANSPORT", IsOptional = true, IsActive = true, SystemKey = FeeTypeSystemKeys.Transport,
                 Description = "School bus fee, charged to each student assigned to a transport area. Managed by the system.", CreatedAt = stamp, UpdatedAt = stamp
             });
+            // ordinary fee types every school charges: the school may rename, edit or deactivate them (no system key)
+            _dbContext.FeeTypes.AddRange(
+                new TbFeeTypes { SchoolId = school.SchoolId, FeeTypeName = "Admission Fee", FeeTypeCode = "ADMISSION", IsOptional = false, IsActive = true, CreatedAt = stamp, UpdatedAt = stamp },
+                new TbFeeTypes { SchoolId = school.SchoolId, FeeTypeName = "Tuition Fee", FeeTypeCode = "TUITION", IsOptional = false, IsActive = true, CreatedAt = stamp, UpdatedAt = stamp });
             await _dbContext.SaveChangesAsync();
             await tx.CommitAsync();
         }

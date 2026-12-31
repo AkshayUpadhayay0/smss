@@ -198,7 +198,7 @@ namespace smss_api_tests
         }
 
         [DbFact]
-        public async Task A_new_school_gets_its_protected_Transport_fee_type_from_registration()
+        public async Task A_new_school_gets_its_default_fee_types_from_registration()
         {
             using var db = new TaxDb();
             var c = db.Ctx();
@@ -209,7 +209,8 @@ namespace smss_api_tests
             var sub = new TbSchoolSubscription { School = school, Status = SubscriptionStatuses.Trial, TrialStartDate = Today, TrialEndDate = Today.AddDays(30), CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
             await new SchoolRegistrationRepository(c).AddSchoolWithAdminUserAsync(school, user, sub, year, new List<TbFinanceCategory>());
             Assert.Equal("Transport Fee|TRANSPORT|true|true", db.Scalar<string>("select fee_type_name || '|' || fee_type_code || '|' || is_optional || '|' || isactive from tb_fee_types where school_id='ZT6' and system_key='TRANSPORT'"));
-            Assert.Equal(1, db.Scalar<int>("select count(*) from tb_fee_types where school_id='ZT6'"));
+            Assert.Equal("Admission Fee|ADMISSION|false|true,Tuition Fee|TUITION|false|true", db.Scalar<string>("select string_agg(fee_type_name || '|' || fee_type_code || '|' || is_optional || '|' || isactive, ',' order by fee_type_name) from tb_fee_types where school_id='ZT6' and system_key is null"));
+            Assert.Equal(3, db.Scalar<int>("select count(*) from tb_fee_types where school_id='ZT6'"));
         }
 
         // ================================================================================================ the protected fee type
