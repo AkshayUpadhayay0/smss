@@ -137,6 +137,9 @@ Render real API data only; a screen that has fewer fields than a design shows fe
 - Day rollover: a long session can cross midnight; re-read the server's "today" (`/api/StudentDashboard`) instead of reusing one saved earlier.
 
 
+## Startup screens
+Two steps: the native splash (a centred logo on `#3A4FC4`, `expo-splash-screen` plugin in `app.config.ts`; Android 12+ cannot show a full-screen image there), then `src/components/IntroSplash.tsx` (`assets/splash-icon.png`, about 2 s, waits for fonts and the stored session). A change to the plugin needs a new native build.
+
 ## Per-school feature lock (`../Docs/feature-lock-design.md`, "Mobile app")
 `src/features/lock/`: `rules.ts` (which tabs belong to which feature), `queries.ts` (`useIsOpen`), `components.tsx` (`FeatureReady` in each role's `_layout`, `OnlyOpen` around a locked route, `PlanNote`), `refresh.ts` (read at launch and on resume).
 A new screen or card of a lockable feature must be hidden AND its query switched off (`enabled`) when locked; note `refetch()` fetches even a disabled query, so guard it too. Driver: with Live Tracking locked a trip can only be ended (`dutyActions`); the app stops sending but keeps the trip token and restarts with it on unlock (`driver/lockPause.ts`). The API accepts a locked school's location updates and stores nothing.
