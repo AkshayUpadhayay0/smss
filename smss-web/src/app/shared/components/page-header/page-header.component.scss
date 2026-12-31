@@ -39,6 +39,8 @@ h1 {
 
 .actions {
   display: flex;
+  // several buttons go onto a second line on a phone instead of widening the page
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }

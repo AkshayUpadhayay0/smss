@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { IconComponent } from '../icon/icon.component';
 
@@ -53,9 +53,12 @@ let nextId = 0;
             (change)="onSelect($event)"
             (blur)="onTouched()"
           >
-            <option value="" [selected]="selected().length === 0">{{ placeholder() }}</option>
+            <!-- an option of our own with a blank value (e.g. "follow the current year") replaces the placeholder -->
+            @if (!hasBlankOption()) {
+              <option value="" [selected]="selected().length === 0">{{ placeholder() }}</option>
+            }
             @for (opt of options(); track opt.value) {
-              <option [value]="opt.value" [disabled]="!!opt.disabled" [selected]="selected().includes(opt.value)">{{ opt.label }}</option>
+              <option [value]="opt.value" [disabled]="!!opt.disabled" [selected]="selected().includes(opt.value) || (opt.value === '' && selected().length === 0)">{{ opt.label }}</option>
             }
           </select>
           <app-icon name="chevron-down" [size]="16" />
@@ -78,6 +81,7 @@ export class SelectComponent implements ControlValueAccessor {
   readonly errorText = input<string>();
   readonly disabled = input(false);
 
+  protected readonly hasBlankOption = computed(() => this.options().some((o) => o.value === ''));
   protected readonly selected = signal<string[]>([]);
   private readonly formDisabled = signal(false);
   protected isDisabled(): boolean {

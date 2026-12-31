@@ -31,6 +31,8 @@
 
 .map-wrap {
   position: relative;
+  // Keeps Leaflet's z-indexes (400-1000) inside the map, so it never covers the drawer or the top bar.
+  isolation: isolate;
   height: min(72vh, 680px);
   min-height: 360px;
   border-radius: inherit;
