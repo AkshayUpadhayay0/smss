@@ -1,4 +1,4 @@
-import { deriveDutyView, formatClock, lastSentText, startBlockedMessage } from '../src/features/driver/dutyView';
+import { deriveDutyView, formatClock, lastSentText, signOutEndsDuty, startBlockedMessage } from '../src/features/driver/dutyView';
 import type { PermSnapshot } from '../src/features/driver/permissions';
 
 const ALL: PermSnapshot = { foreground: 'granted', background: 'granted', notifications: 'granted' };
@@ -26,6 +26,14 @@ describe('startBlockedMessage (why "Mark today\'s attendance" is disabled)', () 
   });
   it('is null (enabled) when the server allows it and everything is granted', () => expect(startBlockedMessage(me(true), ALL, 35)).toBeNull());
   it('says it is loading before the profile arrives', () => expect(startBlockedMessage(null, ALL, 35)).toMatch(/Loading/));
+});
+
+describe('signing out', () => {
+  it('ends the duty when the server has one open or the phone is still sending', () => {
+    expect(signOutEndsDuty(true, false)).toBe(true);
+    expect(signOutEndsDuty(false, true)).toBe(true);
+    expect(signOutEndsDuty(false, false)).toBe(false);
+  });
 });
 
 describe('display helpers use the server\'s numbers', () => {

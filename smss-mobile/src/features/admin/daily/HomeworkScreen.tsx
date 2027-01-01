@@ -15,8 +15,8 @@ import { Text } from '../../../components/Text';
 import { openHomeworkAttachment } from '../../../lib/attachments';
 import { formatFull } from '../../../lib/dates';
 import { useSchoolAdminDashboard } from '../queries';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from './parts';
 
 /** The sections and subjects a School Admin can choose from: all the active ones. */
@@ -100,7 +100,7 @@ function HomeworkForm({ item, yearId, today, done }: { item: Homework | null; ye
       />
       <DateField label="Due date" value={due} initial={assigned} min={assigned} onChange={setDue} />
       {item?.hasAttachment && !removeFile.isSuccess ? (
-        <LinkButton title={`Remove file: ${item.attachmentFileName ?? 'attachment'}`} color={adminColors.red} disabled={removeFile.isPending} onPress={() => confirm('Remove the file?', item.attachmentFileName ?? '', 'Remove', () => removeFile.mutate(undefined))} />
+        <LinkButton title={`Remove file: ${item.attachmentFileName ?? 'attachment'}`} color={palette.red} disabled={removeFile.isPending} onPress={() => confirm('Remove the file?', item.attachmentFileName ?? '', 'Remove', () => removeFile.mutate(undefined))} />
       ) : null}
       <FileField label={item?.hasAttachment ? 'Replace the file' : 'Attachment'} value={file} onChange={setFile} disabled={save.isPending} />
       <ErrorLine error={missing ?? save.error ?? removeFile.error ?? lookups.error} />
@@ -141,7 +141,7 @@ export function AdminHomework() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="Homework" subtitle={year ? `All classes · ${year.yearName}` : 'All classes'} />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Homework" subtitle={year ? `All classes · ${year.yearName}` : 'All classes'} />} onRefresh={() => void list.refetch()}>
       {editing && year && today ? (
         <HomeworkForm item={editing === 'new' ? null : editing} yearId={year.academicYearId} today={today} done={close} />
       ) : (
@@ -153,7 +153,7 @@ export function AdminHomework() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.length === 0 ? { title: 'No homework', icon: 'book' } : null}>
             {(list.data ?? []).map((h) => (
               <Panel key={h.homeworkId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {h.title}
                 </Text>
                 <Muted>
@@ -164,13 +164,13 @@ export function AdminHomework() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
                   {h.hasAttachment ? <LinkButton title="Open file" onPress={() => void openFile(h)} /> : null}
                   <LinkButton title="Edit" onPress={() => setEditing(h)} />
-                  <LinkButton title="Delete" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Delete homework?', h.title, 'Delete', () => remove.mutate(h.homeworkId))} />
+                  <LinkButton title="Delete" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Delete homework?', h.title, 'Delete', () => remove.mutate(h.homeworkId))} />
                 </View>
               </Panel>
             ))}
           </QueryState>
         </QueryState>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

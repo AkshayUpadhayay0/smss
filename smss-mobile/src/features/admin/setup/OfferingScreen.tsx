@@ -7,7 +7,7 @@ import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { Toggle } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useUnsaved, useYearPick, YearSelect } from './parts';
 import { badCapacity, offerClass, plural, toDrafts, toOfferingRequest, type ClassDraft } from './rules';
 
@@ -104,7 +104,7 @@ export function AdminOffering() {
   const [savedYear, setSavedYear] = useState<number | null>(null);
   const { ask, onBack } = useUnsaved(dirty);
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="This year’s classes" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="This year’s classes" />}>
       <YearSelect
         pick={{
           ...pick,
@@ -131,6 +131,6 @@ export function AdminOffering() {
           ) : null}
         </QueryState>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -1,8 +1,8 @@
-// The School Admin app's own look (the "School Admin" page of the Claude design). It is applied to (admin) only: the other roles keep
-// src/theme/tokens.ts. White text on every gradient stop, and every tile colour, is >= 4.5:1.
-import type { FontSet } from '../../components/Text';
+// The look of the Claude design, shared by the screens that have been moved to it (School Admin, welcome and sign-in). Screens not yet moved
+// keep src/theme/tokens.ts. White text on every gradient stop, and every tile colour, is >= 4.5:1.
+import type { FontSet } from '../Text';
 
-export const adminColors = {
+export const palette = {
   background: '#F6F3FF',
   surface: '#FFFFFF',
   primary: '#6D28D9',
@@ -26,14 +26,14 @@ export const adminColors = {
 
 export const headerGradient = 'linear-gradient(135deg, #4C1D95 0%, #7E22CE 45%, #BE185D 100%)';
 
-export const adminFonts: FontSet = {
+export const appFonts: FontSet = {
   regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_600SemiBold',
   semibold: 'PlusJakartaSans_700Bold',
   bold: 'PlusJakartaSans_800ExtraBold',
 };
 
-export const adminShadow = {
+export const cardShadow = {
   shadowColor: '#4C1D95',
   shadowOpacity: 0.07,
   shadowRadius: 14,

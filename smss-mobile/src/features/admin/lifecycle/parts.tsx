@@ -4,7 +4,7 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { ErrorLine, LinkButton, Muted } from '../daily/parts';
 import { ListItem, useLookup } from '../people/parts';
-import { Panel } from '../ui';
+import { Panel } from '../../../components/look/ui';
 import { longEnough } from './rules';
 
 /** Search by name, id or admission number; the chosen student is shown with a Change link. */

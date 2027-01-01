@@ -9,8 +9,8 @@ import { QueryState } from '../../components/QueryState';
 import { Text } from '../../components/Text';
 import { toForm, toRequest, validateProfile, type ProfileErrors, type ProfileForm } from './profile';
 import { useMySchool, useUpdateMySchool } from './queries';
-import { adminColors } from './theme';
-import { AdminScreen, PageHeader, Panel } from './ui';
+import { palette } from '../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../components/look/ui';
 
 function Form({ school }: { school: SchoolProfile }) {
   const [form, setForm] = useState(() => toForm(school));
@@ -54,7 +54,7 @@ function Form({ school }: { school: SchoolProfile }) {
         <Switch
           value={form.whatsAppSameAsMobile}
           onValueChange={(v) => set('whatsAppSameAsMobile', v)}
-          trackColor={{ true: adminColors.primary }}
+          trackColor={{ true: palette.primary }}
           accessibilityLabel="WhatsApp number is the same as mobile"
         />
       </View>
@@ -65,12 +65,12 @@ function Form({ school }: { school: SchoolProfile }) {
       <Text variant="small">Logo, board, location and tax details are changed on the web.</Text>
 
       {update.error ? (
-        <Text variant="label" color={adminColors.red} accessibilityLiveRegion="polite">
+        <Text variant="label" color={palette.red} accessibilityLiveRegion="polite">
           {messageOf(update.error)}
         </Text>
       ) : null}
       {saved ? (
-        <Text variant="label" color={adminColors.green} accessibilityLiveRegion="polite">
+        <Text variant="label" color={palette.green} accessibilityLiveRegion="polite">
           School details saved.
         </Text>
       ) : null}
@@ -83,7 +83,7 @@ export function SchoolProfileScreen() {
   const school = useMySchool();
   const [account, setAccount] = useState(false);
   return (
-    <AdminScreen header={<PageHeader title="School Profile" subtitle="Edit school details" back />}>
+    <AppScreen header={<PageHeader title="School Profile" subtitle="Edit school details" back />}>
       {/* once the form is up, a failed background read must not replace what has been typed */}
       <QueryState loading={school.isPending} error={school.data ? null : school.error} onRetry={() => void school.refetch()}>
         {school.data ? <Form school={school.data} /> : null}
@@ -91,7 +91,7 @@ export function SchoolProfileScreen() {
       {/* outside the query state: signing out never depends on the school loading */}
       <Button title="Account and log out" icon="log-out" variant="secondary" onPress={() => setAccount(true)} />
       <ProfileSheet visible={account} onClose={() => setAccount(false)} />
-    </AdminScreen>
+    </AppScreen>
   );
 }
 

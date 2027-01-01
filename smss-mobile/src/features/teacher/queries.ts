@@ -16,6 +16,13 @@ export const teacherKeys = {
   classLeave: (section: number) => ['teacher', 'student-leave', section] as const,
   classToday: (section: number) => ['teacher', 'class-today', section] as const,
   myClass: ['teacher', 'my-class'] as const,
+  me: ['teacher', 'me'] as const,
+  myLeave: ['teacher', 'my-leave'] as const,
+  leaveTypes: ['teacher', 'leave-types'] as const,
+  assessments: ['teacher', 'assessments'] as const,
+  student: (section: number, studentId: string) => ['teacher', 'student', section, studentId] as const,
+  studentAttendance: (studentId: string, from: string, to: string) => ['teacher', 'student-attendance', studentId, from, to] as const,
+  sectionFee: (section: number) => ['teacher', 'section-fee', section] as const,
   report: (section: number, academicYear: number | null, year: number, month: number) => ['teacher', 'class-report', section, academicYear, year, month] as const,
   reportOptions: (academicYear: number | null) => ['teacher', 'class-report-options', academicYear] as const,
 };
@@ -29,6 +36,8 @@ export const useStudentLeave = (enabled = true) => useQuery({ queryKey: teacherK
 export const useClassLeave = (sectionId: number) => useQuery({ queryKey: teacherKeys.classLeave(sectionId), queryFn: () => teacher.getStudentLeave(sectionId) });
 /** Today's counts for one class's card. A key of its own: the marking form below must not share a cache with it. */
 export const useClassToday = (sectionId: number, enabled: boolean) => useQuery({ queryKey: teacherKeys.classToday(sectionId), queryFn: () => teacher.getSectionAttendance(sectionId), enabled });
+/** This month's fee status of one of the teacher's own sections. */
+export const useSectionFee = (sectionId: number, enabled: boolean) => useQuery({ queryKey: teacherKeys.sectionFee(sectionId), queryFn: () => teacher.getSectionFee(sectionId), enabled });
 export const useMyClass = () => useQuery({ queryKey: teacherKeys.myClass, queryFn: teacher.getMyClass });
 export const useMonthlyReport = (sectionId: number, academicYearId: number | null, year: number, month: number) =>
   useQuery({ queryKey: teacherKeys.report(sectionId, academicYearId, year, month), queryFn: () => teacher.getMonthlyReport(sectionId, academicYearId, year, month) });

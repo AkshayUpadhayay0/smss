@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { Segmented } from '../../components/Segmented';
 import { MyHomeworkList } from './MyHomework';
 import { PublishHomework } from './PublishHomework';
 import { useMyHomework, useMyTimetable, useTeacherDashboard } from './queries';
+import { Page } from './Page';
 
 type Tab = 'publish' | 'mine';
 
@@ -19,7 +19,7 @@ export function TeacherHomework() {
     void mine.refetch();
   };
   return (
-    <Screen title="Homework" onRefresh={refresh} refreshing={mine.isRefetching || timetable.isRefetching}>
+    <Page title="Homework" onRefresh={refresh} refreshing={mine.isRefetching || timetable.isRefetching}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -31,6 +31,6 @@ export function TeacherHomework() {
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {dashboard.data ? tab === 'publish' ? <PublishHomework today={dashboard.data.today} onShowMine={() => setTab('mine')} /> : <MyHomeworkList today={dashboard.data.today} /> : null}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }

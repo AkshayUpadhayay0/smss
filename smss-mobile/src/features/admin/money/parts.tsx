@@ -5,15 +5,15 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { Text } from '../../../components/Text';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
-import { adminColors } from '../theme';
-import { Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { Panel } from '../../../components/look/ui';
 
 /** True when a write may or may not have happened: the request left, but no answer came back. */
 export const unsure = (e: unknown) => e instanceof ApiError && (e.kind === 'network' || e.kind === 'server');
 
 export function UnsureNote({ what }: { what: string }) {
   return (
-    <Text variant="label" color={adminColors.red} accessibilityRole="alert">
+    <Text variant="label" color={palette.red} accessibilityRole="alert">
       The connection failed, so it may or may not have been saved. Check {what} before trying again.
     </Text>
   );
@@ -24,7 +24,7 @@ export function Line({ label, value, strong, color }: { label: string; value: st
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
       <Muted>{label}</Muted>
-      <Text variant={strong ? 'body' : 'small'} weight={strong ? 'bold' : 'medium'} color={color ?? adminColors.ink}>
+      <Text variant={strong ? 'body' : 'small'} weight={strong ? 'bold' : 'medium'} color={color ?? palette.ink}>
         {value}
       </Text>
     </View>
@@ -36,7 +36,7 @@ export function VoidAction({ title = 'Void', what, run }: { title?: string; what
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const act = useAdminAction(() => run(reason.trim()));
-  if (!open) return <LinkButton title={title} color={adminColors.red} onPress={() => setOpen(true)} />;
+  if (!open) return <LinkButton title={title} color={palette.red} onPress={() => setOpen(true)} />;
   return (
     <Panel style={{ gap: 8, alignSelf: 'stretch' }}>
       <Muted>{what} will be cancelled. The record is kept.</Muted>

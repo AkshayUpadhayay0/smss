@@ -11,8 +11,8 @@ import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { formatDayLong, formatMonthYear, monthRange, parts, shiftMonth, WEEKDAYS_SHORT } from '../../../lib/dates';
 import { useSchoolAdminDashboard } from '../queries';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ErrorLine, LinkButton, Muted, TimeField, useAdminAction } from './parts';
 import { eventProblem, eventsOn, eventWhen, monthCells } from './rules';
 
@@ -52,7 +52,7 @@ function EventForm({ event, day, done }: { event: SchoolEvent | null; day: strin
         <Text variant="label" style={{ flex: 1 }}>
           All day
         </Text>
-        <Switch value={form.isAllDay} onValueChange={(v) => set({ isAllDay: v })} trackColor={{ true: adminColors.primary }} accessibilityLabel="All day" />
+        <Switch value={form.isAllDay} onValueChange={(v) => set({ isAllDay: v })} trackColor={{ true: palette.primary }} accessibilityLabel="All day" />
       </View>
       {form.isAllDay ? null : (
         <>
@@ -96,7 +96,7 @@ export function AdminCalendar() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="Calendar" subtitle={shown ? formatMonthYear(shown.year, shown.month) : null} />} onRefresh={() => void events.refetch()}>
+    <AppScreen header={<PageHeader back title="Calendar" subtitle={shown ? formatMonthYear(shown.year, shown.month) : null} />} onRefresh={() => void events.refetch()}>
       {editing && picked ? (
         <EventForm event={editing === 'new' ? null : editing} day={picked} done={close} />
       ) : shown ? (
@@ -129,10 +129,10 @@ export function AdminCalendar() {
                       accessibilityLabel={`${formatDayLong(d)}${count ? `, ${count} events` : ''}`}
                       accessibilityState={{ selected: on }}
                     >
-                      <Text variant="label" color={on ? adminColors.onHeader : adminColors.ink}>
+                      <Text variant="label" color={on ? palette.onHeader : palette.ink}>
                         {parts(d).day}
                       </Text>
-                      <View style={[styles.dot, count > 0 && { backgroundColor: on ? adminColors.onHeader : adminColors.pink }]} />
+                      <View style={[styles.dot, count > 0 && { backgroundColor: on ? palette.onHeader : palette.pink }]} />
                     </Pressable>
                   );
                 })}
@@ -140,7 +140,7 @@ export function AdminCalendar() {
             ))}
           </Panel>
           <Button title="Add event" icon="plus" onPress={() => setEditing('new')} />
-          <Text variant="heading" weight="bold" color={adminColors.ink} accessibilityRole="header">
+          <Text variant="heading" weight="bold" color={palette.ink} accessibilityRole="header">
             {day ? formatDayLong(day) : 'This month'}
           </Text>
           <ErrorLine error={remove.error} />
@@ -148,7 +148,7 @@ export function AdminCalendar() {
             {listed.length === 0 ? <Muted>No events.</Muted> : null}
             {listed.map((e) => (
               <Panel key={e.eventId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {e.eventTitle}
                 </Text>
                 <Muted>
@@ -157,7 +157,7 @@ export function AdminCalendar() {
                 {e.description ? <Text variant="small">{e.description}</Text> : null}
                 <View style={{ flexDirection: 'row', gap: 20 }}>
                   <LinkButton title="Edit" onPress={() => setEditing(e)} />
-                  <LinkButton title="Delete" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Delete event?', e.eventTitle, 'Delete', () => remove.mutate(e.eventId))} />
+                  <LinkButton title="Delete" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Delete event?', e.eventTitle, 'Delete', () => remove.mutate(e.eventId))} />
                 </View>
               </Panel>
             ))}
@@ -168,7 +168,7 @@ export function AdminCalendar() {
           {null}
         </QueryState>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 24 },
   day: { minHeight: 46, borderRadius: 12 },
-  today: { borderWidth: 1.5, borderColor: adminColors.primary },
-  on: { backgroundColor: adminColors.primary },
+  today: { borderWidth: 1.5, borderColor: palette.primary },
+  on: { backgroundColor: palette.primary },
   dot: { width: 6, height: 6, borderRadius: 3 },
 });

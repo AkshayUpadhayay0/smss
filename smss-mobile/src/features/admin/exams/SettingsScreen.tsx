@@ -9,7 +9,7 @@ import { Select } from '../../../components/Select';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { PhotoEditor } from '../people/Photo';
 import { Heading, Toggle } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useSeed } from './parts';
 import { HEX } from './rules';
 
@@ -136,10 +136,10 @@ function Form({ s, saved, reload }: { s: CardSettings; saved: (x: CardSettings) 
 export function AdminCardSettings() {
   const q = useSeed(['card-settings'], api.getCardSettings);
   return (
-    <AdminScreen header={<PageHeader back title="Report card settings" />}>
+    <AppScreen header={<PageHeader back title="Report card settings" />}>
       <QueryState loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
         {q.data ? <Form s={q.data} saved={q.set} reload={() => void q.refetch()} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

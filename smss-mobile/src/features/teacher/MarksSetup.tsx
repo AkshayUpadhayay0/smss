@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Card } from '../../components/Card';
 import { DateField } from '../../components/DateField';
 import { Input } from '../../components/Input';
 import { QueryState } from '../../components/QueryState';
@@ -8,6 +7,7 @@ import { Button } from '../../components/Button';
 import { teachingOptions } from './derive';
 import { useAssessmentTypes, useMyTimetable } from './queries';
 import { checkMaxMarks, HOMEWORK_TITLE_MAX } from './rules';
+import { Panel } from '../../components/look/ui';
 
 export interface TestSetup {
   academicYearId: number;
@@ -80,7 +80,7 @@ export function MarksSetup({ today, initial, onContinue }: { today: string; init
 
   return (
     <QueryState loading={timetable.isPending || types.isPending} error={timetable.error ?? types.error} onRetry={refresh} skeletons={2}>
-      <Card style={{ gap: 16 }}>
+      <Panel style={{ gap: 16 }}>
         <Select
           label="Class and section"
           value={sectionId}
@@ -114,7 +114,7 @@ export function MarksSetup({ today, initial, onContinue }: { today: string; init
         <DateField label="Test date" value={date} onChange={setDate} max={today} initial={today} hint="A test cannot be recorded for a future date." />
         <Input label="Maximum marks" value={maxText} onChangeText={setMaxText} keyboardType="decimal-pad" error={errors.max} />
         <Button title="Continue" icon="arrow-right" onPress={next} disabled={options.length === 0} />
-      </Card>
+      </Panel>
     </QueryState>
   );
 }

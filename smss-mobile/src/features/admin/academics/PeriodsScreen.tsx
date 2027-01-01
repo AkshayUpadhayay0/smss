@@ -10,8 +10,8 @@ import { Text } from '../../../components/Text';
 import { formatTime } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, TimeField, useAdminAction } from '../daily/parts';
 import { useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { periodProblem } from './rules';
 
 const nameOf = (p: Period) => (p.slotType === 'BREAK' ? `${p.label ?? 'Break'} (break)` : `Period ${p.periodNumber}`);
@@ -55,7 +55,7 @@ export function AdminPeriods() {
   useCloseOnBack(form !== null, close);
   const toggle = useAdminAction(api.togglePeriod);
   return (
-    <AdminScreen header={<PageHeader back title="Periods" subtitle="The bell schedule" />} onRefresh={form ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Periods" subtitle="The bell schedule" />} onRefresh={form ? undefined : () => void list.refetch()}>
       {form ? (
         <PeriodForm period={form === 'new' ? null : form} done={close} />
       ) : (
@@ -65,7 +65,7 @@ export function AdminPeriods() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.length === 0 ? { title: 'No periods yet', icon: 'clock' } : null}>
             {(list.data ?? []).map((p) => (
               <Panel key={p.periodId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {nameOf(p)}
                 </Text>
                 <Muted>
@@ -85,6 +85,6 @@ export function AdminPeriods() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -2,7 +2,6 @@ import { useRouter, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { TeacherSection } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { ListRow } from '../../components/ListRow';
 import { Text } from '../../components/Text';
@@ -11,6 +10,7 @@ import { PlanNote } from '../lock/components';
 import { useIsOpen } from '../lock/queries';
 import { pendingCount, todayCounts } from './derive';
 import { useClassToday, useStudentLeave } from './queries';
+import { Panel } from '../../components/look/ui';
 
 /**
  * Everything a class teacher does for ONE class: today's attendance, the report, the students and their leave.
@@ -32,7 +32,7 @@ export function ClassWorkspace({ section, showName = false }: { section: Teacher
   }
 
   return (
-    <Card style={{ gap: 10 }}>
+    <Panel style={{ gap: 10 }}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           {showName ? (
@@ -63,6 +63,8 @@ export function ClassWorkspace({ section, showName = false }: { section: Teacher
         </>
       ) : null}
       {open('STUDENTS') ? <ListRow title="Students" subtitle="Roll number, name and gender" icon="users" onPress={() => go(`${base}/students`)} /> : null}
+      {open('HOMEWORK') ? <ListRow title="Homework" subtitle="Publish and see homework" icon="book-open" onPress={() => router.navigate('/(teacher)/(tabs)/homework' as Href)} /> : null}
+      {open('EXAMINATIONS') ? <ListRow title="Marks" subtitle="Enter exam marks" icon="award" onPress={() => router.navigate('/(teacher)/(tabs)/marks' as Href)} /> : null}
       {open('LEAVE') ? (
         <ListRow
           title="Student leave"
@@ -71,7 +73,7 @@ export function ClassWorkspace({ section, showName = false }: { section: Teacher
           onPress={() => go(`${base}/leave`)}
         />
       ) : null}
-    </Card>
+    </Panel>
   );
 }
 

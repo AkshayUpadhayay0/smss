@@ -1,4 +1,4 @@
-import type { SectionAttendance, StudentLeaveRequest, TeacherGrid } from '../../api/teacher';
+import type { SectionAttendance, SectionFee, StudentLeaveRequest, TeacherGrid } from '../../api/teacher';
 import { monthKey, parts } from '../../lib/dates';
 import { classLabel } from '../../lib/format';
 
@@ -110,4 +110,16 @@ export function reportMonthRange(today: string, year: { startDate: string; endDa
   const key = (date: string) => monthKey(parts(date).year, parts(date).month);
   const max = year ? Math.min(key(today), key(year.endDate)) : key(today);
   return { min: year ? Math.min(key(year.startDate), max) : null, max };
+}
+
+/** The fee status of one student. The section's list carries no student id, so roll number AND name must both match exactly one row; else nothing is shown. */
+export function feeOf(fees: SectionFee, rollNumber: string | null, fullName: string): string | null {
+  const rows = fees.students.filter((s) => (s.rollNumber ?? '') === (rollNumber ?? '') && s.fullName === fullName);
+  return rows.length === 1 ? rows[0].monthStatus : null;
+}
+
+export function feeTone(status: string): 'success' | 'danger' | 'warning' | 'neutral' {
+  if (status === 'Paid') return 'success';
+  if (status === 'Overdue') return 'danger';
+  return status === 'Unpaid' || status === 'Partially paid' ? 'warning' : 'neutral';
 }

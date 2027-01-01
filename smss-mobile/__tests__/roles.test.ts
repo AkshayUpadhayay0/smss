@@ -1,4 +1,25 @@
-import { resolveRole } from '../src/auth/roles';
+import { isProtectedStaffRole, resolveRole } from '../src/auth/roles';
+import { admissionMayOpen } from '../src/features/admission/access';
+
+jest.mock('../src/auth/session', () => ({ useSession: () => ({ role: null }) }));
+
+describe('Admission Staff', () => {
+  it('has its own role, below School Admin, Teacher and Driver and above Guardian', () => {
+    expect(resolveRole([' Admission Staff '])).toBe('ADMISSION_STAFF');
+    expect(resolveRole(['Admission Staff', 'School Admin'])).toBe('SCHOOL_ADMIN');
+    expect(resolveRole(['Admission Staff', 'Teacher'])).toBe('TEACHER');
+    expect(resolveRole(['Admission Staff', 'Driver'])).toBe('DRIVER');
+    expect(resolveRole(['Admission Staff', 'Guardian'])).toBe('ADMISSION_STAFF');
+  });
+  it('opens only the listed School Admin screens (fail closed)', () => {
+    for (const name of ['(tabs)', 'admissions', 'employees', 'student/[studentId]']) expect(admissionMayOpen(name)).toBe(true);
+    for (const name of ['payroll', 'fee-collect', 'student-fees/[studentId]', 'school-setup', 'notices', 'leaves', 'a-new-screen']) expect(admissionMayOpen(name)).toBe(false);
+  });
+  it('knows the logins it may not hand out or change', () => {
+    for (const name of ['School Admin', 'Principal', ' accountant ']) expect(isProtectedStaffRole(name)).toBe(true);
+    expect(isProtectedStaffRole('Teacher')).toBe(false);
+  });
+});
 
 describe('resolveRole', () => {
   it('matches role names case-insensitively and trimmed', () => {

@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { publishHomework, uploadHomeworkAttachment, type MyHomework, type PickedFile } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { DateField } from '../../components/DateField';
 import { FileField } from '../../components/FileField';
 import { Icon } from '../../components/Icon';
@@ -17,6 +16,7 @@ import { teachingOptions } from './derive';
 import { teacherKeys, useMyTimetable } from './queries';
 import { HOMEWORK_DESCRIPTION_MAX, HOMEWORK_TITLE_MAX } from './rules';
 import { QueryState } from '../../components/QueryState';
+import { Panel } from '../../components/look/ui';
 
 type Stage =
   | { kind: 'form' }
@@ -134,7 +134,7 @@ export function PublishHomework({ today, onShowMine }: { today: string; onShowMi
 
   if (stage.kind === 'done') {
     return (
-      <Card style={{ gap: 12, alignItems: 'center' }}>
+      <Panel style={{ gap: 12, alignItems: 'center' }}>
         <Icon name="check-circle" size={40} color={colors.success} />
         <Text variant="heading">Homework published</Text>
         <Text variant="body" style={{ textAlign: 'center' }}>
@@ -143,13 +143,13 @@ export function PublishHomework({ today, onShowMine }: { today: string; onShowMi
         {stage.note ? <Text variant="small">{stage.note}</Text> : null}
         <Button title="Publish another" icon="plus" onPress={reset} style={{ alignSelf: 'stretch' }} />
         <Button title="See my homework" variant="secondary" onPress={onShowMine} style={{ alignSelf: 'stretch' }} />
-      </Card>
+      </Panel>
     );
   }
 
   if (stage.kind === 'attachmentFailed') {
     return (
-      <Card style={{ gap: 12 }}>
+      <Panel style={{ gap: 12 }}>
         <Banner tone="warning">{`"${stage.created.title}" was published, but its attachment could not be uploaded: ${stage.message}`}</Banner>
         <Text variant="small">Students can already see the homework. You can retry the attachment now, or continue without it.</Text>
         <Button title="Retry upload" icon="upload" onPress={() => retryUpload(stage)} loading={busy} />
@@ -159,13 +159,13 @@ export function PublishHomework({ today, onShowMine }: { today: string; onShowMi
           disabled={busy}
           onPress={() => setStage({ kind: 'done', title: stage.created.title, note: 'Published without an attachment.' })}
         />
-      </Card>
+      </Panel>
     );
   }
 
   return (
     <QueryState loading={timetable.isPending} error={timetable.error} onRetry={() => void timetable.refetch()} skeletons={2}>
-      <Card style={{ gap: 16 }}>
+      <Panel style={{ gap: 16 }}>
         {options.length === 0 ? <Banner tone="warning">You have no classes in the timetable yet, so there is nothing to set homework for. Ask the school office.</Banner> : null}
         <Select
           label="Class and section"
@@ -202,7 +202,7 @@ export function PublishHomework({ today, onShowMine }: { today: string; onShowMi
         <Text variant="small">The class, section and subject cannot be changed after publishing.</Text>
         {formError ? <Banner tone="danger">{formError}</Banner> : null}
         <Button title="Publish" icon="send" onPress={publish} loading={busy} disabled={options.length === 0} />
-      </Card>
+      </Panel>
     </QueryState>
   );
 }

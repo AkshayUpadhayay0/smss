@@ -10,8 +10,8 @@ import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Pager } from '../money/parts';
 import { Toggle, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 
 const FEE_STATUS = { WILL_CHANGE: 'Will change', OVERRIDE_KEPT: 'Keeps its override', NOT_BILLED_YET: 'Not billed yet', NO_CHANGE: 'No change' };
 
@@ -85,7 +85,7 @@ function BillExisting({ done }: { done: () => void }) {
   return (
     <>
       {apply.data ? (
-        <Text variant="label" color={adminColors.green}>
+        <Text variant="label" color={palette.green}>
           {apply.data.studentsBilled} student(s) billed, {apply.data.duesCreated} installment(s) created.
         </Text>
       ) : (
@@ -128,7 +128,7 @@ export function AdminAreas() {
   const setting = useLookup(['billing-setting'], api.getBillingSetting);
   const toggle = useAdminAction(api.toggleArea);
   return (
-    <AdminScreen header={<PageHeader back title="Transport Areas" subtitle={setting.data ? `Billed ${setting.data.frequency.toLowerCase()}, due day ${setting.data.dueDay}` : null} />} onRefresh={view ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Transport Areas" subtitle={setting.data ? `Billed ${setting.data.frequency.toLowerCase()}, due day ${setting.data.dueDay}` : null} />} onRefresh={view ? undefined : () => void list.refetch()}>
       {view?.kind === 'edit' ? (
         <AreaForm area={view.area} done={close} feeChange={(area, fee) => setView({ kind: 'fee', area, fee })} />
       ) : view?.kind === 'fee' ? (
@@ -151,7 +151,7 @@ export function AdminAreas() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.items.length === 0 ? { title: 'No areas', icon: 'map' } : null}>
             {(list.data?.items ?? []).map((a) => (
               <Panel key={a.areaId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {a.areaName}
                 </Text>
                 <Muted>{[inr(a.transportFee), a.distanceKm === null ? null : `${a.distanceKm} km`, `${a.activeDriverCount} driver(s)`, a.statusName].filter(Boolean).join(' · ')}</Muted>
@@ -169,6 +169,6 @@ export function AdminAreas() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

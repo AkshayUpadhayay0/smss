@@ -8,6 +8,7 @@ const HOMES: Record<AppRole, Href> = {
   TEACHER: '/(teacher)/(tabs)',
   DRIVER: '/(driver)',
   SCHOOL_ADMIN: '/(admin)' as Href,
+  ADMISSION_STAFF: '/(admin)' as Href,
   // a parent always lands on the family screen, even with one child
   GUARDIAN: '/(family)/(tabs)' as Href,
   UNSUPPORTED: '/unsupported',
@@ -27,7 +28,7 @@ export default function Index() {
   const navigationState = useRootNavigationState();
 
   let href: Href | null = null;
-  if (status === 'signedOut') href = '/sign-in';
+  if (status === 'signedOut') href = '/welcome' as Href;
   else if (status === 'signedIn') href = needsPasswordChange ? '/change-password' : HOMES[role ?? 'UNSUPPORTED'];
 
   useEffect(() => {

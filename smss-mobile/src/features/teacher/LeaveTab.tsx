@@ -4,12 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { decideLeave, type StudentLeaveRequest } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { Icon } from '../../components/Icon';
 import { Input } from '../../components/Input';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
 import { formatShort } from '../../lib/dates';
@@ -20,6 +18,8 @@ import { NO_CLASS } from './copy';
 import { splitLeave } from './derive';
 import { teacherKeys, useClassLeave, useStudentLeave, useTeacherDashboard } from './queries';
 import { LEAVE_REASON_MAX } from './rules';
+import { Page } from './Page';
+import { Panel } from '../../components/look/ui';
 
 function dates(l: StudentLeaveRequest): string {
   return l.fromDate === l.toDate ? formatShort(l.fromDate) : `${formatShort(l.fromDate)} – ${formatShort(l.toDate)}`;
@@ -51,7 +51,7 @@ function LeaveCard({ leave }: { leave: StudentLeaveRequest }) {
   }
 
   return (
-    <Card style={{ gap: 8 }}>
+    <Panel style={{ gap: 8 }}>
       <View style={styles.between}>
         <View style={{ flex: 1 }}>
           <Text variant="heading">{leave.studentName}</Text>
@@ -119,7 +119,7 @@ function LeaveCard({ leave }: { leave: StudentLeaveRequest }) {
           </View>
         </View>
       ) : null}
-    </Card>
+    </Panel>
   );
 }
 
@@ -140,7 +140,7 @@ function LeaveList({ query: leave, subtitle, onBack, nothing }: LeaveListProps) 
   const { pending, decided } = splitLeave(leave.data ?? []);
   const list = tab === 'pending' ? pending : decided;
   return (
-    <Screen title="Student leave" subtitle={subtitle} onBack={onBack} edges={onBack ? ['top', 'left', 'right', 'bottom'] : undefined} onRefresh={() => void leave.refetch()} refreshing={leave.isRefetching}>
+    <Page title="Student leave" subtitle={subtitle} onBack={onBack} onRefresh={() => void leave.refetch()} refreshing={leave.isRefetching}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -167,7 +167,7 @@ function LeaveList({ query: leave, subtitle, onBack, nothing }: LeaveListProps) 
           <LeaveCard key={l.leaveRequestId} leave={l} />
         ))}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }
 

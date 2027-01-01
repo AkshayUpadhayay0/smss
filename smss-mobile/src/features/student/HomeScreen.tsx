@@ -1,237 +1,280 @@
-import { useRouter, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { Href } from 'expo-router';
 import { Chip } from '../../components/Chip';
-import { ErrorState } from '../../components/ErrorState';
-import { HomeHeader } from '../../components/HomeHeader';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
+import { headerGradient, palette } from '../../components/look/theme';
+import { AppScreen, Panel } from '../../components/look/ui';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
-import { Skeleton } from '../../components/Skeleton';
 import { Text } from '../../components/Text';
-import { messageOf } from '../../api/errors';
+import { useSession } from '../../auth/session';
+import { useChildren } from '../family/queries';
 import { homeTimeLine } from '../../lib/busTimes';
-import { classLabel } from '../../lib/format';
-import { diffDays, formatShort, formatTime } from '../../lib/dates';
-import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
+import { diffDays, formatFull, formatShort, formatTime } from '../../lib/dates';
+import { classLabel, initials } from '../../lib/format';
+import { MIN_TOUCH } from '../../theme/tokens';
 import { PlanNote } from '../lock/components';
 import { useIsOpen } from '../lock/queries';
-import { allLocked, STUDENT_HOME_FEATURES } from '../lock/rules';
-import { useDashboard, useHomework, useMyBus, useUnreadCount } from './queries';
-import { DueChip, LeaveStatusChip, SectionHeader } from './parts';
+import { allLocked, STUDENT_HOME_FEATURES, type FeatureCode } from '../lock/rules';
+import { EventLine } from './CalendarScreen';
+import { MarkLine, newestFirst } from './MarksScreen';
+import { DueChip, LeaveStatusChip } from './parts';
+import { useCurrentChild, useDashboard, useHomework, useMarks, useMyBus, useNotices, useUnreadCount, useUpcomingEvents } from './queries';
+import { pagePath, useChildId, useStudentNav, type Page } from './source';
+import { EmptyPanel, Line, SectionTitle } from './ui';
 import { YearBanner } from './YearBanner';
 
-function Bell({ count, onPress }: { count: number; onPress: () => void }) {
+// `own`: only the student themselves has it. `child`: the feature a guardian's Results depends on (published exams, not class tests).
+const TILES: { title: string; icon: IconName; color: string; page: Page; feature?: FeatureCode; own?: boolean; child?: FeatureCode }[] = [
+  { title: 'My profile', icon: 'user', color: '#6D28D9', page: 'profile' },
+  { title: 'ID card', icon: 'credit-card', color: '#1D4ED8', page: 'id-card', own: true },
+  { title: 'Fees', icon: 'dollar-sign', color: '#047857', page: 'fees', feature: 'FEES' },
+  { title: 'Leave', icon: 'calendar', color: '#BE185D', page: 'leave', feature: 'LEAVE' },
+  { title: 'Calendar', icon: 'calendar', color: '#C2410C', page: 'calendar', feature: 'CALENDAR' },
+  { title: 'Report cards', icon: 'file-text', color: '#0E7490', page: 'report-cards', feature: 'EXAMINATIONS' },
+  { title: 'Results', icon: 'award', color: '#B91C1C', page: 'marks', feature: 'ASSESSMENTS', child: 'EXAMINATIONS' },
+  { title: 'Attendance', icon: 'check-square', color: '#7E22CE', page: 'attendance', feature: 'ATTENDANCE' },
+];
+
+/** A guardian is looking at someone else's page, so the tile is not "My" profile. */
+const tileLabel = (title: string, ofChild: boolean) => (ofChild && title === 'My profile' ? 'Profile' : title);
+
+/** With more than one child: jump straight to a brother or sister. */
+function Switcher({ current }: { current: string }) {
+  const router = useRouter();
+  const list = useChildren().data?.children ?? [];
+  if (list.length < 2) return null;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={count > 0 ? `Notices, ${count} unread` : 'Notices'}
-      style={styles.bell}
-    >
-      <Icon name="bell" size={22} color={colors.ink} />
-      {count > 0 ? (
-        <View style={styles.badge}>
-          <Text variant="tab" color={colors.onPrimary} weight="bold" style={{ fontSize: 10 }}>
-            {count > 9 ? '9+' : String(count)}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.switcher} accessibilityLabel="Switch child" style={{ flexGrow: 0 }}>
+      {list.map((c) => {
+        const on = c.studentId === current;
+        return (
+          <Pressable key={c.studentId} onPress={() => router.replace(pagePath({ studentId: c.studentId }, 'home') as Href)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Show ${c.fullName}`} style={[styles.pill, on && styles.pillOn]}>
+            <Text variant="label" color={on ? palette.onHeader : palette.ink}>
+              {c.fullName.split(' ')[0]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
 export function StudentHome() {
   const router = useRouter();
-  const go = (path: string) => router.navigate(path as Href);
+  const nav = useStudentNav();
+  const go = nav.go;
+  const kid = useChildId();
+  const child = useCurrentChild();
+  const { user } = useSession();
   const open = useIsOpen();
   const dashboard = useDashboard();
   const homework = useHomework(open('HOMEWORK'));
   const unread = useUnreadCount();
+  const marks = useMarks(open('ASSESSMENTS'));
+  const showTests = !kid && open('ASSESSMENTS');
+  const notices = useNotices(open('NOTICES'));
+  const events = useUpcomingEvents(open('CALENDAR'));
+  // The bus card's line: the approximate time when the school has set one. One request, no polling.
+  const bus = useMyBus(false, open('LIVE_TRACKING'));
+  const showBus = !kid && open('LIVE_TRACKING');
+  const busLine = bus.data?.assigned ? homeTimeLine([...(bus.data.buses ?? []), ...(bus.data.scheduled ?? [])]) : null;
 
   const d = dashboard.data;
   const today = d?.today;
   const unreadCount = unread.data ?? d?.unreadNoticesCount ?? 0;
-  const refreshing = dashboard.isRefetching || homework.isRefetching;
+  const name = kid ? (child?.fullName ?? '') : (user?.displayName ?? '');
+  const first = name.trim().split(/\s+/)[0] || 'there';
+  const line = d ? [classLabel(d.profile.className, d.profile.sectionName), d.profile.rollNumber ? `Roll ${d.profile.rollNumber}` : null, d.profile.academicYearName].filter(Boolean).join(' · ') : null;
+  const dueSoon = today ? (homework.data ?? []).filter((h) => diffDays(h.dueDate, today) >= 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.homeworkId - b.homeworkId).slice(0, 2) : [];
+  const latestLeave = d?.recentLeave.length ? [...d.recentLeave].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt))[0] : null;
+  const latestMarks = newestFirst(marks.data ?? []).slice(0, 3);
+  const notice = notices.data?.[0];
   const refresh = () => {
     void dashboard.refetch();
     if (open('HOMEWORK')) void homework.refetch();
-    if (open('NOTICES')) void unread.refetch();
+    if (open('NOTICES')) {
+      void unread.refetch();
+      void notices.refetch();
+    }
+    if (showTests) void marks.refetch();
+    if (open('CALENDAR')) void events.refetch();
   };
 
-  // The card's second line shows the approximate time when the school has set one. One request, no polling; if it fails or has nothing, the card is exactly as before.
-  const bus = useMyBus(false, open('LIVE_TRACKING'));
-  const busLine = bus.data?.assigned ? homeTimeLine([...(bus.data.buses ?? []), ...(bus.data.scheduled ?? [])]) : null;
-
-  const classText = d ? classLabel(d.profile.className, d.profile.sectionName) : null;
-  const dueSoon =
-    today && homework.data
-      ? homework.data
-          .filter((h) => diffDays(h.dueDate, today) >= 0)
-          .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.homeworkId - b.homeworkId)
-          .slice(0, 2)
-      : [];
-  const latestLeave = d?.recentLeave.length ? [...d.recentLeave].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt))[0] : null;
+  const header = (
+    <View style={styles.header}>
+      {kid ? (
+        <Pressable style={styles.bell} onPress={() => router.navigate('/(family)/(tabs)' as Href)} accessibilityRole="button" accessibilityLabel="Back to family">
+          <Icon name="arrow-left" size={22} color={palette.onHeader} />
+        </Pressable>
+      ) : null}
+      <Pressable style={styles.avatar} onPress={() => go('profile')} accessibilityRole="button" accessibilityLabel="Open the profile">
+        <Text variant="body" weight="bold" color={palette.primary}>
+          {initials(name)}
+        </Text>
+      </Pressable>
+      <View style={styles.flex}>
+        <Text variant="title" color={palette.onHeader} accessibilityRole="header" numberOfLines={1}>
+          {kid ? name : `Hello, ${first}`}
+        </Text>
+        {line ? (
+          <Text variant="small" color={palette.onHeader}>
+            {line}
+          </Text>
+        ) : null}
+      </View>
+      {open('NOTICES') ? (
+        <Pressable style={styles.bell} onPress={() => go('notices')} accessibilityRole="button" accessibilityLabel={unreadCount > 0 ? `Notices, ${unreadCount} unread` : 'Notices'}>
+          <Icon name="bell" size={22} color={palette.onHeader} />
+          {unreadCount > 0 ? <View style={styles.dot} /> : null}
+        </Pressable>
+      ) : null}
+    </View>
+  );
 
   return (
-    <Screen onRefresh={refresh} refreshing={refreshing}>
-      <HomeHeader subtitle={classText} classText={classText} trailing={open('NOTICES') ? <Bell count={unreadCount} onPress={() => go('/(student)/(tabs)/notices')} /> : undefined} />
-      <YearBanner />
-
+    <AppScreen header={header} onRefresh={refresh} refreshing={dashboard.isRefetching}>
+      {kid ? <Switcher current={kid} /> : null}
+      <YearBanner warningOnly />
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {d && today ? (
           <>
-            {/* My bus: offered while Live Tracking is open (the screen says "not assigned" itself): where the school bus for the student's area is */}
-            {open('LIVE_TRACKING') ? (
-              <Pressable onPress={() => go('/(student)/bus')} accessibilityRole="button" accessibilityLabel="Where is my bus">
-                <Card style={styles.busRow}>
-                  <View style={styles.busIcon}>
-                    <Icon name="map-pin" size={22} color={colors.primaryText} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="heading" style={{ fontSize: 15 }}>
-                      My bus
-                    </Text>
-                    <Text variant="small">{busLine ?? 'See where your school bus is'}</Text>
-                  </View>
-                  <Icon name="chevron-right" size={20} color={colors.muted} />
-                </Card>
-              </Pressable>
-            ) : null}
+            {showBus ? <Line icon="map-pin" color={palette.orange} title="My bus" subtitle={busLine ?? 'See where your school bus is'} onPress={() => go('bus')} right={<Icon name="chevron-right" size={20} color={palette.muted} />} /> : null}
 
-            {/* Attendance summary */}
             {!open('ATTENDANCE') ? null : d.attendance ? (
-              <Pressable onPress={() => go('/(student)/attendance')} accessibilityRole="button" accessibilityLabel="Attendance details">
-                <Card style={{ gap: 12 }}>
-                  <View style={styles.rowBetween}>
-                    <Text variant="heading">Attendance</Text>
-                    <Icon name="chevron-right" size={20} color={colors.muted} />
-                  </View>
-                  <Text variant="label" color={colors.muted}>
-                    Academic year to date
-                  </Text>
-                  <Text variant="display" color={colors.primaryText}>
-                    {d.attendance.presentPercentage === null ? '—' : `${d.attendance.presentPercentage}%`}
-                  </Text>
-                  <View
-                    style={styles.track}
-                    accessible
-                    accessibilityRole="progressbar"
-                    accessibilityLabel={`Attendance for the academic year to date, ${d.attendance.presentPercentage ?? 0} percent`}
-                  >
-                    <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, d.attendance.presentPercentage ?? 0))}%` }]} />
-                  </View>
-                  <View style={styles.stats}>
-                    <Text variant="label" color={colors.success}>
-                      Present {d.attendance.presentCount}
-                    </Text>
-                    <Text variant="label" color={colors.danger}>
-                      Absent {d.attendance.absentCount}
-                    </Text>
-                  </View>
-                </Card>
+              <Pressable onPress={() => go('attendance')} accessibilityRole="button" accessibilityLabel="Attendance details" style={styles.hero}>
+                <Text variant="label" weight="bold" color={palette.onHeader}>
+                  {kid ? 'Attendance, last 30 days' : 'Attendance this year'}
+                </Text>
+                <Text color={palette.onHeader} weight="bold" style={styles.percent}>
+                  {d.attendance.presentPercentage === null ? 'Not marked' : `${d.attendance.presentPercentage}%`}
+                </Text>
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, d.attendance.presentPercentage ?? 0))}%` }]} />
+                </View>
+                <Text variant="small" weight="semibold" color={palette.onHeader}>
+                  Present {d.attendance.presentCount} · Absent {d.attendance.absentCount} · Total {d.attendance.totalMarkedDays} days
+                </Text>
               </Pressable>
             ) : (
-              <Card>
-                <Text variant="heading">Attendance</Text>
-                <Text variant="small">Attendance is unavailable right now. Pull down to try again.</Text>
-              </Card>
+              <EmptyPanel title="Attendance is unavailable right now." message="Pull down to try again." />
             )}
 
-            {/* Today's classes */}
+            <Panel style={styles.grid}>
+              {TILES.filter((t) => {
+                if (kid && t.own) return false;
+                const code = kid ? (t.child ?? t.feature) : t.feature;
+                // a parent keeps Fees when it is locked: the receipts of what was already paid
+                return !code || open(code) || (!!kid && code === 'FEES');
+              }).map((t) => (
+                <Pressable key={t.title} style={styles.gridItem} onPress={() => go(t.page)} accessibilityRole="button" accessibilityLabel={tileLabel(t.title, !!kid)}>
+                  <View style={[styles.gridIcon, { backgroundColor: t.color }]}>
+                    <Icon name={t.icon} size={24} color={palette.onHeader} />
+                  </View>
+                  <Text variant="tab" weight="semibold" color={palette.ink} style={styles.center}>
+                    {tileLabel(t.title, !!kid)}
+                  </Text>
+                </Pressable>
+              ))}
+            </Panel>
+
             {open('TIMETABLE') ? (
-              <Card style={{ gap: 8 }}>
-                <SectionHeader title="Today's classes" actionLabel="Timetable" onAction={() => go('/(student)/(tabs)/timetable')} />
-                {d.todayClasses.length === 0 ? (
-                  <Text variant="small">No classes today.</Text>
-                ) : (
-                  d.todayClasses.slice(0, 3).map((c) => (
-                    <View key={c.periodNumber} style={styles.classRow}>
-                      <View style={styles.badgeNum}>
-                        <Text variant="label" color={colors.primaryText} weight="bold">
-                          {c.periodNumber}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="heading" style={{ fontSize: 15 }}>
-                          {c.subjectName}
-                        </Text>
-                        <Text variant="small">
-                          {c.teacherName} · {formatTime(c.startTime)} – {formatTime(c.endTime)}
-                        </Text>
-                      </View>
-                      {c.status === 'InProgress' ? <Chip label="Now" tone="primary" icon="play-circle" /> : null}
-                      {c.status === 'Completed' ? <Chip label="Done" tone="neutral" icon="check" /> : null}
-                    </View>
-                  ))
-                )}
-              </Card>
+              <>
+                <SectionTitle>{"Today's classes"}</SectionTitle>
+                {d.todayClasses.length === 0 ? <EmptyPanel title="No classes today." /> : null}
+                {d.todayClasses.map((c) => (
+                  <Line
+                    key={c.periodNumber}
+                    lead={c.periodNumber}
+                    title={c.subjectName}
+                    subtitle={`${c.teacherName ? `${c.teacherName} · ` : ''}${formatTime(c.startTime)} – ${formatTime(c.endTime)}`}
+                    right={c.status === 'InProgress' ? <Chip label="Now" tone="primary" icon="play-circle" /> : c.status === 'Completed' ? <Chip label="Done" tone="success" icon="check" /> : undefined}
+                  />
+                ))}
+              </>
             ) : null}
 
-            {/* Homework due */}
             {open('HOMEWORK') ? (
-              <Card style={{ gap: 8 }}>
-                <SectionHeader title="Homework due" actionLabel="See all" onAction={() => go('/(student)/(tabs)/homework')} />
-                {homework.isPending ? (
-                  <Skeleton height={40} />
-                ) : homework.isError ? (
-                  <ErrorState message={messageOf(homework.error)} onRetry={() => void homework.refetch()} />
-                ) : dueSoon.length === 0 ? (
-                  <Text variant="small">Nothing due. Enjoy the break!</Text>
-                ) : (
-                  dueSoon.map((h) => (
-                    <View key={h.homeworkId} style={styles.hwRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
-                          {h.title}
-                        </Text>
-                        <Text variant="small">{h.subjectName}</Text>
-                      </View>
-                      <DueChip dueDate={h.dueDate} today={today} />
-                    </View>
-                  ))
-                )}
-              </Card>
+              <>
+                <SectionTitle>Homework due</SectionTitle>
+                {homework.isError ? <EmptyPanel title="Homework could not be loaded." message="Pull down to try again." /> : null}
+                {homework.isSuccess && dueSoon.length === 0 ? <EmptyPanel title="Nothing due." /> : null}
+                {dueSoon.map((h) => (
+                  <Line key={h.homeworkId} icon="book-open" color={palette.violet} title={h.title} subtitle={h.subjectName} right={<DueChip dueDate={h.dueDate} today={today} />} onPress={() => go('homework')} />
+                ))}
+              </>
             ) : null}
 
-            {/* Leave request status */}
-            {open('LEAVE') && latestLeave ? (
-              <Card style={styles.leaveRow}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="heading" style={{ fontSize: 15 }}>
-                    Leave request
-                  </Text>
-                  <Text variant="small">
-                    {latestLeave.leaveTypeName} · {formatShort(latestLeave.fromDate)}
-                    {latestLeave.toDate !== latestLeave.fromDate ? ` – ${formatShort(latestLeave.toDate)}` : ''}
-                  </Text>
-                </View>
-                <LeaveStatusChip status={latestLeave.status} />
-              </Card>
+            {showTests ? (
+              <>
+                <SectionTitle>My test results</SectionTitle>
+                {marks.isError ? <EmptyPanel title="Results could not be loaded." message="Pull down to try again." /> : null}
+                {marks.isSuccess && latestMarks.length === 0 ? <EmptyPanel title="No test results yet." /> : null}
+                {latestMarks.map((m) => (
+                  <MarkLine key={m.assessmentId} mark={m} />
+                ))}
+              </>
+            ) : null}
+
+            {open('LEAVE') ? (
+              <>
+                <SectionTitle>Leave status</SectionTitle>
+                {latestLeave ? (
+                  <Line
+                    title={latestLeave.leaveTypeName}
+                    subtitle={`${formatShort(latestLeave.fromDate)}${latestLeave.toDate !== latestLeave.fromDate ? ` – ${formatShort(latestLeave.toDate)}` : ''}`}
+                    right={<LeaveStatusChip status={latestLeave.status} />}
+                    onPress={() => go('leave')}
+                  />
+                ) : (
+                  <EmptyPanel title="No leave requests." />
+                )}
+              </>
+            ) : null}
+
+            {open('NOTICES') ? (
+              <>
+                <SectionTitle>Notice board</SectionTitle>
+                {notices.isError ? <EmptyPanel title="Notices could not be loaded." message="Pull down to try again." /> : null}
+                {notices.isSuccess && !notice ? <EmptyPanel title="No notices." /> : null}
+                {notice ? <Line icon="bell" color={palette.orange} title={notice.title} subtitle={formatFull(notice.publishedAt)} onPress={() => nav.openNotice(notice.noticeId)} /> : null}
+              </>
+            ) : null}
+
+            {open('CALENDAR') ? (
+              <>
+                <SectionTitle>Upcoming events</SectionTitle>
+                {events.isError ? <EmptyPanel title="Events could not be loaded." message="Pull down to try again." /> : null}
+                {events.isSuccess && events.data.length === 0 ? <EmptyPanel title="No upcoming events." /> : null}
+                {(events.data ?? []).slice(0, 3).map((e) => (
+                  <EventLine key={e.eventId} event={e} />
+                ))}
+              </>
             ) : null}
 
             {allLocked(open, STUDENT_HOME_FEATURES) ? <PlanNote title="That is everything for now" message="New things your school shares with you will appear here." /> : null}
           </>
-        ) : (
-          <Button title="Reload" variant="secondary" icon="refresh-cw" onPress={refresh} />
-        )}
+        ) : null}
       </QueryState>
-    </Screen>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  bell: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  busRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  busIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 10, borderRadius: 5, backgroundColor: colors.tint, overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: colors.primary },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
-  classRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH + 8 },
-  badgeNum: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
-  hwRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH + 4 },
-  leaveRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.card },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 52, height: 52, borderRadius: 18, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, gap: 2 },
+  bell: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 14, backgroundColor: palette.onHeaderTint, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#FDE047' },
+  hero: { borderRadius: 22, padding: 18, gap: 8, backgroundColor: palette.headerStart, backgroundImage: headerGradient },
+  percent: { fontSize: 36, lineHeight: 44 },
+  track: { height: 10, borderRadius: 5, backgroundColor: palette.onHeaderTint, overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: palette.surface },
+  switcher: { gap: 8 },
+  pill: { minHeight: MIN_TOUCH, paddingHorizontal: 16, borderRadius: 999, backgroundColor: palette.surface, justifyContent: 'center' },
+  pillOn: { backgroundColor: palette.primary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, paddingHorizontal: 8 },
+  gridItem: { width: '25%', alignItems: 'center', gap: 6 },
+  gridIcon: { width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  center: { textAlign: 'center' },
 });

@@ -9,8 +9,8 @@ import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { Heading, ListItem, Toggle } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { useUnsaved } from '../setup/parts';
 import { impactMessage, LATE_LABELS, lateError, lateWords, toLateForm, toLateRequest, type LateForm } from './rules';
 
@@ -92,7 +92,7 @@ function Editor({ rule, saved, onDirty, onSaved }: { rule: api.LateRule; saved: 
           {v.canDelete ? (
             <LinkButton
               title="Delete this future rule"
-              color={adminColors.red}
+              color={palette.red}
               onPress={() => confirm('Delete this future rule?', `The rule starting ${formatFull(v.effectiveFrom)} has not taken effect yet.`, 'Delete', () => remove.mutate(v.versionId, { onSuccess: onSaved }))}
             />
           ) : null}
@@ -108,7 +108,7 @@ export function AdminLateFee() {
   const [saved, setSaved] = useState(false);
   const { onBack } = useUnsaved(dirty);
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="Late fee" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="Late fee" />}>
       <QueryState loading={seed.isPending} error={seed.error} onRetry={() => void seed.refetch()}>
         {seed.data ? (
           <Editor
@@ -123,6 +123,6 @@ export function AdminLateFee() {
           />
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

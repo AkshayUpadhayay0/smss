@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Screen } from '../../components/Screen';
 import { ClassGate } from './ClassGate';
 import { ClassWorkspace } from './ClassWorkspace';
+import { Page } from './Page';
 
 /** One class, opened from "My Classes". */
 export function ClassScreen({ sectionId }: { sectionId: number }) {
@@ -9,9 +9,9 @@ export function ClassScreen({ sectionId }: { sectionId: number }) {
   return (
     <ClassGate sectionId={sectionId} title="Class">
       {({ section, label, onBack }) => (
-        <Screen title={label} subtitle="Class teacher" onBack={onBack} edges={['top', 'left', 'right', 'bottom']} onRefresh={() => void client.invalidateQueries({ queryKey: ['teacher'] })}>
+        <Page title={label} subtitle="Class teacher" onBack={onBack} onRefresh={() => void client.invalidateQueries({ queryKey: ['teacher'] })}>
           <ClassWorkspace section={section} />
-        </Screen>
+        </Page>
       )}
     </ClassGate>
   );

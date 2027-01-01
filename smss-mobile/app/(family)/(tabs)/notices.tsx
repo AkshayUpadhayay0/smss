@@ -1,10 +1,10 @@
-import { FamilyNotices } from '../../../src/features/family/NoticesScreen';
 import { OnlyOpen } from '../../../src/features/lock/components';
+import { StudentNotices } from '../../../src/features/student/NoticesScreen';
 
-export default function NoticesTab() {
+export default function Route() {
   return (
     <OnlyOpen feature="NOTICES" home="/(family)/(tabs)">
-      <FamilyNotices />
+      <StudentNotices />
     </OnlyOpen>
   );
 }

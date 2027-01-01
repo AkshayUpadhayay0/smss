@@ -5,8 +5,8 @@ import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { inr } from '../derive';
 import { ErrorLine, Muted } from '../daily/parts';
-import { adminColors } from '../theme';
-import { Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { Panel } from '../../../components/look/ui';
 import { Heading, Toggle, useLookup } from './parts';
 import { feeRows, type FeeChoice } from './rules';
 
@@ -29,7 +29,7 @@ export function FeeStep({ preview, error, choice, onChange }: { preview: FeePrev
       </Muted>
       {rows.map((r) => (
         <Panel key={r.line.feeTypeId} style={{ gap: 6 }}>
-          <Text variant="body" weight="semibold" color={adminColors.ink}>
+          <Text variant="body" weight="semibold" color={palette.ink}>
             {r.line.feeTypeName}
           </Text>
           <Muted>
@@ -43,7 +43,7 @@ export function FeeStep({ preview, error, choice, onChange }: { preview: FeePrev
         </Panel>
       ))}
       <View>
-        <Text variant="body" weight="bold" color={adminColors.ink}>
+        <Text variant="body" weight="bold" color={palette.ink}>
           Total payable: {inr(applied.reduce((sum, r) => sum + r.payable, 0))}
         </Text>
       </View>

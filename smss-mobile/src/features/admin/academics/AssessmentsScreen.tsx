@@ -12,8 +12,8 @@ import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { markInvalid, markList, testProblem, type MarkRow } from './rules';
 
 function Marks({ rows, max, onChange }: { rows: MarkRow[]; max: number; onChange: (rows: MarkRow[]) => void }) {
@@ -149,7 +149,7 @@ export function AdminAssessments() {
   const drop = useAdminAction(api.deleteAssessment);
 
   return (
-    <AdminScreen header={<PageHeader back title="Tests" subtitle="Internal assessments" />} onRefresh={form === null ? () => void list.refetch() : undefined}>
+    <AppScreen header={<PageHeader back title="Tests" subtitle="Internal assessments" />} onRefresh={form === null ? () => void list.refetch() : undefined}>
       {form === 'new' && today && current ? (
         // new entries always go to the school's current year
         <NewTest today={today} yearId={current} lookupYear={current} done={close} />
@@ -165,7 +165,7 @@ export function AdminAssessments() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.length === 0 ? { title: 'No tests recorded', icon: 'edit' } : null}>
             {(list.data ?? []).map((a) => (
               <Panel key={a.assessmentId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {a.title}
                 </Text>
                 <Muted>
@@ -176,13 +176,13 @@ export function AdminAssessments() {
                 </Muted>
                 <View style={{ flexDirection: 'row', gap: 20 }}>
                   <LinkButton title="Marks" onPress={() => setForm(a.assessmentId)} />
-                  <LinkButton title="Delete" color={adminColors.red} disabled={drop.isPending} onPress={() => confirm('Delete this test?', `${a.title} and its marks.`, 'Delete', () => drop.mutate(a.assessmentId))} />
+                  <LinkButton title="Delete" color={palette.red} disabled={drop.isPending} onPress={() => confirm('Delete this test?', `${a.title} and its marks.`, 'Delete', () => drop.mutate(a.assessmentId))} />
                 </View>
               </Panel>
             ))}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

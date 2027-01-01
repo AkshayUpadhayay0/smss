@@ -1,7 +1,10 @@
 ﻿import { resolveRole } from '../src/auth/roles';
-import { cardChip, childTabs, chipLabel, classLabel, lastThirtyDays, monthWindow, passwordProblem, readOnlyBanner, rupees, unreadBadge } from '../src/features/family/rules';
+import { cardChip, chipLabel, classLabel, lastThirtyDays, passwordProblem, readOnlyBanner, rupees, unreadBadge } from '../src/features/family/rules';
+import { toDashboard, toStudentYear } from '../src/features/family/adapt';
+import { pagePath } from '../src/features/student/source';
 import { FORGOT_PATH, webPageUrl } from '../src/lib/webLinks';
 
+jest.mock('expo-router', () => ({ useRouter: () => ({}) }));
 const mockRequest = jest.fn().mockResolvedValue({ count: 3 });
 jest.mock('../src/api/index', () => ({ api: { request: (...a: unknown[]) => mockRequest(...a) } }));
 
@@ -73,7 +76,6 @@ describe('family rules', () => {
     expect(unreadBadge(7)).toBe('7');
     expect(unreadBadge(150)).toBe('99+');
     expect(lastThirtyDays(new Date(2026, 10, 26))).toEqual({ from: '2026-10-28', to: '2026-11-26' });
-    expect(monthWindow(2026, 2)).toEqual({ from: '2026-02-01', to: '2026-02-28' });
   });
   it('checks the change-password form', () => {
     expect(passwordProblem('', 'abcdefgh', 'abcdefgh')).toContain('current');
@@ -95,16 +97,33 @@ describe('web links', () => {
   });
 });
 
-describe('child tabs when the school has Examinations locked', () => {
-  const values = (open: string[] | undefined) => childTabs(open).map((t) => t.value);
-  const allButExams = ['ATTENDANCE', 'HOMEWORK', 'TIMETABLE', 'FEES', 'LEAVE'];
+describe('the student screens reading a child', () => {
+  const child = { studentId: 'S1', fullName: 'Aarav J', admissionNumber: 'A1', statusName: 'Active', academicYearName: '2026-27', className: 'Class 1', sectionName: 'A', rollNumber: '1', chipState: null, readOnly: false, attendanceToday: null, feeDueNow: 0 };
+  const grid = {
+    days: [{ dayOfWeek: 5, name: 'Friday' }],
+    entryCount: 1,
+    rows: [{ period: { periodId: 1, periodNumber: 1, startTime: '08:00:00', endTime: '08:45:00' }, cells: [{ dayOfWeek: 5, entry: { subjectName: 'English', employeeName: null, roomNo: null } }] }],
+  };
 
-  it('hides Exams and Report cards from the parent, and nothing else', () => {
-    expect(values(allButExams)).toEqual(['profile', 'attendance', 'homework', 'timetable', 'fees', 'leave']);
+  it('builds the home from the parent answers; a part that failed is left out', () => {
+    const d = toDashboard(child, '2027-01-01', null, grid, []);
+    expect(d.attendance).toBeNull();
+    expect(d.todayClasses).toMatchObject([{ subjectName: 'English', teacherName: '', status: '' }]);
+    expect(toDashboard(child, '2027-01-02', null, grid, []).todayClasses).toEqual([]);
   });
 
-  it('shows every tab when the feature is open, or the list is not known', () => {
-    expect(values([...allButExams, 'EXAMINATIONS'])).toHaveLength(8);
-    expect(values(undefined)).toHaveLength(8);
+  it('says why a child is not current', () => {
+    expect(toStudentYear(child)).toMatchObject({ isCurrent: true, message: null });
+    const old = toStudentYear({ ...child, chipState: 'LEFT', yearNotice: 'Not enrolled this year.' });
+    expect(old.isCurrent).toBe(false);
+    expect(old.message).toContain('read-only');
+    expect(old.message).toContain('Not enrolled');
+  });
+
+  it('opens child pages under the child, family pages in the family tabs, and a student stays a student', () => {
+    expect(pagePath({ studentId: 'S 1' }, 'fees')).toBe('/(family)/child/S%201/fees');
+    expect(pagePath({ studentId: 'S1' }, 'marks')).toBe('/(family)/child/S1/(tabs)/marks');
+    expect(pagePath({ studentId: null }, 'calendar')).toBe('/(family)/(tabs)/calendar');
+    expect(pagePath(null, 'leave')).toBe('/(student)/leave');
   });
 });

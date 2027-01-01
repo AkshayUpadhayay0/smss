@@ -13,7 +13,7 @@ import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { ReasonPanel, useSeed } from './parts';
 import { useSchemeSection } from './pick';
 import { DECISIONS, STATUS_LABEL } from './rules';
@@ -262,7 +262,7 @@ function Section({ schemeId, sectionId }: { schemeId: number; sectionId: number 
 export function AdminClassReport() {
   const { context, row, picker } = useSchemeSection();
   return (
-    <AdminScreen header={<PageHeader back title="Class report" />}>
+    <AppScreen header={<PageHeader back title="Class report" />}>
       <QueryState loading={context.isPending} error={context.error} onRetry={() => void context.refetch()} empty={row ? null : { title: 'No section to review yet.' }}>
         {row ? (
           <>
@@ -271,6 +271,6 @@ export function AdminClassReport() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

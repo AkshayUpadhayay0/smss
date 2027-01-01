@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { IconName } from '../../../components/Icon';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader } from '../../../components/look/ui';
 
 const ITEMS: { title: string; subtitle: string; icon: IconName; route: string }[] = [
   { title: 'Fee types', subtitle: 'Tuition, transport, exam …', icon: 'tag', route: 'fee-types' },
@@ -14,10 +14,10 @@ const ITEMS: { title: string; subtitle: string; icon: IconName; route: string }[
 export function AdminFeeSetupMenu() {
   const router = useRouter();
   return (
-    <AdminScreen header={<PageHeader back title="Fee Setup" />}>
+    <AppScreen header={<PageHeader back title="Fee Setup" />}>
       {ITEMS.map((i) => (
-        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.green} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
+        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.green} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
       ))}
-    </AdminScreen>
+    </AppScreen>
   );
 }

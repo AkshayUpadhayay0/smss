@@ -8,11 +8,11 @@ import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { MIN_TOUCH } from '../../../theme/tokens';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { ErrorLine, Muted, useAdminAction } from './parts';
 
-const colorOf = (code: string) => (code === 'PRESENT' ? adminColors.green : code === 'ABSENT' ? adminColors.red : adminColors.violet);
+const colorOf = (code: string) => (code === 'PRESENT' ? palette.green : code === 'ABSENT' ? palette.red : palette.violet);
 
 function Roster({ data }: { data: SectionAttendance }) {
   const roster = data.students.filter((s) => s.onRoster);
@@ -39,7 +39,7 @@ function Roster({ data }: { data: SectionAttendance }) {
       <Button title="Mark all present" icon="check-circle" variant="secondary" disabled={locked} onPress={() => set(Object.fromEntries(roster.map((s) => [s.studentId, fallback])))} />
       {roster.map((s) => (
         <Panel key={s.studentId} style={styles.student}>
-          <Text variant="body" weight="semibold" color={adminColors.ink}>
+          <Text variant="body" weight="semibold" color={palette.ink}>
             {s.fullName}
           </Text>
           <View style={styles.marks}>
@@ -55,7 +55,7 @@ function Roster({ data }: { data: SectionAttendance }) {
                   accessibilityState={{ selected: on, disabled: locked }}
                   style={[styles.mark, on && { backgroundColor: colorOf(st.statusCode), borderColor: colorOf(st.statusCode) }]}
                 >
-                  <Text variant="label" color={on ? adminColors.onHeader : adminColors.muted}>
+                  <Text variant="label" color={on ? palette.onHeader : palette.muted}>
                     {st.statusName}
                   </Text>
                 </Pressable>
@@ -67,7 +67,7 @@ function Roster({ data }: { data: SectionAttendance }) {
       <Muted>{data.statuses.map((st) => `${st.statusName} ${roster.filter((s) => marks[s.studentId] === st.attendanceStatusId).length}`).join(' · ')}</Muted>
       <ErrorLine error={submit.error} />
       {saved ? (
-        <Text variant="label" color={adminColors.green} accessibilityLiveRegion="polite">
+        <Text variant="label" color={palette.green} accessibilityLiveRegion="polite">
           {saved}
         </Text>
       ) : null}
@@ -88,7 +88,7 @@ export function AdminAttendance() {
   };
 
   return (
-    <AdminScreen header={<PageHeader back title="Mark Attendance" subtitle={sections.data ? formatFull(sections.data.today) : null} />} onRefresh={refresh}>
+    <AppScreen header={<PageHeader back title="Mark Attendance" subtitle={sections.data ? formatFull(sections.data.today) : null} />} onRefresh={refresh}>
       <QueryState loading={sections.isPending} error={sections.data ? null : sections.error} onRetry={refresh}>
         <Select
           label="Class and section"
@@ -104,12 +104,12 @@ export function AdminAttendance() {
           </QueryState>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   student: { gap: 10 },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  mark: { flexGrow: 1, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1.5, borderColor: adminColors.divider, paddingHorizontal: 12 },
+  mark: { flexGrow: 1, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1.5, borderColor: palette.divider, paddingHorizontal: 12 },
 });

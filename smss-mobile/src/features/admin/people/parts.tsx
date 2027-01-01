@@ -11,17 +11,17 @@ import { Text } from '../../../components/Text';
 import { openFile } from '../../../lib/attachments';
 import { MIN_TOUCH } from '../../../theme/tokens';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
-import { adminColors } from '../theme';
-import { Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { Panel } from '../../../components/look/ui';
 
 export const useSchoolId = () => useSession().user?.schoolId ?? '';
 
 /** The server's "today": every date rule uses it, never the phone's clock. */
-export { useSchoolAdminDashboard } from '../queries';
+export { useSchoolAdminDashboard, useServerToday } from '../queries';
 
 export function Heading({ children }: { children: string }) {
   return (
-    <Text variant="heading" weight="bold" color={adminColors.ink} accessibilityRole="header">
+    <Text variant="heading" weight="bold" color={palette.ink} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -36,7 +36,7 @@ export function Facts({ items }: { items: [string, string | null | undefined][] 
         .map(([label, value]) => (
           <View key={label}>
             <Muted>{label}</Muted>
-            <Text variant="body" color={adminColors.ink} selectable>
+            <Text variant="body" color={palette.ink} selectable>
               {value}
             </Text>
           </View>
@@ -50,7 +50,7 @@ export function ListItem({ title, lines, right, onPress }: { title: string; line
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
       <Panel style={styles.item}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="body" weight="bold" color={adminColors.ink}>
+          <Text variant="body" weight="bold" color={palette.ink}>
             {title}
           </Text>
           {lines.filter(Boolean).map((l, i) => (
@@ -58,11 +58,11 @@ export function ListItem({ title, lines, right, onPress }: { title: string; line
           ))}
         </View>
         {right ? (
-          <Text variant="label" color={adminColors.primary}>
+          <Text variant="label" color={palette.primary}>
             {right}
           </Text>
         ) : null}
-        {onPress ? <Icon name="chevron-right" size={20} color={adminColors.muted} /> : null}
+        {onPress ? <Icon name="chevron-right" size={20} color={palette.muted} /> : null}
       </Panel>
     </Pressable>
   );
@@ -74,7 +74,7 @@ export function Toggle({ label, value, onChange, disabled }: { label: string; va
       <Text variant="label" style={{ flex: 1 }}>
         {label}
       </Text>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: adminColors.primary }} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: palette.primary }} accessibilityLabel={label} />
     </View>
   );
 }
@@ -106,7 +106,7 @@ export function OpenFile({ title, path, fileName }: { title: string; path: strin
 export function Credentials({ loginId, password, note, onDone }: { loginId: string; password: string; note: string; onDone: () => void }) {
   return (
     <Panel style={{ gap: 8 }}>
-      <Text variant="label" color={adminColors.red}>
+      <Text variant="label" color={palette.red}>
         Copy these now. The temporary password is shown only once.
       </Text>
       <Muted>Login ID</Muted>

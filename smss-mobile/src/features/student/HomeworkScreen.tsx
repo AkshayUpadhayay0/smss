@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
+import { AppScreen, Panel } from '../../components/look/ui';
 import { Segmented } from '../../components/Segmented';
 import { Text } from '../../components/Text';
 import { diffDays, formatShort } from '../../lib/dates';
@@ -11,10 +10,14 @@ import { AttachmentButton, DueChip } from './parts';
 import { useHomework, useServerToday, useStudentYear } from './queries';
 import { isBlocked } from './year';
 import { YearBanner } from './YearBanner';
+import { useChildId } from './source';
+import { StudentHeader, useTitle } from './ui';
 
 type Tab = 'upcoming' | 'past';
 
 export function StudentHomework() {
+  const title = useTitle();
+  const id = useChildId(); // a guardian is not the one who is "caught up"
   const [tab, setTab] = useState<Tab>('upcoming');
   const homework = useHomework();
   const year = useStudentYear().data;
@@ -34,8 +37,8 @@ export function StudentHomework() {
   };
 
   return (
-    <Screen title="Homework" onRefresh={refresh} refreshing={homework.isRefetching}>
-      <YearBanner />
+    <AppScreen header={<StudentHeader title={title('homework')} subtitle={year?.academicYearName ? `Academic year ${year.academicYearName}` : null} />} onRefresh={refresh} refreshing={homework.isRefetching}>
+      <YearBanner warningOnly />
       {isBlocked('homework', year) ? null : (
       <>
       <Segmented
@@ -50,11 +53,11 @@ export function StudentHomework() {
         loading={homework.isPending || dashboard.isPending}
         error={homework.error ?? dashboard.error}
         onRetry={refresh}
-        empty={list.length === 0 ? (tab === 'upcoming' ? { title: 'No homework due', message: 'You are all caught up.', icon: 'check-circle' } : { title: 'No past homework', icon: 'archive' }) : null}
+        empty={list.length === 0 ? (tab === 'upcoming' ? { title: 'No homework due', message: id ? undefined : 'You are all caught up.', icon: 'check-circle' } : { title: 'No past homework', icon: 'archive' }) : null}
       >
         {today
           ? list.map((h) => (
-              <Card key={h.homeworkId} style={styles.card}>
+              <Panel key={h.homeworkId} style={styles.card}>
                 <View style={styles.chips}>
                   <Chip label={h.subjectName} tone="primary" />
                   <DueChip dueDate={h.dueDate} today={today} />
@@ -65,13 +68,13 @@ export function StudentHomework() {
                   {h.teacherName} · Assigned {formatShort(h.assignedDate)}
                 </Text>
                 {h.hasAttachment ? <AttachmentButton homeworkId={h.homeworkId} fileName={h.attachmentFileName} /> : null}
-              </Card>
+              </Panel>
             ))
           : null}
       </QueryState>
       </>
       )}
-    </Screen>
+    </AppScreen>
   );
 }
 

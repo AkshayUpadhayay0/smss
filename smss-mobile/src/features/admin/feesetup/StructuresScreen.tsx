@@ -15,8 +15,8 @@ import { inr } from '../derive';
 import { Line } from '../money/parts';
 import { Heading, ListItem, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
 import { useUnsaved, useYearPick, YearSelect } from '../setup/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { defaultStart, isRecurring, lineError, removalMessage, toLineRequest, totalsByFrequency, type LineForm } from './rules';
 
 interface Range { start: string; end: string }
@@ -175,7 +175,7 @@ function Builder({ setup, year, today, done, reload, onDirty }: { setup: Setup; 
             <DateField label={`Fee head ${i + 1}: effective from`} value={l.effectiveFrom || null} initial={range.start} min={range.start} max={range.end} onChange={(effectiveFrom) => patch(l.key, { effectiveFrom })} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 }}>
               {saved && !locked ? <LinkButton title="Apply to earlier months" disabled={dirty} onPress={() => setBackdate(saved)} /> : null}
-              {lines.length > 1 ? <LinkButton title="Remove fee head" color={adminColors.red} onPress={() => change(lines.filter((x) => x.key !== l.key))} /> : null}
+              {lines.length > 1 ? <LinkButton title="Remove fee head" color={palette.red} onPress={() => change(lines.filter((x) => x.key !== l.key))} /> : null}
             </View>
             {saved && !locked && dirty ? <Muted>Save your changes before billing earlier months.</Muted> : null}
           </Panel>
@@ -233,7 +233,7 @@ export function AdminFeeStructures() {
   const { onBack } = useUnsaved(dirty, finish);
   useCloseOnBack(editing !== null && !dirty, finish);
   return (
-    <AdminScreen header={<PageHeader back onBack={editing === null ? undefined : onBack} title={editing === null ? 'Fee structures' : editing === 'new' ? 'Add fee structure' : 'Edit fee structure'} />}>
+    <AppScreen header={<PageHeader back onBack={editing === null ? undefined : onBack} title={editing === null ? 'Fee structures' : editing === 'new' ? 'Add fee structure' : 'Edit fee structure'} />}>
       {editing !== null && year ? (
         <Editor id={editing === 'new' ? null : editing} year={year} done={finish} onDirty={setDirty} />
       ) : (
@@ -252,7 +252,7 @@ export function AdminFeeStructures() {
                     {year.isClosed ? null : (
                       <LinkButton
                         title={s.isActive ? 'Deactivate' : 'Activate'}
-                        color={s.isActive ? adminColors.red : undefined}
+                        color={s.isActive ? palette.red : undefined}
                         onPress={() => confirm(`${s.isActive ? 'Deactivate' : 'Activate'} fee structure?`, `"${s.structureName}" will be marked ${s.isActive ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, s.isActive ? 'Deactivate' : 'Activate', () => toggle.mutate(s.feeStructureId))}
                       />
                     )}
@@ -262,6 +262,6 @@ export function AdminFeeStructures() {
           ) : null}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

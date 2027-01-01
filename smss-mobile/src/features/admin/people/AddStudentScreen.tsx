@@ -8,10 +8,10 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
-import { AdminScreen, PageHeader } from '../ui';
+import { AppScreen, PageHeader } from '../../../components/look/ui';
 import { FeeStep, useFeePreview } from './FeeStep';
 import { GuardianFields } from './GuardianFields';
-import { Heading, Toggle, useLookup, useSchoolAdminDashboard, useSchoolId } from './parts';
+import { Heading, Toggle, useLookup, useServerToday, useSchoolId } from './parts';
 import { blankToNull, emailProblem, emptyGuardian, feeSelections, guardianProblem, guardianRequest, mobileProblem, type FeeChoice, type GuardianForm } from './rules';
 import { emptyPerson, StudentFields, type PersonForm } from './StudentFields';
 
@@ -145,12 +145,12 @@ function Form({ today }: { today: string }) {
 }
 
 export function AdminAddStudent() {
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   return (
-    <AdminScreen header={<PageHeader back title="Add Existing Student" subtitle="Already studying here" />}>
+    <AppScreen header={<PageHeader back title="Add Existing Student" subtitle="Already studying here" />}>
       <QueryState loading={!today} error={null} onRetry={() => {}}>
         {today ? <Form today={today} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -9,14 +9,14 @@ import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
-import { Facts, Heading, ListItem, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader } from '../ui';
+import { Facts, Heading, ListItem, useLookup, useServerToday } from '../people/parts';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader } from '../../../components/look/ui';
 import { StudentPicker } from './parts';
 import { longEnough } from './rules';
 
 export function AdminSectionChange() {
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const [student, setStudent] = useState<FoundStudent | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [roll, setRoll] = useState('');
@@ -32,7 +32,7 @@ export function AdminSectionChange() {
   const picked = c?.targets.find((t) => t.sectionId === target);
 
   return (
-    <AdminScreen header={<PageHeader back title="Change Section" subtitle="Same class, this year" />}>
+    <AppScreen header={<PageHeader back title="Change Section" subtitle="Same class, this year" />}>
       <Muted>The class, the fees and the past attendance and marks do not change.</Muted>
       <StudentPicker
         scope="LIVE"
@@ -47,7 +47,7 @@ export function AdminSectionChange() {
         }}
       />
       {message ? (
-        <Text variant="label" color={adminColors.green}>
+        <Text variant="label" color={palette.green}>
           {message}
         </Text>
       ) : null}
@@ -104,6 +104,6 @@ export function AdminSectionChange() {
           ) : null}
         </QueryState>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }

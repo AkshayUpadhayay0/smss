@@ -2,20 +2,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../../api/errors';
 import { submitAttendance, type SectionAttendance } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { formatFull } from '../../lib/dates';
 import { classLabel } from '../../lib/format';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
 import { teacherKeys, useSectionAttendance } from './queries';
 import { tallyAttendance } from './rules';
+import { Page } from './Page';
+import { Panel } from '../../components/look/ui';
 
 type Mark = 'PRESENT' | 'ABSENT' | undefined;
 
@@ -100,21 +99,21 @@ function Form({ data, sectionId, onRefresh, refreshing }: { data: SectionAttenda
 
   if (done) {
     return (
-      <Screen title="Attendance submitted" onBack={() => router.back()} edges={['top', 'left', 'right', 'bottom']}>
-        <Card style={{ gap: 12, alignItems: 'center' }}>
+      <Page title="Attendance submitted" onBack={() => router.back()}>
+        <Panel style={{ gap: 12, alignItems: 'center' }}>
           <Icon name="check-circle" size={40} color={colors.success} />
           <Text variant="heading">Attendance saved</Text>
           <Text variant="body">
             {done.present} present · {done.absent} absent
           </Text>
           <Button title="Done" onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
-        </Card>
-      </Screen>
+        </Panel>
+      </Page>
     );
   }
 
   const footer = (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
+    <View style={styles.footer}>
       <View style={styles.counts} accessibilityLiveRegion="polite" accessible accessibilityLabel={`${tally.present} present, ${tally.absent} absent, ${tally.unmarked} not marked`}>
         <Text variant="label" color={colors.success}>
           Present {tally.present}
@@ -127,15 +126,15 @@ function Form({ data, sectionId, onRefresh, refreshing }: { data: SectionAttenda
         </Text>
       </View>
       <Button title="Submit attendance" icon="send" onPress={() => submit.mutate()} disabled={!canSubmit} loading={submit.isPending} />
-    </SafeAreaView>
+    </View>
   );
 
   return (
-    <Screen
+    <Page
       title="Mark attendance"
       subtitle={`${classLabel(data.className, data.sectionName)} · ${formatFull(data.date)}`}
       onBack={() => router.back()}
-      edges={['top', 'left', 'right']}
+     
       footer={footer}
       onRefresh={onRefresh}
       refreshing={refreshing}
@@ -169,7 +168,7 @@ function Form({ data, sectionId, onRefresh, refreshing }: { data: SectionAttenda
       />
 
       {roster.map((s) => (
-        <Card key={s.studentId} style={styles.row}>
+        <Panel key={s.studentId} style={styles.row}>
           <View style={{ flex: 1 }}>
             <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
               {s.fullName}
@@ -182,9 +181,9 @@ function Form({ data, sectionId, onRefresh, refreshing }: { data: SectionAttenda
             disabled={!data.canSubmit || submit.isPending}
             onChange={(m) => setMarks((prev) => ({ ...prev, [s.studentId]: m }))}
           />
-        </Card>
+        </Panel>
       ))}
-    </Screen>
+    </Page>
   );
 }
 
@@ -194,11 +193,11 @@ export function MarkAttendanceScreen({ sectionId }: { sectionId: number }) {
   // Pull-to-refresh reloads the roster and reseeds the form (an explicit gesture); nothing refetches silently under unsaved marks.
   if (q.data) return <Form key={q.dataUpdatedAt} data={q.data} sectionId={sectionId} onRefresh={() => void q.refetch()} refreshing={q.isRefetching} />;
   return (
-    <Screen title="Mark attendance" onBack={() => router.back()} edges={['top', 'left', 'right', 'bottom']} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
+    <Page title="Mark attendance" onBack={() => router.back()} onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <QueryState loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
         {null}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }
 
@@ -207,6 +206,6 @@ const styles = StyleSheet.create({
   seg: { flexDirection: 'row', gap: 6 },
   segBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TOUCH, minWidth: 84, paddingHorizontal: 10, justifyContent: 'center', borderRadius: radii.chip, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: radii.input, backgroundColor: colors.warningTint },
-  footer: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, gap: 10 },
+  footer: { gap: 10 },
   counts: { flexDirection: 'row', justifyContent: 'space-between' },
 });

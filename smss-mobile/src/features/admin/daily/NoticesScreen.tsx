@@ -8,8 +8,8 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from './parts';
 import { publishedText } from './rules';
 
@@ -54,7 +54,7 @@ export function AdminNotices() {
   const remove = useAdminAction(daily.deleteNotice);
 
   return (
-    <AdminScreen header={<PageHeader back title="Notices" subtitle="Publish to staff or students" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Notices" subtitle="Publish to staff or students" />} onRefresh={() => void list.refetch()}>
       {editing ? (
         <NoticeForm notice={editing === 'new' ? null : editing} done={close} />
       ) : (
@@ -65,7 +65,7 @@ export function AdminNotices() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.length === 0 ? { title: 'No notices', icon: 'bell' } : null}>
             {(list.data ?? []).map((n) => (
               <Panel key={n.noticeId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {n.title}
                 </Text>
                 <Muted>
@@ -74,14 +74,14 @@ export function AdminNotices() {
                 <Text variant="small">{n.body}</Text>
                 <View style={{ flexDirection: 'row', gap: 20 }}>
                   <LinkButton title="Edit" onPress={() => setEditing(n)} />
-                  <LinkButton title="Delete" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Delete notice?', n.title, 'Delete', () => remove.mutate(n.noticeId))} />
+                  <LinkButton title="Delete" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Delete notice?', n.title, 'Delete', () => remove.mutate(n.noticeId))} />
                 </View>
               </Panel>
             ))}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -104,12 +104,12 @@ export function AdminMyNotices() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="My Notices" subtitle="Notice board" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="My Notices" subtitle="Notice board" />} onRefresh={() => void list.refetch()}>
       <QueryState loading={list.isPending} error={list.data ? null : list.error} onRetry={() => void list.refetch()} empty={list.data?.length === 0 ? { title: 'No notices', icon: 'bell' } : null}>
         {(list.data ?? []).map((n) => (
           <Pressable key={n.noticeId} onPress={() => void toggle(n)} accessibilityRole="button" accessibilityState={{ expanded: openId === n.noticeId }}>
             <Panel style={{ gap: 4 }}>
-              <Text variant="body" weight={n.isRead ? 'medium' : 'bold'} color={adminColors.ink}>
+              <Text variant="body" weight={n.isRead ? 'medium' : 'bold'} color={palette.ink}>
                 {n.title}
                 {n.isRead ? '' : ' · New'}
               </Text>
@@ -121,6 +121,6 @@ export function AdminMyNotices() {
           </Pressable>
         ))}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

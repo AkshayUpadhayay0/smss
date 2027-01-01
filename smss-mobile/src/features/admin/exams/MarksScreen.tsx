@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as api from '../../../api/adminExams';
@@ -12,7 +12,7 @@ import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { FileLink, ReasonPanel, useSeed } from './parts';
 import { badMarks, cellKey, cellView, distinct, editsToEntries, progress, remarkEntries, STATUS_LABEL, type CellEdit } from './rules';
 
@@ -224,7 +224,15 @@ function GridView({ examSubjectId, sectionId, onDirty }: { examSubjectId: number
   );
 }
 
-export function AdminMarks() {
+interface Wording {
+  title?: string;
+  subtitle?: string;
+  emptyTitle?: string;
+  emptyMessage?: string;
+}
+
+/** Exam marks, for the School Admin and (as a tab) the teacher: the server decides which rows each one gets and may enter. */
+export function AdminMarks({ title = 'Marks entry', subtitle, emptyTitle = 'Nothing to enter marks for yet.', emptyMessage = 'Set up a report scheme with exams first.' }: Wording) {
   const router = useRouter();
   const params = useLocalSearchParams<{ examSubjectId?: string; sectionId?: string }>();
   const context = useLookup(['marks-context'], api.getMarksContext);
@@ -241,10 +249,11 @@ export function AdminMarks() {
   const guard = (go: () => void) => (dirty ? confirm('Leave unsaved marks?', 'What you typed is not saved.', 'Leave them', go) : go());
   const pick = (r?: MarksRow) => r && guard(() => { setDirty(false); setChosen(r); });
   const leave = useCallback(() => confirm('Leave unsaved marks?', 'What you typed is not saved.', 'Leave them', () => router.back()), [router]);
-  useCloseOnBack(dirty, leave);
+  const focused = useIsFocused(); // as a tab it stays mounted: the back button must not be caught on another tab
+  useCloseOnBack(dirty && focused, leave);
   return (
-    <AdminScreen header={<PageHeader back onBack={dirty ? leave : undefined} title="Marks entry" />}>
-      <QueryState loading={context.isPending} error={context.error} onRetry={() => void context.refetch()} empty={rows.length ? null : { title: 'Nothing to enter marks for yet.', message: 'Set up a report scheme with exams first.' }}>
+    <AppScreen header={<PageHeader back onBack={dirty ? leave : undefined} title={title} subtitle={subtitle} />}>
+      <QueryState loading={context.isPending} error={context.error} onRetry={() => void context.refetch()} empty={rows.length ? null : { title: emptyTitle, message: emptyMessage }}>
         {row ? (
           <>
             <Panel style={{ gap: 12 }}>
@@ -259,6 +268,6 @@ export function AdminMarks() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

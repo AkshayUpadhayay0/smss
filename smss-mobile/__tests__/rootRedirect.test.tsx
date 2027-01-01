@@ -36,7 +36,7 @@ it('sends the redirect again when the router state changes and this screen is st
 });
 
 it.each([
-  [{ status: 'signedOut', role: null, needsPasswordChange: false }, '/sign-in'],
+  [{ status: 'signedOut', role: null, needsPasswordChange: false }, '/welcome'],
   [{ status: 'signedIn', role: 'TEACHER', needsPasswordChange: true }, '/change-password'],
   [{ status: 'signedIn', role: 'DRIVER', needsPasswordChange: false }, '/(driver)'],
 ])('sends %o to %s', async (session, href) => {

@@ -10,8 +10,8 @@ import { formatTime } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, TimeField, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { Heading, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { useUnsaved, useYearPick, YearSelect } from './parts';
 import { DAYS, hasDuplicateLines, slotError, slotName, toSlotRequest, type SlotForm } from './rules';
 
@@ -77,7 +77,7 @@ function Schedules() {
                 {s.deleteBlockedReason ? null : (
                   <LinkButton
                     title="Delete"
-                    color={adminColors.red}
+                    color={palette.red}
                     onPress={() => confirm('Delete schedule?', `"${s.scheduleName}" and its ${s.slots.length} periods and breaks are removed. This cannot be undone.`, 'Delete', () => act.mutate(() => api.deleteSchedule(s.scheduleId)))}
                   />
                 )}
@@ -95,7 +95,7 @@ function Schedules() {
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 <LinkButton title="Edit" onPress={() => setSlot({ scheduleId: s.scheduleId, slot: p })} />
                 <LinkButton title={p.isActive ? 'Deactivate' : 'Activate'} onPress={() => act.mutate(() => api.toggleSlot(s.scheduleId, p.periodId))} />
-                <LinkButton title="Delete" color={adminColors.red} onPress={() => confirm('Delete slot?', `${slotName(p)} is removed from "${s.scheduleName}".`, 'Delete', () => act.mutate(() => api.deleteSlot(s.scheduleId, p.periodId)))} />
+                <LinkButton title="Delete" color={palette.red} onPress={() => confirm('Delete slot?', `${slotName(p)} is removed from "${s.scheduleName}".`, 'Delete', () => act.mutate(() => api.deleteSlot(s.scheduleId, p.periodId)))} />
               </View>
             </View>
           ))}
@@ -135,7 +135,7 @@ function AssignmentEditor({ data, yearId, saved, onDirty, onSaved }: { data: api
           <Select label={`Line ${i + 1}: class`} value={r.classId ?? 0} disabled={data.isClosed} onChange={(v) => patch(i, { classId: v || null })} options={[{ value: 0, label: 'Every class' }, ...data.classes.map((c) => ({ value: c.classId, label: c.className }))]} />
           <Select label={`Line ${i + 1}: day`} value={r.dayOfWeek ?? 0} disabled={data.isClosed} onChange={(v) => patch(i, { dayOfWeek: v || null })} options={[{ value: 0, label: 'Every day' }, ...DAYS.map((d, n) => ({ value: n + 1, label: d }))]} />
           <Select label={`Line ${i + 1}: follows`} value={r.scheduleId} disabled={data.isClosed} onChange={(scheduleId) => patch(i, { scheduleId })} options={data.schedules.map((s) => ({ value: s.scheduleId, label: s.scheduleName }))} />
-          {data.isClosed ? null : <LinkButton title="Remove line" color={adminColors.red} onPress={() => change(rows.filter((_, n) => n !== i))} />}
+          {data.isClosed ? null : <LinkButton title="Remove line" color={palette.red} onPress={() => change(rows.filter((_, n) => n !== i))} />}
         </Panel>
       ))}
       {twice ? <ErrorLine error="The same class and day is there twice." /> : null}
@@ -165,7 +165,7 @@ export function AdminSchedules() {
       go();
     });
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="Bell schedules" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="Bell schedules" />}>
       <Segmented options={[{ value: 'schedules', label: 'Schedules' }, { value: 'assign', label: 'Who follows' }]} value={tab} onChange={(t) => change(() => setTab(t))} />
       {tab === 'schedules' ? (
         <Schedules />
@@ -191,6 +191,6 @@ export function AdminSchedules() {
           )}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

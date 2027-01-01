@@ -13,8 +13,8 @@ import { formatFull, formatMonthYear, monthKey, parts, shiftMonth } from '../../
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { Line, unsure, UnsureNote, VoidAction } from './parts';
 import { amountOf, toPaise } from './rules';
 
@@ -56,7 +56,7 @@ function PayForm({ picked, month, year, today, done }: { picked: PayrollRow[]; m
       </Panel>
       {lines.map((l) => (
         <Panel key={l.row.employeeId} style={{ gap: 8 }}>
-          <Text variant="body" weight="bold" color={adminColors.ink}>
+          <Text variant="body" weight="bold" color={palette.ink}>
             {l.row.employeeName}
           </Text>
           <Muted>{[`Salary ${inr(l.row.salaryAmount ?? 0)}`, ...l.row.notices].join(' · ')}</Muted>
@@ -125,7 +125,7 @@ export function AdminPayroll() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="Payroll" subtitle={shown ? formatMonthYear(shown.year, shown.month) : null} />} onRefresh={paying ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Payroll" subtitle={shown ? formatMonthYear(shown.year, shown.month) : null} />} onRefresh={paying ? undefined : () => void list.refetch()}>
       {paying && shown && today ? (
         <PayForm picked={paying} month={shown.month} year={shown.year} today={today} done={close} />
       ) : shown && now ? (
@@ -168,6 +168,6 @@ export function AdminPayroll() {
           </QueryState>
         </>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }

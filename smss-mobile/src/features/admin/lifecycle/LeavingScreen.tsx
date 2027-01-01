@@ -9,16 +9,17 @@ import { Segmented } from '../../../components/Segmented';
 import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
+import { useIsAdmissionStaff } from '../../admission/access';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
-import { ListItem, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { ListItem, Toggle, useLookup, useServerToday } from '../people/parts';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { ReasonAction, StudentPicker } from './parts';
 import { longEnough } from './rules';
 
 function Record({ done }: { done: (message: string) => void }) {
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const [student, setStudent] = useState<FoundStudent | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [type, setType] = useState<'LEFT' | 'TRANSFERRED_OUT'>('LEFT');
@@ -26,6 +27,7 @@ function Record({ done }: { done: (message: string) => void }) {
   const [override, setOverride] = useState(false);
   const [why, setWhy] = useState('');
   const leavingDate = date ?? today;
+  const staff = useIsAdmissionStaff();
   const check = useLookup(['leaving-check', student?.studentId, leavingDate], () => api.checkLeaving(student!.studentId, leavingDate), !!student && !!leavingDate);
   const save = useAdminAction(() =>
     api.recordLeaving({ studentId: student!.studentId, type, leavingDate, reason: reason.trim(), confirm: true, ...(check.data?.requiresOverride ? { overrideDues: true, overrideReason: why.trim() } : {}) }),
@@ -59,7 +61,8 @@ function Record({ done }: { done: (message: string) => void }) {
                 ))}
                 {c.requiresOverride ? <Text variant="label">Unpaid dues up to the leaving date: {inr(c.outstanding)}. They stay owed.</Text> : null}
               </Panel>
-              {c.canRecord ? (
+              {c.requiresOverride && staff ? <ErrorLine error="Only a School Admin or a Principal can record a leaving with unpaid dues." /> : null}
+              {c.canRecord && !(c.requiresOverride && staff) ? (
                 <>
                   {c.requiresOverride ? (
                     <>
@@ -170,7 +173,7 @@ export function AdminLeaving() {
   const [tab, setTab] = useState<'record' | 'correct' | 'list'>('record');
   const [message, setMessage] = useState<string | null>(null);
   return (
-    <AdminScreen header={<PageHeader back title="Student Leaving" subtitle="Left or transferred out" />}>
+    <AppScreen header={<PageHeader back title="Student Leaving" subtitle="Left or transferred out" />}>
       <Segmented
         options={[
           { value: 'record', label: 'Record' },
@@ -184,11 +187,11 @@ export function AdminLeaving() {
         }}
       />
       {message ? (
-        <Text variant="label" color={adminColors.green}>
+        <Text variant="label" color={palette.green}>
           {message}
         </Text>
       ) : null}
       {tab === 'record' ? <Record done={setMessage} /> : tab === 'correct' ? <Correct done={setMessage} /> : <Leavers />}
-    </AdminScreen>
+    </AppScreen>
   );
 }

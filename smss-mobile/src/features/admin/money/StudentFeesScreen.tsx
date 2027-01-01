@@ -14,8 +14,8 @@ import { useIsOpen } from '../../lock/queries';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { CollectForm } from './CollectForm';
 import { Line, VoidAction } from './parts';
 import { Receipt } from './Receipt';
@@ -69,7 +69,7 @@ function FeeHeads({ studentId }: { studentId: string }) {
       <Heading>Fee structure</Heading>
       <QueryState loading={fees.isPending} error={fees.error} onRetry={() => void fees.refetch()}>
         <Panel style={{ gap: 10 }}>
-          <Text variant="body" color={adminColors.ink}>
+          <Text variant="body" color={palette.ink}>
             {f?.structureName ?? 'No fee structure assigned'}
           </Text>
           {f?.availableStructures.length ? (
@@ -107,7 +107,7 @@ function FeeHeads({ studentId }: { studentId: string }) {
         {(f?.concessions ?? []).map((c) => (
           <Panel key={c.concessionId} style={{ gap: 4 }}>
             <Line label={c.concessionName} value={c.concessionType === 'PERCENTAGE' ? `${c.value}%` : inr(c.value)} />
-            <LinkButton title="Remove" color={adminColors.red} disabled={drop.isPending} onPress={() => confirm('Remove this concession?', c.concessionName, 'Remove', () => drop.mutate(c))} />
+            <LinkButton title="Remove" color={palette.red} disabled={drop.isPending} onPress={() => confirm('Remove this concession?', c.concessionName, 'Remove', () => drop.mutate(c))} />
           </Panel>
         ))}
         <ErrorLine error={drop.error} />
@@ -151,7 +151,7 @@ export function AdminStudentFees({ studentId, name }: { studentId: string; name:
   };
 
   return (
-    <AdminScreen header={<PageHeader back title={collecting ? 'Collect Fee' : 'Fees'} subtitle={name} />} onRefresh={collecting ? undefined : reload}>
+    <AppScreen header={<PageHeader back title={collecting ? 'Collect Fee' : 'Fees'} subtitle={name} />} onRefresh={collecting ? undefined : reload}>
       {receipt ? (
         <Receipt receipt={receipt} onDone={() => setReceipt(null)} />
       ) : collecting && d ? (
@@ -173,8 +173,8 @@ export function AdminStudentFees({ studentId, name }: { studentId: string; name:
                 <Line label="Total due this year" value={inr(d.totalDue)} />
                 <Line label="Paid" value={inr(d.totalPaid)} />
                 <Line label="Outstanding" value={inr(d.outstanding)} strong />
-                {d.overdueAmount ? <Line label="Overdue" value={inr(d.overdueAmount)} color={adminColors.red} /> : null}
-                {d.outstandingEarlierYears ? <Line label="From earlier years" value={inr(d.outstandingEarlierYears)} color={adminColors.red} /> : null}
+                {d.overdueAmount ? <Line label="Overdue" value={inr(d.overdueAmount)} color={palette.red} /> : null}
+                {d.outstandingEarlierYears ? <Line label="From earlier years" value={inr(d.outstandingEarlierYears)} color={palette.red} /> : null}
               </Panel>
               <Button title="Collect fee" icon="credit-card" disabled={owing <= 0} onPress={() => setCollecting(true)} />
 
@@ -229,7 +229,7 @@ export function AdminStudentFees({ studentId, name }: { studentId: string; name:
           ) : null}
         </QueryState>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 

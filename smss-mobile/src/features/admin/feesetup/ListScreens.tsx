@@ -8,8 +8,8 @@ import { Segmented } from '../../../components/Segmented';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { ListItem, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { CODE, concessionValue, concessionValueError, rateError } from './rules';
 
 const codeError = (c: string) => (c && !CODE.test(c.trim()) ? 'Use only letters, numbers, hyphen and underscore' : null);
@@ -72,7 +72,7 @@ function Toggle({ what, name, active, run }: { what: string; name: string; activ
   return (
     <LinkButton
       title={active ? 'Deactivate' : 'Activate'}
-      color={active ? adminColors.red : undefined}
+      color={active ? palette.red : undefined}
       onPress={() => confirm(`${active ? 'Deactivate' : 'Activate'} ${what}?`, `"${name}" will be marked ${active ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, active ? 'Deactivate' : 'Activate', run)}
     />
   );
@@ -83,7 +83,7 @@ export function AdminConcessions() {
   const [editing, setEditing] = useState<api.Concession | 'new' | null>(null);
   const toggle = useAdminAction(api.toggleConcession);
   return (
-    <AdminScreen header={<PageHeader back title="Concessions" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Concessions" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {editing ? (
         <ConcessionForm item={editing === 'new' ? null : editing} done={() => setEditing(null)} />
       ) : (
@@ -101,7 +101,7 @@ export function AdminConcessions() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -110,7 +110,7 @@ export function AdminTaxTypes() {
   const [editing, setEditing] = useState<api.Tax | 'new' | null>(null);
   const toggle = useAdminAction((t: api.Tax) => api.setTaxActive(t.taxTypeId, !t.isActive));
   return (
-    <AdminScreen header={<PageHeader back title="Tax types" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Tax types" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {editing ? (
         <TaxForm item={editing === 'new' ? null : editing} done={() => setEditing(null)} />
       ) : (
@@ -128,6 +128,6 @@ export function AdminTaxTypes() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

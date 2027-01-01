@@ -10,7 +10,7 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { confirm, Panel } from '../ui';
+import { confirm, Panel } from '../../../components/look/ui';
 import { useSeed } from './parts';
 import { parseSkills, skillsProblem, termsProblem, termTotal, toTerms, type TermRow } from './rules';
 

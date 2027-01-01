@@ -11,8 +11,8 @@ import { formatFull } from '../../../lib/dates';
 import { useIsOpen } from '../../lock/queries';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { academicYearName, COPY_PARTS, defaultSource, plural, usageText } from './rules';
 
 const STATE = { CLOSED: 'Closed', CURRENT: 'Current', UPCOMING: 'Upcoming', PAST: 'Past', IN_SESSION: 'In session' } as const;
@@ -66,7 +66,7 @@ function CopyWizard({ target, years, done }: { target: api.Year; years: api.Year
         </Panel>
         {result.parts.map((p) => (
           <Panel key={p.part} style={{ gap: 4 }}>
-            <Text variant="body" weight="bold" color={adminColors.ink}>
+            <Text variant="body" weight="bold" color={palette.ink}>
               {p.label}: {p.created}
             </Text>
             {p.details.concat(p.notes).map((d) => (
@@ -188,7 +188,7 @@ export function AdminYears() {
     confirm(title, message, button, () => act.mutate({ id: y.academicYearId, action }));
   const list = [...(years.data ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate));
   return (
-    <AdminScreen header={<PageHeader back title="Academic years" />} onRefresh={() => void years.refetch()} refreshing={years.isRefetching}>
+    <AppScreen header={<PageHeader back title="Academic years" />} onRefresh={() => void years.refetch()} refreshing={years.isRefetching}>
       {panel?.kind === 'form' ? (
         <YearForm
           year={panel.year}
@@ -227,13 +227,13 @@ export function AdminYears() {
                     ) : !y.isCurrent ? (
                       <LinkButton
                         title="Close year"
-                        color={adminColors.red}
+                        color={palette.red}
                         onPress={() => run(y, 'close', 'Close academic year?', `"${y.yearName}": its classes, class teachers, timetable, attendance, homework, tests and new admissions can no longer be changed. Fees and reports stay, and you can reopen it.`, 'Close year')}
                       />
                     ) : null}
                     <LinkButton
                       title={active ? 'Deactivate' : 'Activate'}
-                      color={active ? adminColors.red : undefined}
+                      color={active ? palette.red : undefined}
                       onPress={() => run(y, 'toggle-status', `${active ? 'Deactivate' : 'Activate'} academic year?`, `"${y.yearName}" will be marked ${active ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, active ? 'Deactivate' : 'Activate')}
                     />
                   </View>
@@ -243,6 +243,6 @@ export function AdminYears() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

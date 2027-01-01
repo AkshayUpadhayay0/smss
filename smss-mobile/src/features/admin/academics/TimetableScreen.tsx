@@ -12,8 +12,8 @@ import { Text } from '../../../components/Text';
 import { formatTime } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, Toggle, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 
 const STATE = { ACTIVE: 'Active', DRAFT: 'Draft', ARCHIVED: 'Archived' };
 
@@ -139,7 +139,7 @@ function VersionActions({ version: v, onForm }: { version: TimetableVersion; onF
         <LinkButton title="Apply to other sections" onPress={() => onForm('apply')} />
         {v.state === 'DRAFT' ? <LinkButton title="Archive" onPress={() => archive.mutate(undefined)} /> : null}
         {v.state === 'ARCHIVED' && !v.everActive ? <LinkButton title="Restore" onPress={() => restore.mutate(undefined)} /> : null}
-        {v.canDelete && !v.isActive ? <LinkButton title="Delete" color={adminColors.red} onPress={() => confirm('Delete this draft?', `${v.timetableName} and its ${v.slotCount} slot(s).`, 'Delete', () => drop.mutate(undefined))} /> : null}
+        {v.canDelete && !v.isActive ? <LinkButton title="Delete" color={palette.red} onPress={() => confirm('Delete this draft?', `${v.timetableName} and its ${v.slotCount} slot(s).`, 'Delete', () => drop.mutate(undefined))} /> : null}
       </View>
       <ErrorLine error={check.error ?? activate.error ?? archive.error ?? restore.error ?? drop.error} />
       {c ? (
@@ -182,7 +182,7 @@ export function AdminTimetable() {
   const shownDay = g?.days.find((d) => d.dayOfWeek === day) ?? g?.days[0];
 
   return (
-    <AdminScreen header={<PageHeader back title="Timetable" subtitle={section ? `${section.className} ${section.sectionName}` : 'Each section’s week'} />}>
+    <AppScreen header={<PageHeader back title="Timetable" subtitle={section ? `${section.className} ${section.sectionName}` : 'Each section’s week'} />}>
       {form && current && form.kind === 'slot' ? (
         <SlotForm slot={form.slot} timetableId={current.timetableId} sectionId={sectionId!} yearId={year!} done={close} />
       ) : form && form.kind === 'apply' && current ? (
@@ -251,7 +251,7 @@ export function AdminTimetable() {
                     const e = cell?.entry;
                     return (
                       <Panel key={p.periodId} style={{ gap: 4 }}>
-                        <Text variant="body" weight="bold" color={adminColors.ink}>
+                        <Text variant="body" weight="bold" color={palette.ink}>
                           {p.periodNumber}. {e ? e.subjectName : 'Free'}
                         </Text>
                         <Muted>{[time, e ? e.employeeName || 'No teacher yet' : null, e?.roomNo ? `Room ${e.roomNo}` : null].filter(Boolean).join(' · ')}</Muted>
@@ -275,6 +275,6 @@ export function AdminTimetable() {
           )}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

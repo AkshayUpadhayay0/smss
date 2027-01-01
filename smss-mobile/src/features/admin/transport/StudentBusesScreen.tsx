@@ -5,7 +5,7 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Toggle, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 
 /** The server saves at most this many students at a time. */
 const MAX_PER_SAVE = 500;
@@ -29,7 +29,7 @@ export function AdminStudentBuses() {
   };
 
   return (
-    <AdminScreen header={<PageHeader back title="Student Buses" subtitle={d?.academicYearName ?? null} />} onRefresh={() => void data.refetch()}>
+    <AppScreen header={<PageHeader back title="Student Buses" subtitle={d?.academicYearName ?? null} />} onRefresh={() => void data.refetch()}>
       <QueryState loading={data.isPending} error={d ? null : data.error} onRetry={() => void data.refetch()}>
         {d?.withoutBus ? <ErrorLine error={`${d.withoutBus} student(s) have no bus yet.`} /> : null}
         <Select label="Area" value={area} onChange={filter(setArea)} options={[{ value: 0, label: 'All areas' }, ...areas.map(([value, label]) => ({ value, label }))]} />
@@ -79,6 +79,6 @@ export function AdminStudentBuses() {
           </Panel>
         ))}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

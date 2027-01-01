@@ -13,15 +13,15 @@ import { useIsOpen } from '../lock/queries';
 import type { FeatureCode } from '../lock/rules';
 import { adminView, headTiles, type AdminCard, type CardTone } from './derive';
 import { useSchoolAdminDashboard, useWhatsAppUsage } from './queries';
-import { adminColors } from './theme';
-import { AdminScreen, Panel } from './ui';
+import { palette } from '../../components/look/theme';
+import { AppScreen, Panel } from '../../components/look/ui';
 
 const TONE: Record<CardTone, string> = {
-  primary: adminColors.violet,
-  success: adminColors.green,
-  danger: adminColors.red,
-  warning: adminColors.amber,
-  info: adminColors.blue,
+  primary: palette.violet,
+  success: palette.green,
+  danger: palette.red,
+  warning: palette.amber,
+  info: palette.blue,
 };
 
 const PROFILE = '/(admin)/school-profile' as Href;
@@ -29,26 +29,26 @@ const tabRoute = (tab: string) => `/(admin)/(tabs)/${tab}` as Href;
 
 // Shortcuts appear only for screens the app has.
 const MODULES: { label: string; icon: IconName; color: string; to: Href; feature?: FeatureCode }[] = [
-  { label: 'Students', icon: 'users', color: adminColors.pink, to: tabRoute('students'), feature: 'STUDENTS' },
-  { label: 'Fees', icon: 'credit-card', color: adminColors.green, to: tabRoute('fees'), feature: 'FEES' },
-  { label: 'Employees', icon: 'user', color: adminColors.blue, to: tabRoute('staff'), feature: 'EMPLOYEES' },
-  { label: 'Timetable', icon: 'grid', color: adminColors.blue, to: '/(admin)/timetable' as Href, feature: 'TIMETABLE' },
-  { label: 'Tests', icon: 'edit', color: adminColors.pink, to: '/(admin)/tests' as Href, feature: 'ASSESSMENTS' },
-  { label: 'Examinations', icon: 'award', color: adminColors.violet, to: '/(admin)/examinations' as Href, feature: 'EXAMINATIONS' },
-  { label: 'Transport', icon: 'truck', color: adminColors.orange, to: '/(admin)/transport' as Href, feature: 'TRANSPORT' },
-  { label: 'Inventory', icon: 'package', color: adminColors.blue, to: '/(admin)/inventory' as Href, feature: 'INVENTORY' },
-  { label: 'Finance', icon: 'trending-up', color: adminColors.green, to: '/(admin)/finance' as Href, feature: 'FINANCE' },
-  { label: 'Mark Attendance', icon: 'check-square', color: adminColors.green, to: '/(admin)/attendance' as Href, feature: 'ATTENDANCE' },
-  { label: 'Attendance Report', icon: 'bar-chart-2', color: adminColors.violet, to: '/(admin)/attendance-report' as Href, feature: 'ATTENDANCE' },
-  { label: 'Leave Requests', icon: 'calendar', color: adminColors.amber, to: '/(admin)/leaves' as Href, feature: 'LEAVE' },
-  { label: 'Homework', icon: 'book-open', color: adminColors.violet, to: '/(admin)/homework' as Href, feature: 'HOMEWORK' },
-  { label: 'Notices', icon: 'send', color: adminColors.pink, to: '/(admin)/notices' as Href, feature: 'NOTICES' },
-  { label: 'My Notices', icon: 'bell', color: adminColors.violet, to: '/(admin)/my-notices' as Href, feature: 'NOTICES' },
-  { label: 'Calendar', icon: 'calendar', color: adminColors.orange, to: '/(admin)/calendar' as Href, feature: 'CALENDAR' },
-  { label: 'Live Dashboard', icon: 'map-pin', color: adminColors.red, to: '/(admin)/live' as Href, feature: 'LIVE_TRACKING' },
-  { label: 'School Setup', icon: 'settings', color: adminColors.violet, to: '/(admin)/school-setup' as Href },
-  { label: 'Fee Setup', icon: 'sliders', color: adminColors.green, to: '/(admin)/fee-setup' as Href, feature: 'FEE_SETUP' },
-  { label: 'School Profile', icon: 'home', color: adminColors.violet, to: PROFILE },
+  { label: 'Students', icon: 'users', color: palette.pink, to: tabRoute('students'), feature: 'STUDENTS' },
+  { label: 'Fees', icon: 'credit-card', color: palette.green, to: tabRoute('fees'), feature: 'FEES' },
+  { label: 'Employees', icon: 'user', color: palette.blue, to: tabRoute('staff'), feature: 'EMPLOYEES' },
+  { label: 'Timetable', icon: 'grid', color: palette.blue, to: '/(admin)/timetable' as Href, feature: 'TIMETABLE' },
+  { label: 'Tests', icon: 'edit', color: palette.pink, to: '/(admin)/tests' as Href, feature: 'ASSESSMENTS' },
+  { label: 'Examinations', icon: 'award', color: palette.violet, to: '/(admin)/examinations' as Href, feature: 'EXAMINATIONS' },
+  { label: 'Transport', icon: 'truck', color: palette.orange, to: '/(admin)/transport' as Href, feature: 'TRANSPORT' },
+  { label: 'Inventory', icon: 'package', color: palette.blue, to: '/(admin)/inventory' as Href, feature: 'INVENTORY' },
+  { label: 'Finance', icon: 'trending-up', color: palette.green, to: '/(admin)/finance' as Href, feature: 'FINANCE' },
+  { label: 'Mark Attendance', icon: 'check-square', color: palette.green, to: '/(admin)/attendance' as Href, feature: 'ATTENDANCE' },
+  { label: 'Attendance Report', icon: 'bar-chart-2', color: palette.violet, to: '/(admin)/attendance-report' as Href, feature: 'ATTENDANCE' },
+  { label: 'Leave Requests', icon: 'calendar', color: palette.amber, to: '/(admin)/leaves' as Href, feature: 'LEAVE' },
+  { label: 'Homework', icon: 'book-open', color: palette.violet, to: '/(admin)/homework' as Href, feature: 'HOMEWORK' },
+  { label: 'Notices', icon: 'send', color: palette.pink, to: '/(admin)/notices' as Href, feature: 'NOTICES' },
+  { label: 'My Notices', icon: 'bell', color: palette.violet, to: '/(admin)/my-notices' as Href, feature: 'NOTICES' },
+  { label: 'Calendar', icon: 'calendar', color: palette.orange, to: '/(admin)/calendar' as Href, feature: 'CALENDAR' },
+  { label: 'Live Dashboard', icon: 'map-pin', color: palette.red, to: '/(admin)/live' as Href, feature: 'LIVE_TRACKING' },
+  { label: 'School Setup', icon: 'settings', color: palette.violet, to: '/(admin)/school-setup' as Href },
+  { label: 'Fee Setup', icon: 'sliders', color: palette.green, to: '/(admin)/fee-setup' as Href, feature: 'FEE_SETUP' },
+  { label: 'School Profile', icon: 'home', color: palette.violet, to: PROFILE },
 ];
 
 function Bell() {
@@ -56,10 +56,10 @@ function Bell() {
   const unread = useQuery({ queryKey: ['admin', 'unread'], queryFn: getUnreadCount }).data?.count ?? 0;
   return (
     <Pressable onPress={() => router.push('/(admin)/my-notices' as Href)} accessibilityRole="button" accessibilityLabel={unread ? `My notices, ${unread} unread` : 'My notices'} style={styles.bell}>
-      <Icon name="bell" size={22} color={adminColors.onHeader} />
+      <Icon name="bell" size={22} color={palette.onHeader} />
       {unread ? (
         <View style={styles.badge}>
-          <Text variant="tab" color={adminColors.onHeader}>
+          <Text variant="tab" color={palette.onHeader}>
             {unread > 9 ? '9+' : unread}
           </Text>
         </View>
@@ -77,16 +77,16 @@ function Header({ year }: { year: string | null }) {
     <View style={styles.header}>
       <View style={styles.headerRow}>
         <Pressable onPress={() => router.push(PROFILE)} accessibilityRole="button" accessibilityLabel="School profile" style={styles.logo}>
-          <Text weight="bold" color={adminColors.primary}>
+          <Text weight="bold" color={palette.primary}>
             {initials(user?.schoolName)}
           </Text>
           {logo ? <Image source={{ uri: logo }} style={styles.logoImage} resizeMode="contain" /> : null}
         </Pressable>
         <View style={styles.flex}>
-          <Text variant="heading" color={adminColors.onHeader} numberOfLines={2} accessibilityRole="header">
+          <Text variant="heading" color={palette.onHeader} numberOfLines={2} accessibilityRole="header">
             {user?.schoolName ?? 'Your school'}
           </Text>
-          <Text variant="small" color={adminColors.onHeader}>
+          <Text variant="small" color={palette.onHeader}>
             {['School Admin', user?.schoolCode].filter(Boolean).join(' · ')}
           </Text>
         </View>
@@ -94,7 +94,7 @@ function Header({ year }: { year: string | null }) {
       </View>
       {year ? (
         <View style={styles.year}>
-          <Text variant="label" color={adminColors.onHeader}>
+          <Text variant="label" color={palette.onHeader}>
             Academic Year {year}
           </Text>
         </View>
@@ -106,13 +106,13 @@ function Header({ year }: { year: string | null }) {
 function Figure({ card }: { card: AdminCard }) {
   return (
     <Panel style={[styles.figure, { borderLeftColor: TONE[card.tone] }]} accessible accessibilityLabel={`${card.label}: ${card.value}. ${card.note}`}>
-      <Text variant="small" color={adminColors.muted}>
+      <Text variant="small" color={palette.muted}>
         {card.label}
       </Text>
-      <Text variant={card.muted ? 'label' : 'title'} color={card.muted ? adminColors.muted : adminColors.ink}>
+      <Text variant={card.muted ? 'label' : 'title'} color={card.muted ? palette.muted : palette.ink}>
         {card.value}
       </Text>
-      <Text variant="small" color={adminColors.muted}>
+      <Text variant="small" color={palette.muted}>
         {card.note}
       </Text>
     </Panel>
@@ -126,29 +126,29 @@ function WhatsApp() {
   if (usage.isPending) return null;
   return (
     <Panel style={styles.whatsApp}>
-      <Text variant="body" weight="bold" color={adminColors.ink} accessibilityRole="header">
+      <Text variant="body" weight="bold" color={palette.ink} accessibilityRole="header">
         WhatsApp messages this month
       </Text>
       {u ? (
         <>
           {([['Sent', u.thisMonth.sent], ['Failed', u.thisMonth.failed]] as const).map(([label, count]) => (
             <View key={label} style={styles.line} accessible accessibilityLabel={`${label}: ${count}`}>
-              <Text variant="small" color={adminColors.muted}>
+              <Text variant="small" color={palette.muted}>
                 {label}
               </Text>
-              <Text variant="label" color={adminColors.ink}>
+              <Text variant="label" color={palette.ink}>
                 {count}
               </Text>
             </View>
           ))}
           {!u.sendingEnabled ? (
-            <Text variant="small" color={adminColors.muted}>
+            <Text variant="small" color={palette.muted}>
               WhatsApp sending is switched off.
             </Text>
           ) : null}
         </>
       ) : (
-        <Text variant="small" color={adminColors.muted}>
+        <Text variant="small" color={palette.muted}>
           The message counts could not be loaded.
         </Text>
       )}
@@ -170,7 +170,7 @@ export function AdminHome() {
   };
 
   return (
-    <AdminScreen header={<Header year={d?.session?.name ?? null} />} onRefresh={refresh} refreshing={dashboard.isRefetching}>
+    <AppScreen header={<Header year={d?.session?.name ?? null} />} onRefresh={refresh} refreshing={dashboard.isRefetching}>
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={4}>
         {d && view ? (
           <>
@@ -187,11 +187,11 @@ export function AdminHome() {
             <View style={styles.tiles}>
               {headTiles(d, open).map((t) => {
                 const tile = (
-                  <Panel style={[styles.tile, { borderLeftColor: adminColors[t.color] }]}>
-                    <Text variant="heading" weight="bold" color={adminColors.ink}>
+                  <Panel style={[styles.tile, { borderLeftColor: palette[t.color] }]}>
+                    <Text variant="heading" weight="bold" color={palette.ink}>
                       {t.value}
                     </Text>
-                    <Text variant="tab" color={adminColors.muted}>
+                    <Text variant="tab" color={palette.muted}>
                       {t.label}
                     </Text>
                   </Panel>
@@ -212,16 +212,16 @@ export function AdminHome() {
       </QueryState>
 
       {/* the modules do not depend on the figures: they stay usable when the dashboard cannot be read */}
-      <Text variant="heading" weight="bold" color={adminColors.ink} accessibilityRole="header">
+      <Text variant="heading" weight="bold" color={palette.ink} accessibilityRole="header">
         All modules
       </Text>
       <Panel style={styles.grid}>
         {MODULES.filter((m) => !m.feature || open(m.feature)).map((m) => (
           <Pressable key={m.label} style={styles.module} accessibilityRole="button" accessibilityLabel={m.label} onPress={() => router.push(m.to)}>
             <View style={[styles.moduleIcon, { backgroundColor: m.color }]}>
-              <Icon name={m.icon} size={24} color={adminColors.onHeader} />
+              <Icon name={m.icon} size={24} color={palette.onHeader} />
             </View>
-            <Text variant="tab" color={adminColors.ink} style={styles.moduleLabel}>
+            <Text variant="tab" color={palette.ink} style={styles.moduleLabel}>
               {m.label}
             </Text>
           </Pressable>
@@ -235,14 +235,14 @@ export function AdminHome() {
         </>
       ) : null}
       <WhatsApp />
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 function Section({ title, cards }: { title: string; cards: AdminCard[] }) {
   return (
     <>
-      <Text variant="heading" weight="bold" color={adminColors.ink} accessibilityRole="header">
+      <Text variant="heading" weight="bold" color={palette.ink} accessibilityRole="header">
         {title}
       </Text>
       {cards.map((c) => (
@@ -255,12 +255,12 @@ function Section({ title, cards }: { title: string; cards: AdminCard[] }) {
 const styles = StyleSheet.create({
   header: { gap: 14 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 50, height: 50, borderRadius: 17, backgroundColor: adminColors.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  bell: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 14, backgroundColor: adminColors.onHeaderTint, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: adminColors.red, alignItems: 'center', justifyContent: 'center' },
-  logoImage: { ...StyleSheet.absoluteFill, backgroundColor: adminColors.surface },
+  logo: { width: 50, height: 50, borderRadius: 17, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  bell: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 14, backgroundColor: palette.onHeaderTint, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center' },
+  logoImage: { ...StyleSheet.absoluteFill, backgroundColor: palette.surface },
   flex: { flex: 1, gap: 3 },
-  year: { alignSelf: 'flex-start', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 14, backgroundColor: adminColors.onHeaderTint },
+  year: { alignSelf: 'flex-start', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 14, backgroundColor: palette.onHeaderTint },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, rowGap: 10 },
   cell: { width: '50%', paddingHorizontal: 5 },
   tile: { flex: 1, borderLeftWidth: 5, gap: 3, paddingVertical: 13 },
@@ -270,5 +270,5 @@ const styles = StyleSheet.create({
   moduleLabel: { textAlign: 'center' },
   figure: { borderLeftWidth: 5, gap: 2 },
   whatsApp: { gap: 4 },
-  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: adminColors.divider },
+  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.divider },
 });

@@ -6,7 +6,7 @@ import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, Muted, TimeField, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { Heading, Toggle } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useUnsaved } from './parts';
 import { notificationError, PARENT_PUSH_SETTINGS, toNotificationForm, toNotificationRequest, type NotificationForm } from './rules';
 
@@ -91,7 +91,7 @@ export function AdminNotificationSettings() {
   const [saved, setSaved] = useState(false);
   const { onBack } = useUnsaved(dirty);
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="Notifications" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="Notifications" />}>
       <QueryState loading={seed.isPending} error={seed.error} onRetry={() => void seed.refetch()}>
         {seed.data ? (
           <Editor
@@ -106,6 +106,6 @@ export function AdminNotificationSettings() {
           />
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -8,8 +8,8 @@ import { Select } from '../../../components/Select';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { ListItem, Toggle, useLookup, useSchoolId } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 
 const APPLIES: Record<api.AppliesTo, string> = { STUDENT: 'Student', EMPLOYEE: 'Employee', BOTH: 'Both' };
 
@@ -39,7 +39,7 @@ export function AdminDocumentTypes() {
   const [editing, setEditing] = useState<api.DocumentType | 'new' | null>(null);
   const toggle = useAdminAction((id: number) => api.toggleDocumentType(schoolId, id));
   return (
-    <AdminScreen header={<PageHeader back title="Document types" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Document types" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {editing ? (
         <Form schoolId={schoolId} item={editing === 'new' ? null : editing} done={() => setEditing(null)} />
       ) : (
@@ -60,7 +60,7 @@ export function AdminDocumentTypes() {
                   />
                   <LinkButton
                     title={d.isActive ? 'Deactivate' : 'Activate'}
-                    color={d.isActive ? adminColors.red : undefined}
+                    color={d.isActive ? palette.red : undefined}
                     onPress={() => confirm(`${d.isActive ? 'Deactivate' : 'Activate'} document type?`, `"${d.documentName}" will be marked ${d.isActive ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, d.isActive ? 'Deactivate' : 'Activate', () => toggle.mutate(d.documentTypeId))}
                   />
                 </View>
@@ -68,6 +68,6 @@ export function AdminDocumentTypes() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -11,8 +11,8 @@ import { Text } from '../../../components/Text';
 import { openAttendanceReportPdf } from '../../../lib/attachments';
 import { formatMonthYear, monthKey, parts, shiftMonth } from '../../../lib/dates';
 import { useSchoolAdminDashboard } from '../queries';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { ErrorLine, LinkButton, Muted } from './parts';
 
 export function AdminAttendanceReport() {
@@ -50,14 +50,14 @@ export function AdminAttendanceReport() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="Attendance Report" subtitle="Month by month" />} onRefresh={() => void report.refetch()}>
+    <AppScreen header={<PageHeader back title="Attendance Report" subtitle="Month by month" />} onRefresh={() => void report.refetch()}>
       <QueryState loading={options.isPending} error={o ? null : options.error} onRetry={() => void options.refetch()}>
         <Select label="Class and section" value={sectionId} onChange={setPicked} emptyText="No sections yet." options={(o?.sections ?? []).map((s) => ({ value: s.sectionId, label: `${s.className} · ${s.sectionName}` }))} />
         {shown && sectionId !== null ? (
           <>
             <View style={styles.months}>
               <LinkButton title="‹ Previous" disabled={!min || monthKey(shown.year, shown.month) <= monthKey(min.year, min.month)} onPress={() => setMonth(shiftMonth(shown.year, shown.month, -1))} />
-              <Text variant="body" weight="bold" color={adminColors.ink}>
+              <Text variant="body" weight="bold" color={palette.ink}>
                 {formatMonthYear(shown.year, shown.month)}
               </Text>
               <LinkButton title="Next ›" disabled={!end || monthKey(shown.year, shown.month) >= monthKey(end.year, end.month)} onPress={() => setMonth(shiftMonth(shown.year, shown.month, 1))} />
@@ -66,7 +66,7 @@ export function AdminAttendanceReport() {
               {r ? (
                 <>
                   <Panel style={{ gap: 4 }}>
-                    <Text variant="title" color={adminColors.ink}>
+                    <Text variant="title" color={palette.ink}>
                       {r.summary.averagePercentage === null ? 'Not marked' : `${r.summary.averagePercentage}%`}
                     </Text>
                     <Muted>Average attendance</Muted>
@@ -77,14 +77,14 @@ export function AdminAttendanceReport() {
                   {r.students.map((s) => (
                     <Panel key={s.studentId} style={styles.student}>
                       <View style={{ flex: 1 }}>
-                        <Text variant="body" weight="semibold" color={adminColors.ink}>
+                        <Text variant="body" weight="semibold" color={palette.ink}>
                           {s.fullName}
                         </Text>
                         <Muted>
                           {s.presentDays} present · {s.absentDays} absent{s.rollNumber ? ` · Roll ${s.rollNumber}` : ''}
                         </Muted>
                       </View>
-                      <Text variant="body" weight="bold" color={s.belowThreshold ? adminColors.red : adminColors.ink}>
+                      <Text variant="body" weight="bold" color={s.belowThreshold ? palette.red : palette.ink}>
                         {s.percentage === null ? '—' : `${s.percentage}%`}
                       </Text>
                     </Panel>
@@ -97,7 +97,7 @@ export function AdminAttendanceReport() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 

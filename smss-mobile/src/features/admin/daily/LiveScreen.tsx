@@ -9,8 +9,8 @@ import { Text } from '../../../components/Text';
 import { MAP_CONFIG } from '../../../config/map';
 import { buildUpdateScript } from '../../student/bus/busView';
 import { buildMapPage } from '../../student/bus/mapPage';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { Muted } from './parts';
 import { ageText } from './rules';
 
@@ -62,7 +62,7 @@ export function AdminLive() {
   const c = board.data?.counts;
 
   return (
-    <AdminScreen header={<PageHeader back title="Live Dashboard" subtitle={c ? `${c.live} live · ${c.stale} last known · ${c.offline} offline` : 'Vehicles on duty'} />} onRefresh={() => void board.refetch()}>
+    <AppScreen header={<PageHeader back title="Live Dashboard" subtitle={c ? `${c.live} live · ${c.stale} last known · ${c.offline} offline` : 'Vehicles on duty'} />} onRefresh={() => void board.refetch()}>
       <QueryState loading={board.isPending} error={board.data ? null : board.error} onRetry={() => void board.refetch()} empty={board.data && items.length === 0 ? { title: 'No vehicle is on duty', icon: 'truck' } : null}>
         <View style={styles.map} accessible accessibilityLabel="Map of the school vehicles on duty">
           <WebView
@@ -81,7 +81,7 @@ export function AdminLive() {
         {board.error ? <Muted>The positions could not be updated. Showing the last ones received.</Muted> : null}
         {items.map((d) => (
           <Panel key={d.driverId} style={{ gap: 4 }}>
-            <Text variant="body" weight="bold" color={adminColors.ink}>
+            <Text variant="body" weight="bold" color={palette.ink}>
               {d.vehicleLabel} · {d.driverName}
             </Text>
             <Muted>
@@ -94,8 +94,8 @@ export function AdminLive() {
           </Panel>
         ))}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
-const styles = StyleSheet.create({ map: { height: 320, borderRadius: 20, overflow: 'hidden', backgroundColor: adminColors.divider } });
+const styles = StyleSheet.create({ map: { height: 320, borderRadius: 20, overflow: 'hidden', backgroundColor: palette.divider } });

@@ -9,8 +9,8 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
-import { adminColors } from '../theme';
-import { confirm, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { confirm, Panel } from '../../../components/look/ui';
 import { Heading, OpenFile, useLookup } from './parts';
 
 /** Choose a type and a file, then upload. Shared by students, applications and employees. */
@@ -59,7 +59,7 @@ export function StudentDocumentsSection({ studentId }: { studentId: string }) {
       <QueryState loading={docs.isPending} error={docs.error} onRetry={() => void docs.refetch()}>
         {(d?.required ?? []).map((r) => (
           <Panel key={r.documentTypeId} style={{ gap: 4 }}>
-            <Text variant="body" weight="semibold" color={adminColors.ink}>
+            <Text variant="body" weight="semibold" color={palette.ink}>
               {r.documentTypeName}
             </Text>
             <Muted>{r.status === 'PENDING' ? 'Not submitted' : r.status === 'WAIVED' ? 'Waived' : 'Submitted'}</Muted>
@@ -87,14 +87,14 @@ export function StudentDocumentsSection({ studentId }: { studentId: string }) {
           .filter((x) => !x.voided)
           .map((x) => (
             <Panel key={x.studentDocumentId} style={{ gap: 4 }}>
-              <Text variant="body" weight="semibold" color={adminColors.ink}>
+              <Text variant="body" weight="semibold" color={palette.ink}>
                 {x.documentTypeName}
               </Text>
               <Muted>{x.fileName ?? `Waived: ${x.waiverReason ?? ''}`}</Muted>
               <View style={{ flexDirection: 'row', gap: 20 }}>
                 {x.fileName ? <OpenFile title="Open" path={people.studentDocumentPath(studentId, x.studentDocumentId)} fileName={x.fileName} /> : null}
                 {d?.canManage ? (
-                  <LinkButton title="Remove" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.documentTypeName, 'Remove', () => remove.mutate(x.studentDocumentId))} />
+                  <LinkButton title="Remove" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.documentTypeName, 'Remove', () => remove.mutate(x.studentDocumentId))} />
                 ) : null}
               </View>
             </Panel>
@@ -119,14 +119,14 @@ export function AdmissionDocumentsSection({ schoolId, admissionId, locked }: { s
         {(docs.data ?? []).length === 0 ? <Muted>No documents.</Muted> : null}
         {(docs.data ?? []).map((x) => (
           <Panel key={x.applicationDocumentId} style={{ gap: 4 }}>
-            <Text variant="body" weight="semibold" color={adminColors.ink}>
+            <Text variant="body" weight="semibold" color={palette.ink}>
               {x.documentTypeName}
             </Text>
             <Muted>{x.fileName}</Muted>
             <View style={{ flexDirection: 'row', gap: 20 }}>
               <OpenFile title="Open" path={people.admissionDocumentPath(schoolId, admissionId, x.applicationDocumentId)} fileName={x.fileName} />
               {locked ? null : (
-                <LinkButton title="Remove" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.fileName, 'Remove', () => remove.mutate(x.applicationDocumentId))} />
+                <LinkButton title="Remove" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.fileName, 'Remove', () => remove.mutate(x.applicationDocumentId))} />
               )}
             </View>
           </Panel>
@@ -151,13 +151,13 @@ export function EmployeeDocumentsSection({ employeeId }: { employeeId: string })
         {(docs.data ?? []).length === 0 ? <Muted>No documents.</Muted> : null}
         {(docs.data ?? []).map((x) => (
           <Panel key={x.employeeDocumentId} style={{ gap: 4 }}>
-            <Text variant="body" weight="semibold" color={adminColors.ink}>
+            <Text variant="body" weight="semibold" color={palette.ink}>
               {x.documentTypeName}
             </Text>
             <Muted>{x.fileName}</Muted>
             <View style={{ flexDirection: 'row', gap: 20 }}>
               <OpenFile title="Open" path={people.employeeDocumentPath(employeeId, x.employeeDocumentId)} fileName={x.fileName} />
-              <LinkButton title="Remove" color={adminColors.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.fileName, 'Remove', () => remove.mutate(x.employeeDocumentId))} />
+              <LinkButton title="Remove" color={palette.red} disabled={remove.isPending} onPress={() => confirm('Remove this document?', x.fileName, 'Remove', () => remove.mutate(x.employeeDocumentId))} />
             </View>
           </Panel>
         ))}

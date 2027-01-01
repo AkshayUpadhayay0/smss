@@ -5,9 +5,8 @@ import { adminView, headTiles } from '../src/features/admin/derive';
 import { createDutyStore } from '../src/features/driver/dutyStore';
 import { dutyActions, type DutyView } from '../src/features/driver/dutyView';
 import { pauseSharing, resumePausedSharing, type LockPauseDeps } from '../src/features/driver/lockPause';
-import { childTabs } from '../src/features/family/rules';
 import { featureKeys, onLockRefusal, refreshLocksThenFocus } from '../src/features/lock/refresh';
-import { allLocked, FAMILY_TABS, openIn, STUDENT_HOME_FEATURES, STUDENT_TABS, tabHref, TEACHER_HOME_FEATURES, TEACHER_TABS } from '../src/features/lock/rules';
+import { allLocked, CHILD_BOTTOM_TABS, FAMILY_TABS, openIn, STUDENT_HOME_FEATURES, STUDENT_TABS, tabHref, TEACHER_HOME_FEATURES, TEACHER_TABS } from '../src/features/lock/rules';
 
 const allShut = openIn([]);
 // no garbage-collection timers: they would keep the test worker alive
@@ -22,14 +21,13 @@ describe('every module locked', () => {
     expect(allLocked(allShut, STUDENT_HOME_FEATURES)).toBe(true);
   });
 
-  it('a parent keeps Family and Account, and a child keeps Profile and Receipts', () => {
+  it('a parent keeps Family and Account, and only Home in a child\'s tab bar', () => {
     expect(shown(FAMILY_TABS, allShut)).toEqual([]);
-    expect(childTabs([])).toEqual([{ value: 'profile', label: 'Profile' }, { value: 'fees', label: 'Receipts' }]);
+    expect(shown(CHILD_BOTTOM_TABS, allShut)).toEqual([]);
   });
 
-  it('the fee tab is called Fees while Fees is open, and every tab shows when the list is not known', () => {
-    expect(childTabs(['FEES']).find((t) => t.value === 'fees')?.label).toBe('Fees');
-    expect(childTabs(undefined)).toHaveLength(8);
+  it('every tab shows when the list is not known', () => {
+    expect(shown(CHILD_BOTTOM_TABS, openIn(undefined))).toHaveLength(4);
     expect(shown(TEACHER_TABS, openIn(undefined))).toHaveLength(4);
     expect(allLocked(openIn(['LEAVE']), TEACHER_HOME_FEATURES)).toBe(false);
   });

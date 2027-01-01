@@ -6,7 +6,7 @@ import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { Heading, Toggle, useLookup } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useUnsaved, useYearPick, YearSelect } from './parts';
 import { flip, plural, toSubjectDraft, toSubjectRequest, type SubjectDraft } from './rules';
 
@@ -121,7 +121,7 @@ export function AdminClassSubjects() {
       go();
     });
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="Class subjects" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="Class subjects" />}>
       <YearSelect pick={{ ...pick, pick: (id) => change(() => pick.pick(id)) }} />
       <Select label="Class" value={classId ?? null} options={(offered.data ?? []).map((c) => ({ value: c.classId, label: c.className }))} onChange={(id) => change(() => setPicked(id))} emptyText="No class is offered in this year." />
       {classId === undefined ? null : (
@@ -140,6 +140,6 @@ export function AdminClassSubjects() {
           ) : null}
         </QueryState>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

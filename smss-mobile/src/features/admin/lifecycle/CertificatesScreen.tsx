@@ -14,9 +14,9 @@ import { openFile } from '../../../lib/attachments';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
-import { Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { Toggle, useLookup, useServerToday } from '../people/parts';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { ReasonAction, StudentPicker } from './parts';
 import { longEnough } from './rules';
 
@@ -32,7 +32,7 @@ const EXTRAS = [
 ] as const;
 
 function Issue({ done }: { done: (c: Certificate) => void }) {
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const [student, setStudent] = useState<FoundStudent | null>(null);
   const [override, setOverride] = useState(false);
   const [why, setWhy] = useState('');
@@ -165,7 +165,7 @@ function Row({ c }: { c: Certificate }) {
   }
   return (
     <Panel style={{ gap: 4 }}>
-      <Text variant="body" weight="bold" color={adminColors.ink}>
+      <Text variant="body" weight="bold" color={palette.ink}>
         {c.studentName}
       </Text>
       <Muted>
@@ -176,7 +176,7 @@ function Row({ c }: { c: Certificate }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
           <LinkButton title="Open PDF" onPress={() => void open(false)} />
           <LinkButton title="Duplicate copy" onPress={() => confirm('Print a duplicate?', 'It is marked as a duplicate and recorded.', 'Duplicate', () => void open(true))} />
-          <LinkButton title={voiding ? 'Keep it' : 'Void'} color={adminColors.red} onPress={() => setVoiding(!voiding)} />
+          <LinkButton title={voiding ? 'Keep it' : 'Void'} color={palette.red} onPress={() => setVoiding(!voiding)} />
         </View>
       ) : null}
       {voiding && c.status === 'ISSUED' ? <ReasonAction label="Reason for voiding" button="Void this certificate" busy={drop.isPending} error={drop.error} onRun={(r) => drop.mutate(r)} /> : null}
@@ -191,7 +191,7 @@ export function AdminCertificates() {
   const [status, setStatus] = useState('');
   const list = useLookup(['certificates', status], () => api.getCertificates(status || undefined), tab === 'list');
   return (
-    <AdminScreen header={<PageHeader back title="Transfer Certificates" subtitle="Issue, print and void" />}>
+    <AppScreen header={<PageHeader back title="Transfer Certificates" subtitle="Issue, print and void" />}>
       <Segmented
         options={[
           { value: 'issue', label: 'Issue' },
@@ -204,7 +204,7 @@ export function AdminCertificates() {
         }}
       />
       {message ? (
-        <Text variant="label" color={adminColors.green}>
+        <Text variant="label" color={palette.green}>
           {message}
         </Text>
       ) : null}
@@ -235,6 +235,6 @@ export function AdminCertificates() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

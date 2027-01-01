@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button';
 import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, Toggle, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { useYearPick, YearSelect } from './parts';
 import { plural } from './rules';
 
@@ -30,7 +30,7 @@ export function AdminImportMasters() {
   const run = useAdminAction(() => api.importMasters({ ...picked, academicYearId: picked.classes.length ? pick.year!.academicYearId : null }));
   const r = run.data;
   return (
-    <AdminScreen header={<PageHeader back title="Import masters" subtitle="Pick what your school uses" />}>
+    <AppScreen header={<PageHeader back title="Import masters" subtitle="Pick what your school uses" />}>
       {r ? (
         <Panel style={{ gap: 4 }}>
           <Heading>{r.totalCreated ? 'Import complete' : 'Nothing new to add'}</Heading>
@@ -86,6 +86,6 @@ export function AdminImportMasters() {
         loading={run.isPending}
         onPress={() => confirm('Import masters?', `Add ${plural(total, 'selected item')}? Anything you already have stays as it is.`, 'Import', () => run.mutate(undefined, { onSuccess: () => setPicked(none()) }))}
       />
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -3,7 +3,7 @@ import { getItems, type Item } from '../../../api/adminInventory';
 import { Input } from '../../../components/Input';
 import { ErrorLine, LinkButton, Muted } from '../daily/parts';
 import { ListItem, useLookup } from '../people/parts';
-import { Panel } from '../ui';
+import { Panel } from '../../../components/look/ui';
 import { qty } from './rules';
 
 const line = (i: Item) => `${i.itemCode} · ${qty(i.currentQuantity)} ${i.unitCode} in stock`;

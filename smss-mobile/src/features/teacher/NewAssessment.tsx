@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Screen } from '../../components/Screen';
 import { QueryState } from '../../components/QueryState';
 import { MarksEntry } from './MarksEntry';
 import { MarksSetup, type TestSetup } from './MarksSetup';
+import { Page } from './Page';
 import { useAssessmentTypes, useMyTimetable, useTeacherDashboard } from './queries';
 
-/** Enter test marks: step 1 describes the test, step 2 is the roster (see MarksEntry). */
-export function TeacherMarks() {
+/** Record a class test: step 1 describes it, step 2 is the roster (see MarksEntry). */
+export function NewAssessment({ onBack }: { onBack: () => void }) {
   const dashboard = useTeacherDashboard(); // the SERVER's date: a test cannot be dated in the future
   const timetable = useMyTimetable();
   const types = useAssessmentTypes();
@@ -35,7 +35,7 @@ export function TeacherMarks() {
     void types.refetch();
   };
   return (
-    <Screen title="Marks" subtitle="Record a class test" onRefresh={refresh} refreshing={timetable.isRefetching}>
+    <Page title="New assessment" subtitle="Record a class test" onBack={onBack} onRefresh={refresh} refreshing={timetable.isRefetching}>
       <QueryState loading={dashboard.isPending} error={dashboard.error} onRetry={refresh} skeletons={2}>
         {dashboard.data ? (
           <MarksSetup
@@ -49,6 +49,6 @@ export function TeacherMarks() {
           />
         ) : null}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }

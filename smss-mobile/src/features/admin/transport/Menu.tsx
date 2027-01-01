@@ -1,8 +1,8 @@
 import { useRouter, type Href } from 'expo-router';
 import type { IconName } from '../../../components/Icon';
 import { useIsOpen } from '../../lock/queries';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader } from '../../../components/look/ui';
 
 const ITEMS: { title: string; subtitle: string; icon: IconName; route: string }[] = [
   { title: 'Areas', subtitle: 'Places covered and their fee', icon: 'map', route: 'transport-areas' },
@@ -16,10 +16,10 @@ export function AdminTransportMenu() {
   const open = useIsOpen();
   const items = open('LIVE_TRACKING') ? [...ITEMS, { title: 'Live dashboard', subtitle: 'Where the buses are', icon: 'map-pin' as IconName, route: 'live' }] : ITEMS;
   return (
-    <AdminScreen header={<PageHeader back title="Transport" subtitle="Buses, drivers and areas" />}>
+    <AppScreen header={<PageHeader back title="Transport" subtitle="Buses, drivers and areas" />}>
       {items.map((i) => (
-        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.orange} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
+        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.orange} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
       ))}
-    </AdminScreen>
+    </AppScreen>
   );
 }

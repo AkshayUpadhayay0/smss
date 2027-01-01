@@ -13,8 +13,8 @@ import { Text } from '../../../components/Text';
 import { View } from 'react-native';
 import { formatFull } from '../../../lib/dates';
 import { useSchoolAdminDashboard } from '../queries';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from './parts';
 
 const STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'All'];
@@ -90,7 +90,7 @@ function Request({ leave, kind }: { leave: Leave; kind: LeaveKind }) {
 
   return (
     <Panel style={{ gap: 4 }}>
-      <Text variant="body" weight="bold" color={adminColors.ink}>
+      <Text variant="body" weight="bold" color={palette.ink}>
         {name}
         {group ? ` · ${group}` : ''}
       </Text>
@@ -114,12 +114,12 @@ function Request({ leave, kind }: { leave: Leave; kind: LeaveKind }) {
         <View style={{ flexDirection: 'row', gap: 20 }}>
           <LinkButton
             title="Approve"
-            color={adminColors.green}
+            color={palette.green}
             disabled={busy}
             onPress={() => confirm('Approve leave?', `${name}: ${when}`, 'Approve', () => decide.mutate({ decision: 'Approve' }))}
           />
-          <LinkButton title="Reject" color={adminColors.red} disabled={busy} onPress={() => setRejecting(true)} />
-          <LinkButton title="Cancel request" color={adminColors.muted} disabled={busy} onPress={() => confirm('Cancel leave request?', `${name}: ${when}`, 'Cancel request', () => cancel.mutate(undefined))} />
+          <LinkButton title="Reject" color={palette.red} disabled={busy} onPress={() => setRejecting(true)} />
+          <LinkButton title="Cancel request" color={palette.muted} disabled={busy} onPress={() => confirm('Cancel leave request?', `${name}: ${when}`, 'Cancel request', () => cancel.mutate(undefined))} />
         </View>
       )}
     </Panel>
@@ -136,7 +136,7 @@ export function AdminLeaves({ initial }: { initial: LeaveKind }) {
   const list = useQuery({ queryKey: ['admin', 'leaves', kind, status], queryFn: () => daily.getLeaves(kind, status === 'All' ? '' : status) });
 
   return (
-    <AdminScreen header={<PageHeader back title="Leave Requests" subtitle="Staff and students" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Leave Requests" subtitle="Staff and students" />} onRefresh={() => void list.refetch()}>
       <Segmented
         options={[
           { value: 'staff', label: 'Staff' },
@@ -161,6 +161,6 @@ export function AdminLeaves({ initial }: { initial: LeaveKind }) {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

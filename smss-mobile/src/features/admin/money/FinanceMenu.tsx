@@ -2,8 +2,8 @@ import { useRouter, type Href } from 'expo-router';
 import type { FeatureCode } from '../../lock/rules';
 import { useIsOpen } from '../../lock/queries';
 import type { IconName } from '../../../components/Icon';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader } from '../../../components/look/ui';
 
 const ITEMS: { title: string; subtitle: string; icon: IconName; route: string; also?: FeatureCode }[] = [
   { title: 'Expenses', subtitle: 'Add, edit, void, bills', icon: 'arrow-up-right', route: 'expenses' },
@@ -19,10 +19,10 @@ export function AdminFinanceMenu() {
   const router = useRouter();
   const open = useIsOpen();
   return (
-    <AdminScreen header={<PageHeader back title="Finance" subtitle="School money" />}>
+    <AppScreen header={<PageHeader back title="Finance" subtitle="School money" />}>
       {ITEMS.filter((i) => !i.also || open(i.also)).map((i) => (
-        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.green} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
+        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.green} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
       ))}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -1,5 +1,5 @@
 import type { StudentLeaveRequest, TeacherGrid } from '../src/api/teacher';
-import { distinctSectionCount, periodsForDay, reportMonthRange, splitLeave, teachingOptions } from '../src/features/teacher/derive';
+import { distinctSectionCount, feeOf, periodsForDay, reportMonthRange, splitLeave, teachingOptions } from '../src/features/teacher/derive';
 import { monthKey } from '../src/lib/dates';
 import { checkMark, checkMaxMarks, tallyAttendance, validateAttachment } from '../src/features/teacher/rules';
 
@@ -120,5 +120,15 @@ describe('reportMonthRange', () => {
   it('stops at the year\'s last month once the year is over, and has no lower limit until the year is known', () => {
     expect(reportMonthRange('2027-05-02', year).max).toBe(monthKey(2027, 3));
     expect(reportMonthRange('2026-12-11', undefined)).toEqual({ min: null, max: monthKey(2026, 12) });
+  });
+});
+
+describe('a student\'s fee status in the class list (the server\'s list has no student id)', () => {
+  const row = (rollNumber: string | null, fullName: string, monthStatus: string) => ({ rollNumber, fullName, monthStatus });
+  const fees = { monthLabel: 'January 2027', monthInAcademicYear: true, summary: { paid: 1, partial: 0, unpaid: 2, overdue: 0, notDueYet: 0, noFeeThisMonth: 0 }, students: [row('1', 'Asha', 'Paid'), row(null, 'Ravi', 'Unpaid'), row(null, 'Ravi', 'Paid')] };
+  it('needs the roll number and the name to match exactly one row, else shows nothing', () => {
+    expect(feeOf(fees, '1', 'Asha')).toBe('Paid');
+    expect(feeOf(fees, '2', 'Asha')).toBeNull();
+    expect(feeOf(fees, null, 'Ravi')).toBeNull();
   });
 });

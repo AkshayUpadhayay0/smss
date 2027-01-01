@@ -7,9 +7,10 @@ export type IsOpen = (code: FeatureCode) => boolean;
 export const openIn = (codes: readonly string[] | undefined): IsOpen => (code) => !codes || codes.includes(code);
 
 // The bottom tabs that belong to a feature (by route name). A tab that is not listed is always there.
-export const TEACHER_TABS = { attendance: 'ATTENDANCE', homework: 'HOMEWORK', marks: 'ASSESSMENTS', leave: 'LEAVE' } as const;
+export const TEACHER_TABS = { attendance: 'ATTENDANCE', homework: 'HOMEWORK', marks: 'EXAMINATIONS', leave: 'LEAVE' } as const;
 export const STUDENT_TABS = { timetable: 'TIMETABLE', homework: 'HOMEWORK', marks: 'ASSESSMENTS', notices: 'NOTICES' } as const;
 export const ADMIN_TABS = { students: 'STUDENTS', fees: 'FEES', staff: 'EMPLOYEES' } as const;
+export const CHILD_BOTTOM_TABS = { timetable: 'TIMETABLE', homework: 'HOMEWORK', marks: 'EXAMINATIONS', notices: 'NOTICES' } as const;
 export const FAMILY_TABS = { notices: 'NOTICES', calendar: 'CALENDAR' } as const;
 
 /** The Tabs.Screen option that takes a locked tab out of the bar. */

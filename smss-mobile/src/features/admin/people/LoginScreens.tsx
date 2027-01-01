@@ -6,16 +6,17 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
+import { useIsAdmissionStaff } from '../../admission/access';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { ResetPassword, useLookup, useSchoolId } from './parts';
 import { loginStateText } from './rules';
 
 function Card({ title, lines, children }: { title: string; lines: (string | null | undefined)[]; children?: React.ReactNode }) {
   return (
     <Panel style={{ gap: 4 }}>
-      <Text variant="body" weight="bold" color={adminColors.ink}>
+      <Text variant="body" weight="bold" color={palette.ink}>
         {title}
       </Text>
       {lines.filter(Boolean).map((l, i) => (
@@ -29,6 +30,7 @@ function Card({ title, lines, children }: { title: string; lines: (string | null
 type Target = { loginId: string; name: string } | null;
 
 export function AdminStudentLogins() {
+  const staff = useIsAdmissionStaff(); // a password reset is the School Admin's
   const schoolId = useSchoolId();
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -40,7 +42,7 @@ export function AdminStudentLogins() {
   const send = useAdminAction(async (r: people.StudentLoginRow) => (r.hasLogin ? people.resendStudentLink(schoolId, r.studentId) : people.createStudentLogin(schoolId, r.studentId)));
 
   return (
-    <AdminScreen header={<PageHeader back title="Student Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Student Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
       {target ? (
         <ResetPassword loginId={target.loginId} name={target.name} done={() => setTarget(null)} />
       ) : (
@@ -60,18 +62,19 @@ export function AdminStudentLogins() {
                     send.mutate(r, { onSuccess: (x) => setNote(x.linkSent ? `Link sent to ${r.studentName}’s parent.` : (x.message ?? 'The link could not be sent.')) });
                   }}
                 />
-                {r.hasLogin && r.loginId ? <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId!, name: r.studentName })} /> : null}
+                {!staff && r.hasLogin && r.loginId ? <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId!, name: r.studentName })} /> : null}
                 <LinkButton title="Open profile" onPress={() => router.push(`/(admin)/student/${encodeURIComponent(r.studentId)}` as Href)} />
               </Card>
             ))}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 export function AdminGuardianLogins() {
+  const staff = useIsAdmissionStaff(); // a password reset is the School Admin's
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<Target>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export function AdminGuardianLogins() {
   const send = useAdminAction((r: people.GuardianLoginRow) => people.resendParentLink(r.guardianId));
 
   return (
-    <AdminScreen header={<PageHeader back title="Guardian Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Guardian Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
       {target ? (
         <ResetPassword loginId={target.loginId} name={target.name} done={() => setTarget(null)} />
       ) : (
@@ -103,17 +106,18 @@ export function AdminGuardianLogins() {
                     });
                   }}
                 />
-                {r.hasLogin && r.loginId ? <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId!, name: r.guardianName })} /> : null}
+                {!staff && r.hasLogin && r.loginId ? <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId!, name: r.guardianName })} /> : null}
               </Card>
             ))}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 export function AdminStaffLogins() {
+  const staff = useIsAdmissionStaff(); // a password reset is the School Admin's
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<Target>(null);
   const [shown, setShown] = useState<Record<string, string>>({});
@@ -133,7 +137,7 @@ export function AdminStaffLogins() {
   }
 
   return (
-    <AdminScreen header={<PageHeader back title="Staff Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Staff Login" subtitle="Create or reset" />} onRefresh={() => void list.refetch()}>
       {target ? (
         <ResetPassword loginId={target.loginId} name={target.name} done={() => setTarget(null)} />
       ) : (
@@ -145,12 +149,12 @@ export function AdminStaffLogins() {
             {(list.data ?? []).map((r) => (
               <Card key={r.loginId} title={r.displayName} lines={[r.loginId, r.roles.join(', '), r.isActive ? null : 'Inactive', shown[r.loginId] ? `Temporary password: ${shown[r.loginId]}` : null]}>
                 {r.canViewPassword ? <LinkButton title={shown[r.loginId] ? 'Hide password' : 'Show password'} onPress={() => void toggle(r.loginId)} /> : null}
-                <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId, name: r.displayName })} />
+                {staff ? null : <LinkButton title="Reset password" onPress={() => setTarget({ loginId: r.loginId, name: r.displayName })} />}
               </Card>
             ))}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

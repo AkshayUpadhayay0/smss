@@ -10,9 +10,10 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { formatFull } from '../../../lib/dates';
+import { useIsAdmissionStaff } from '../../admission/access';
 import { useIsOpen } from '../../lock/queries';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { AdmissionDocumentsSection } from './Documents';
 import { FeeStep, useFeePreview } from './FeeStep';
 import { Facts, Heading, ListItem, Toggle, useLookup, useSchoolId } from './parts';
@@ -25,7 +26,7 @@ export const STATUS_LABEL: Record<AdmissionStatus, string> = {
   CANCELLED: 'Cancelled',
 };
 
-export function AdminAdmissions() {
+export function AdminAdmissions({ tab = false }: { tab?: boolean }) {
   const router = useRouter();
   const schoolId = useSchoolId();
   const [status, setStatus] = useState('');
@@ -35,7 +36,7 @@ export function AdminAdmissions() {
   const rows = (list.data ?? []).filter((a) => !term || `${a.applicantFullName} ${a.applicationNumber}`.toLowerCase().includes(term));
 
   return (
-    <AdminScreen header={<PageHeader back title="Admissions" subtitle="Applications" />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back={!tab} title="Admissions" subtitle="Applications" />} onRefresh={() => void list.refetch()}>
       <Button title="New application" icon="plus" onPress={() => router.push('/(admin)/admission-form' as Href)} />
       <Select label="Status" value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
       <Input label="Search" placeholder="Name or application number" value={search} onChangeText={setSearch} />
@@ -50,12 +51,13 @@ export function AdminAdmissions() {
           />
         ))}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 function ConfirmStep({ schoolId, admission, done }: { schoolId: string; admission: AdmissionDetail; done: (message?: string) => void }) {
   const open = useIsOpen();
+  const staff = useIsAdmissionStaff(); // the API gives them neither the concession list nor photo upload
   const [sectionId, setSectionId] = useState<number | null>(null);
   const [roll, setRoll] = useState('');
   const [photo, setPhoto] = useState<PickedFile | null>(null);
@@ -63,7 +65,7 @@ function ConfirmStep({ schoolId, admission, done }: { schoolId: string; admissio
   const [picked, setPicked] = useState<Set<number> | null>(null);
   const sections = useLookup(['class-sections', admission.academicYearId], () => people.getClassSections(admission.academicYearId));
   const preview = useFeePreview(admission.academicYearId, admission.appliedClassId);
-  const concessions = useLookup(['concessions'], people.getConcessions, open('FEES'));
+  const concessions = useLookup(['concessions'], people.getConcessions, open('FEES') && !staff);
   const active = (concessions.data ?? []).filter((c) => c.isActive);
   // as on the web: a sibling concession is ticked to begin with when a sibling is found
   const sibling = admission.siblings?.length ? active.find((c) => /sibling/i.test(`${c.concessionCode} ${c.concessionName}`)) : undefined;
@@ -97,7 +99,7 @@ function ConfirmStep({ schoolId, admission, done }: { schoolId: string; admissio
         options={(sections.data ?? []).filter((s) => s.classId === admission.appliedClassId && s.statusName !== 'Inactive').map((s) => ({ value: s.sectionId, label: `${s.className} · ${s.sectionName}` }))}
       />
       <Input label="Roll number (optional)" maxLength={20} value={roll} onChangeText={setRoll} />
-      <FileField label="Student photo" value={photo} onChange={setPhoto} />
+      {staff ? null : <FileField label="Student photo" value={photo} onChange={setPhoto} />}
       <FeeStep preview={preview.data} error={preview.error} choice={choice} onChange={setChoice} />
       {active.length ? <Heading>Concessions</Heading> : null}
       {admission.siblings?.length ? <Muted>Sibling in this school: {admission.siblings.map((s) => s.studentName).join(', ')}</Muted> : null}
@@ -138,7 +140,7 @@ export function AdminAdmissionDetail({ admissionId }: { admissionId: number }) {
   const open = a?.statusName === 'APPLICATION_SUBMITTED';
 
   return (
-    <AdminScreen header={<PageHeader back title={a?.applicantFullName ?? 'Application'} subtitle={a ? `${a.applicationNumber} · ${STATUS_LABEL[a.statusName]}` : null} />} onRefresh={() => void detail.refetch()}>
+    <AppScreen header={<PageHeader back title={a?.applicantFullName ?? 'Application'} subtitle={a ? `${a.applicationNumber} · ${STATUS_LABEL[a.statusName]}` : null} />} onRefresh={() => void detail.refetch()}>
       <QueryState loading={detail.isPending} error={a ? null : detail.error} onRetry={() => void detail.refetch()}>
         {a ? (
           step === 'confirm' ? (
@@ -197,6 +199,6 @@ export function AdminAdmissionDetail({ admissionId }: { admissionId: number }) {
           )
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

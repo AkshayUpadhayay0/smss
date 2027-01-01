@@ -51,6 +51,9 @@ export function startBlockedMessage(me: Pick<DriverMe, 'canStartDuty' | 'startBl
   return null;
 }
 
+/** Sign out must warn (and end the duty) while the server has one open OR this phone is still sending, even if the other does not know it. */
+export const signOutEndsDuty = (serverOnDuty: boolean, serviceRunning: boolean): boolean => serverOnDuty || serviceRunning;
+
 /** "08:45" in the phone's time zone, from a server timestamp. */
 export function formatClock(iso: string | null | undefined): string {
   if (!iso) return '';

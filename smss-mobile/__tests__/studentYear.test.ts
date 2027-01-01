@@ -1,7 +1,7 @@
 const mockRequest = jest.fn().mockResolvedValue({ isCurrent: true });
 jest.mock('../src/api/index', () => ({ api: { request: (...a: unknown[]) => mockRequest(...a) } }));
 
-import { tabNotice } from '../src/features/family/rules';
+import { toStudentYear } from '../src/features/family/adapt';
 import { getStudentYear } from '../src/api/student';
 import { isBlocked, yearLine } from '../src/features/student/year';
 
@@ -32,11 +32,12 @@ describe('the one year rule on the student screens', () => {
   });
 });
 
-describe('the parent child screen', () => {
-  it('replaces only the homework and timetable tabs with the message', () => {
-    expect(tabNotice('homework', { yearNotice: MSG })).toBe(MSG);
-    expect(tabNotice('timetable', { yearNotice: MSG })).toBe(MSG);
-    expect(tabNotice('fees', { yearNotice: MSG })).toBeNull();
-    expect(tabNotice('homework', { yearNotice: null })).toBeNull();
+describe('a child on the same screens', () => {
+  it('blocks homework and the timetable with the server message, like a student', () => {
+    const year = toStudentYear({ academicYearName: '2026-27', yearNotice: MSG, chipState: null } as Parameters<typeof toStudentYear>[0]);
+    expect(isBlocked('homework', year)).toBe(true);
+    expect(isBlocked('timetable', year)).toBe(true);
+    expect(isBlocked('attendance', year)).toBe(false);
+    expect(yearLine(year)).toEqual({ text: MSG, warning: true });
   });
 });

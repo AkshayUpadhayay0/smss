@@ -11,8 +11,8 @@ import { Text } from '../../../components/Text';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Pager } from '../money/parts';
 import { useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { expiryText, plate, PLATE } from './rules';
 
 const whole = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : null);
@@ -88,7 +88,7 @@ export function AdminVehicles() {
   const list = useLookup(['vehicles', search.trim(), page], () => api.listVehicles({ search: search.trim(), page, pageSize: 20 }));
   const toggle = useAdminAction(api.toggleVehicle);
   return (
-    <AdminScreen header={<PageHeader back title="Vehicles" subtitle={list.data ? `${list.data.total} vehicle(s)` : null} />} onRefresh={form ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Vehicles" subtitle={list.data ? `${list.data.total} vehicle(s)` : null} />} onRefresh={form ? undefined : () => void list.refetch()}>
       {form ? (
         <VehicleForm vehicle={form === 'new' ? null : form} done={close} />
       ) : (
@@ -106,11 +106,11 @@ export function AdminVehicles() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.items.length === 0 ? { title: 'No vehicles', icon: 'truck' } : null}>
             {(list.data?.items ?? []).map((v) => (
               <Panel key={v.vehicleId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {v.vehicleLabel} · {v.registrationNumber}
                 </Text>
                 <Muted>{[v.vehicleTypeName, v.ownershipName, v.seatingCapacity ? `${v.seatingCapacity} seats` : null, `${v.activeDriverCount} driver(s)`, v.statusName].filter(Boolean).join(' · ')}</Muted>
-                <Text variant="small" color={v.pucStatus === 'EXPIRED' || v.insuranceStatus === 'EXPIRED' ? adminColors.red : adminColors.muted}>
+                <Text variant="small" color={v.pucStatus === 'EXPIRED' || v.insuranceStatus === 'EXPIRED' ? palette.red : palette.muted}>
                   PUC: {expiryText(v.pucStatus, v.pucDaysLeft)} · Insurance: {expiryText(v.insuranceStatus, v.insuranceDaysLeft)}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 20 }}>
@@ -127,6 +127,6 @@ export function AdminVehicles() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

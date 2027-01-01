@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { IconName } from '../../../components/Icon';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader } from '../../../components/look/ui';
 import { Heading } from '../people/parts';
 
 const SETUP: { title: string; subtitle: string; icon: IconName; route: string }[] = [
@@ -20,13 +20,13 @@ const RESULTS: typeof SETUP = [
 export function AdminExamsMenu() {
   const router = useRouter();
   const rows = (items: typeof SETUP) =>
-    items.map((i) => <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.violet} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />);
+    items.map((i) => <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.violet} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />);
   return (
-    <AdminScreen header={<PageHeader back title="Examinations" subtitle="Marks and report cards" />}>
+    <AppScreen header={<PageHeader back title="Examinations" subtitle="Marks and report cards" />}>
       <Heading>Marks and results</Heading>
       {rows(RESULTS)}
       <Heading>Set up</Heading>
       {rows(SETUP)}
-    </AdminScreen>
+    </AppScreen>
   );
 }

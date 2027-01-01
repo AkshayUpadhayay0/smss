@@ -14,8 +14,8 @@ import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, OpenFile, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { Line, Pager, VoidAction } from './parts';
 import { amountOf, newRequestId } from './rules';
 
@@ -149,7 +149,7 @@ export function AdminBook({ kind }: { kind: FinanceKind }) {
   const title = kind === 'EXPENSE' ? 'Expenses' : 'Other Income';
 
   return (
-    <AdminScreen header={<PageHeader back title={title} subtitle={list.data ? `Total ${inr(list.data.activeTotal)}` : null} />} onRefresh={form ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title={title} subtitle={list.data ? `Total ${inr(list.data.activeTotal)}` : null} />} onRefresh={form ? undefined : () => void list.refetch()}>
       {form === 'categories' ? (
         <>
           <Categories kind={kind} categories={categories.data ?? []} />
@@ -180,7 +180,7 @@ export function AdminBook({ kind }: { kind: FinanceKind }) {
                 {e.attachments.map((a) => (
                   <View key={a.attachmentId} style={{ flexDirection: 'row', gap: 20 }}>
                     <OpenFile title={`Open ${a.fileName}`} path={money.billPath(e.entryId, a.attachmentId)} fileName={a.fileName} />
-                    {e.status === 'Active' ? <LinkButton title="Remove" color={adminColors.red} onPress={() => confirm('Remove this bill?', a.fileName, 'Remove', () => removeBill.mutate({ id: e.entryId, attachment: a.attachmentId }))} /> : null}
+                    {e.status === 'Active' ? <LinkButton title="Remove" color={palette.red} onPress={() => confirm('Remove this bill?', a.fileName, 'Remove', () => removeBill.mutate({ id: e.entryId, attachment: a.attachmentId }))} /> : null}
                   </View>
                 ))}
                 {e.status === 'Active' ? (
@@ -195,6 +195,6 @@ export function AdminBook({ kind }: { kind: FinanceKind }) {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

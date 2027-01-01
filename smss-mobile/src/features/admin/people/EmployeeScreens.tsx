@@ -9,18 +9,21 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { formatFull } from '../../../lib/dates';
+import { isProtectedStaffRole } from '../../../auth/roles';
+import { useIsAdmissionStaff } from '../../admission/access';
 import { useIsOpen } from '../../lock/queries';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { SalarySection } from '../money/SalarySection';
 import { EmployeeDocumentsSection } from './Documents';
-import { Credentials, Facts, Heading, ListItem, OpenFile, ResetPassword, Toggle, useLookup, useSchoolAdminDashboard } from './parts';
+import { Credentials, Facts, Heading, ListItem, OpenFile, ResetPassword, Toggle, useLookup, useServerToday } from './parts';
 import { PhotoEditor } from './Photo';
 import { adultProblem, blankToNull, emailProblem, mobileProblem } from './rules';
 
 const SIZE = 25;
 
-export function AdminEmployees() {
+export function AdminEmployees({ tab = false }: { tab?: boolean }) {
+  const staff = useIsAdmissionStaff();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('Active');
@@ -29,8 +32,9 @@ export function AdminEmployees() {
   const total = list.data?.total ?? 0;
 
   return (
-    <AdminScreen header={<PageHeader back title="Employees" subtitle={list.data ? `${total} staff` : null} />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back={!tab} title="Employees" subtitle={list.data ? `${total} staff` : null} />} onRefresh={() => void list.refetch()}>
       <Button title="Add employee" icon="plus" onPress={() => router.push('/(admin)/employee-form' as Href)} />
+      {staff ? <Button title="Staff login" icon="key" variant="secondary" onPress={() => router.push('/(admin)/staff-logins' as Href)} /> : null}
       <Input
         label="Search"
         placeholder="Name, id or mobile"
@@ -68,7 +72,7 @@ export function AdminEmployees() {
           </View>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -98,11 +102,15 @@ export function AdminEmployeeDetail({ employeeId }: { employeeId: string }) {
   const toggle = useAdminAction(() => people.toggleEmployee(employeeId));
   const create = useAdminAction((roleIds: number[]) => people.createEmployeeLogin(employeeId, roleIds));
   const [resetting, setResetting] = useState(false);
+  const staff = useIsAdmissionStaff();
   const e = detail.data;
   const active = e?.statusName === 'Active';
+  // Admission Staff may only read the record of a School Admin, Principal or Accountant
+  const readOnly = staff && !!e?.loginRoles.some(isProtectedStaffRole);
+  const roles = (lookups.data?.assignableRoles ?? []).filter((r) => !staff || !isProtectedStaffRole(r.roleName));
 
   return (
-    <AdminScreen header={<PageHeader back title={e?.fullName ?? 'Employee'} subtitle={e ? `${e.employeeId} · ${e.designationName}` : null} />} onRefresh={() => void detail.refetch()}>
+    <AppScreen header={<PageHeader back title={e?.fullName ?? 'Employee'} subtitle={e ? `${e.employeeId} · ${e.designationName}` : null} />} onRefresh={() => void detail.refetch()}>
       <QueryState loading={detail.isPending} error={e ? null : detail.error} onRetry={() => void detail.refetch()}>
         {e ? (
           <>
@@ -123,6 +131,10 @@ export function AdminEmployeeDetail({ employeeId }: { employeeId: string }) {
                 ['Qualification', e.qualification],
               ]}
             />
+            {readOnly ? (
+              <Muted>Only a School Admin can change this record.</Muted>
+            ) : (
+              <>
             <Button title="Edit" icon="edit-2" variant="secondary" onPress={() => router.push(`/(admin)/employee-form?id=${encodeURIComponent(employeeId)}` as Href)} />
             <Button
               title={active ? 'Deactivate' : 'Activate'}
@@ -152,14 +164,14 @@ export function AdminEmployeeDetail({ employeeId }: { employeeId: string }) {
                       ['Roles', e.loginRoles.join(', ')],
                     ]}
                   />
-                  <Button title="Reset password" variant="secondary" onPress={() => setResetting(true)} />
+                  {staff ? null : <Button title="Reset password" variant="secondary" onPress={() => setResetting(true)} />}
                 </>
               )
             ) : (
-              <CreateLogin name={e.fullName} roles={lookups.data?.assignableRoles ?? []} busy={create.isPending} error={create.error} onCreate={(ids) => create.mutate(ids)} />
+              <CreateLogin name={e.fullName} roles={roles} busy={create.isPending} error={create.error} onCreate={(ids) => create.mutate(ids)} />
             )}
 
-            {open('FINANCE') ? <SalarySection employeeId={employeeId} /> : null}
+            {open('FINANCE') && !staff ? <SalarySection employeeId={employeeId} /> : null}
             <Heading>Photo</Heading>
             {e.photoUrl ? (
               <Panel>
@@ -168,16 +180,19 @@ export function AdminEmployeeDetail({ employeeId }: { employeeId: string }) {
             ) : null}
             <PhotoEditor hasPhoto={!!e.photoUrl} upload={(f) => people.uploadEmployeePhoto(employeeId, f)} remove={() => people.removeEmployeePhoto(employeeId)} />
             <EmployeeDocumentsSection employeeId={employeeId} />
+              </>
+            )}
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
 const options = (list: LookupItem[]) => list.map((i) => ({ value: i.id, label: i.name }));
 
 function EmployeeFields({ lookups, existing, today }: { lookups: EmployeeLookups; existing: Employee | null; today: string }) {
+  const staff = useIsAdmissionStaff();
   const router = useRouter();
   const open = useIsOpen();
   const e = existing;
@@ -204,7 +219,7 @@ function EmployeeFields({ lookups, existing, today }: { lookups: EmployeeLookups
   const [problem, setProblem] = useState<string | null>(null);
   const set = (next: Partial<typeof f>) => setF((old) => ({ ...old, ...next }));
   // a new employee's salary is write-only, as on the web; changing it later is the salary card on their page
-  const askSalary = !e && open('FINANCE');
+  const askSalary = !e && open('FINANCE') && !staff;
 
   const save = useAdminAction(() =>
     people.saveEmployee(e?.employeeId ?? null, {
@@ -276,16 +291,16 @@ function EmployeeFields({ lookups, existing, today }: { lookups: EmployeeLookups
 }
 
 export function AdminEmployeeForm({ employeeId }: { employeeId: string | null }) {
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const lookups = useLookup(['employee-lookups'], people.getEmployeeLookups);
   const existing = useLookup(['employee', employeeId], () => people.getEmployee(employeeId!), employeeId !== null);
   const ready = !!today && !!lookups.data && (employeeId === null || !!existing.data);
   const error = lookups.error ?? existing.error;
   return (
-    <AdminScreen header={<PageHeader back title={employeeId === null ? 'Add Employee' : 'Edit Employee'} />}>
+    <AppScreen header={<PageHeader back title={employeeId === null ? 'Add Employee' : 'Edit Employee'} />}>
       <QueryState loading={!ready && !error} error={ready ? null : error} onRetry={() => void (lookups.error ? lookups.refetch() : existing.refetch())}>
         {ready ? <EmployeeFields lookups={lookups.data!} existing={existing.data ?? null} today={today!} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -8,7 +8,7 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, ListItem, Toggle, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { scaleProblem, toBands, type BandRow } from './rules';
 
 const KINDS = [
@@ -65,7 +65,7 @@ export function AdminScales() {
   const drop = useAdminAction((id: number) => api.deleteScale(id));
   const usedBy = (s: ScaleItem) => [s.schemeCount && `${s.schemeCount} scheme(s)`, s.areaCount && `${s.areaCount} activity area(s)`].filter(Boolean).join(', ') || 'Not used yet';
   return (
-    <AdminScreen header={<PageHeader back title="Grade scales" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Grade scales" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {form ? (
         <ScaleForm scale={form.scale} done={close} />
       ) : presets ? (
@@ -96,7 +96,7 @@ export function AdminScales() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -134,7 +134,7 @@ export function AdminActivityAreas() {
   const starter = useAdminAction(() => api.addStarterAreas());
   const drop = useAdminAction((id: number) => api.deleteArea(id));
   return (
-    <AdminScreen header={<PageHeader back title="Activity areas" subtitle="Graded on the report card" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Activity areas" subtitle="Graded on the report card" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {form ? (
         <AreaForm area={form.area} scales={ratings} next={(list.data?.length ?? 0) + 1} done={() => setForm(null)} />
       ) : (
@@ -160,6 +160,6 @@ export function AdminActivityAreas() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -8,7 +8,7 @@ import { formatFull } from '../../../lib/dates';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { confirm, Panel } from '../ui';
+import { confirm, Panel } from '../../../components/look/ui';
 import { Line, VoidAction } from './parts';
 import { amountOf } from './rules';
 

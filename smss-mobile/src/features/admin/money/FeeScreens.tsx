@@ -13,7 +13,7 @@ import { useIsOpen } from '../../lock/queries';
 import { Muted } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, ListItem, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { Line, Pager } from './parts';
 
 export function AdminCollectSearch() {
@@ -22,7 +22,7 @@ export function AdminCollectSearch() {
   const term = q.trim();
   const list = useLookup(['student-search', term], () => money.searchStudents(term), term.length >= 2);
   return (
-    <AdminScreen header={<PageHeader back title="Collect Fee" subtitle="Find the student" />}>
+    <AppScreen header={<PageHeader back title="Collect Fee" subtitle="Find the student" />}>
       <Input label="Student" placeholder="Name, student id or admission number" value={q} onChangeText={setQ} />
       {term.length < 2 ? <Muted>Type at least 2 characters.</Muted> : null}
       {term.length >= 2 ? (
@@ -32,7 +32,7 @@ export function AdminCollectSearch() {
           ))}
         </QueryState>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -64,7 +64,7 @@ export function AdminFeeDashboard() {
   const data = useLookup(['fee-dashboard', f.year, f.classId, days], () => money.getFeeDashboard(f.year!, f.classId || undefined, days), !!f.year);
   const d = data.data;
   return (
-    <AdminScreen header={<PageHeader back title="Fee Dashboard" subtitle={d ? `${d.academicYearName} · as of ${formatFull(d.asOf.slice(0, 10))}` : null} />} onRefresh={() => void data.refetch()}>
+    <AppScreen header={<PageHeader back title="Fee Dashboard" subtitle={d ? `${d.academicYearName} · as of ${formatFull(d.asOf.slice(0, 10))}` : null} />} onRefresh={() => void data.refetch()}>
       <Select label="Academic year" value={f.year} onChange={f.setYear} options={f.yearOptions} />
       <Select label="Class" value={f.classId} onChange={f.setClassId} options={[{ value: 0, label: 'All classes' }, ...f.classOptions]} />
       <Select label="Upcoming within" value={days} onChange={setDays} options={[7, 15, 30, 60].map((v) => ({ value: v, label: `${v} days` }))} />
@@ -95,7 +95,7 @@ export function AdminFeeDashboard() {
           <ListItem title="Late fee report" lines={['Charged and waived']} onPress={() => router.push('/(admin)/late-fees' as Href)} />
         </>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -107,7 +107,7 @@ export function AdminClassFeeReport() {
   const report = useLookup(['class-fees', f.classId, f.year, sectionId], () => money.getClassReport(f.classId, f.year!, sectionId || undefined), !!f.classId && !!f.year);
   const r = report.data;
   return (
-    <AdminScreen header={<PageHeader back title="Class-wise Report" subtitle={r ? r.className : 'Status of each class'} />} onRefresh={() => f.classId && void report.refetch()}>
+    <AppScreen header={<PageHeader back title="Class-wise Report" subtitle={r ? r.className : 'Status of each class'} />} onRefresh={() => f.classId && void report.refetch()}>
       <Select label="Academic year" value={f.year} onChange={f.setYear} options={f.yearOptions} />
       <Select
         label="Class"
@@ -145,7 +145,7 @@ export function AdminClassFeeReport() {
       ) : (
         <Muted>Choose a class.</Muted>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -157,7 +157,7 @@ export function AdminConcessionsGiven() {
   const d = list.data;
   const today = useSchoolAdminDashboard().data?.today;
   return (
-    <AdminScreen header={<PageHeader back title="Concessions Given" subtitle={d ? `${d.totalItems} payments · ${inr(d.totalAmount)}` : null} />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Concessions Given" subtitle={d ? `${d.totalItems} payments · ${inr(d.totalAmount)}` : null} />} onRefresh={() => void list.refetch()}>
       {today ? (
         <>
           <DateField
@@ -188,7 +188,7 @@ export function AdminConcessionsGiven() {
         ))}
         {d ? <Pager page={page} size={25} total={d.totalItems} onPage={setPage} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -198,7 +198,7 @@ export function AdminLateFees() {
   const list = useLookup(['late-report', view, page], () => money.getLateFeeReport(null, null, view, page));
   const d = list.data;
   return (
-    <AdminScreen header={<PageHeader back title="Late Fee Report" subtitle={d ? `Charged ${inr(d.chargedAmount)} · waived ${inr(d.waivedAmount)}` : null} />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Late Fee Report" subtitle={d ? `Charged ${inr(d.chargedAmount)} · waived ${inr(d.waivedAmount)}` : null} />} onRefresh={() => void list.refetch()}>
       <Segmented
         options={[
           { value: 'charged', label: 'Charged' },
@@ -216,6 +216,6 @@ export function AdminLateFees() {
           : (d?.waived ?? []).map((i) => <ListItem key={i.paymentId} title={i.studentName} lines={[i.note, `${i.receiptNumber} · ${formatFull(i.paymentDate.slice(0, 10))}`]} right={inr(i.wouldHaveBeen)} />)}
         {d ? <Pager page={page} size={25} total={d.totalItems} onPage={setPage} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -34,7 +34,6 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
 });
 jest.mock('../src/features/lock/queries', () => ({ useIsOpen: () => () => true }));
-jest.mock('../src/components/HomeHeader', () => ({ HomeHeader: () => null }));
 jest.mock('../src/components/Icon', () => ({ Icon: () => null }));
 jest.mock('../src/lib/attachments', () => ({ openAttendanceReportPdf: jest.fn() }));
 

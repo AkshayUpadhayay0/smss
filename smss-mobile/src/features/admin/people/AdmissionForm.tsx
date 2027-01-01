@@ -8,9 +8,9 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, useAdminAction } from '../daily/parts';
-import { AdminScreen, PageHeader } from '../ui';
+import { AppScreen, PageHeader } from '../../../components/look/ui';
 import { GuardianFields } from './GuardianFields';
-import { Heading, useLookup, useSchoolAdminDashboard, useSchoolId } from './parts';
+import { Heading, useLookup, useServerToday, useSchoolId } from './parts';
 import { blankToNull, emailProblem, emptyGuardian, guardianProblem, guardianRequest, mobileProblem, type GuardianForm } from './rules';
 import { emptyPerson, StudentFields, type PersonForm } from './StudentFields';
 
@@ -165,14 +165,14 @@ function Form({ schoolId, existing, today }: { schoolId: string; existing: Admis
 
 export function AdminAdmissionForm({ admissionId }: { admissionId: number | null }) {
   const schoolId = useSchoolId();
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const existing = useLookup(['admission', admissionId], () => people.getAdmission(schoolId, admissionId!), admissionId !== null);
   const waiting = !today || (admissionId !== null && !existing.data);
   return (
-    <AdminScreen header={<PageHeader back title={admissionId === null ? 'New Application' : 'Edit Application'} />}>
+    <AppScreen header={<PageHeader back title={admissionId === null ? 'New Application' : 'Edit Application'} />}>
       <QueryState loading={waiting && !existing.error} error={existing.data ? null : existing.error} onRetry={() => void existing.refetch()}>
         {waiting ? null : <Form schoolId={schoolId} existing={existing.data ?? null} today={today} />}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

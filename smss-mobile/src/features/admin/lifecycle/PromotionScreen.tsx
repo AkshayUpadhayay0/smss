@@ -15,9 +15,9 @@ import { formatFull } from '../../../lib/dates';
 import { useIsOpen } from '../../lock/queries';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
-import { Heading, ListItem, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { Heading, ListItem, Toggle, useLookup, useServerToday } from '../people/parts';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { ReasonAction, StudentPicker } from './parts';
 import { defaultYears, longEnough, willDo } from './rules';
 
@@ -43,7 +43,7 @@ function Student({ row, preview, edit, override, onOverride }: { row: PromotionR
   const sections = preview.targetOptions.find((c) => c.classId === row.target?.classId)?.sections ?? [];
   return (
     <Panel style={{ gap: 8 }}>
-      <Text variant="body" weight="bold" color={adminColors.ink}>
+      <Text variant="body" weight="bold" color={palette.ink}>
         {row.studentName}
       </Text>
       <Muted>
@@ -80,7 +80,7 @@ function Student({ row, preview, edit, override, onOverride }: { row: PromotionR
       ) : null}
       {row.outstanding > 0 ? (
         <>
-          <Text variant="label" color={adminColors.red}>
+          <Text variant="label" color={palette.red}>
             {inr(row.outstanding)} due
           </Text>
           {row.dues.map((d) => (
@@ -104,7 +104,7 @@ function Student({ row, preview, edit, override, onOverride }: { row: PromotionR
 function Result({ r, again }: { r: PromotionResult; again: () => void }) {
   return (
     <Panel style={{ gap: 6 }}>
-      <Text variant="body" weight="bold" color={adminColors.ink}>
+      <Text variant="body" weight="bold" color={palette.ink}>
         {r.batchId === null ? 'Nothing was changed: nobody could be promoted.' : `${r.promoted} promoted, ${r.repeated} repeating, ${r.passedOut} passed out, ${r.left} left.`}
       </Text>
       <Muted>
@@ -134,7 +134,7 @@ function Result({ r, again }: { r: PromotionResult; again: () => void }) {
 
 function Run() {
   const open = useIsOpen();
-  const today = useSchoolAdminDashboard().data?.today;
+  const today = useServerToday();
   const years = useLookup(['years'], getAcademicYears);
   const [pickedSource, setSource] = useState<number | null>(null);
   const [pickedTarget, setTarget] = useState<number | null>(null);
@@ -312,7 +312,7 @@ function Correct() {
       />
       {year ? <StudentPicker scope="PROMOTION_OUTCOME" yearId={year} value={student} onChange={(s) => { setStudent(s); setMessage(null); }} /> : null}
       {message ? (
-        <Text variant="label" color={adminColors.green}>
+        <Text variant="label" color={palette.green}>
           {message}
         </Text>
       ) : null}
@@ -358,7 +358,7 @@ function Correct() {
 export function AdminPromotion() {
   const [tab, setTab] = useState<'run' | 'pending' | 'correct'>('run');
   return (
-    <AdminScreen header={<PageHeader back title="Promotion" subtitle="Move a class into the next year" />}>
+    <AppScreen header={<PageHeader back title="Promotion" subtitle="Move a class into the next year" />}>
       <Segmented
         options={[
           { value: 'run', label: 'Promote' },
@@ -369,6 +369,6 @@ export function AdminPromotion() {
         onChange={setTab}
       />
       {tab === 'run' ? <Run /> : tab === 'pending' ? <Pending /> : <Correct />}
-    </AdminScreen>
+    </AppScreen>
   );
 }

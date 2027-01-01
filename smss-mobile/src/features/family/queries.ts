@@ -11,7 +11,7 @@ export const familyKeys = {
   child: (id: string, part: string, ...extra: string[]) => ['family', 'child', id, part, ...extra] as const,
 };
 
-export const useChildren = () => useQuery({ queryKey: familyKeys.children, queryFn: family.getChildren });
+export const useChildren = (enabled = true) => useQuery({ queryKey: familyKeys.children, queryFn: family.getChildren, enabled });
 export const useNotices = () => useQuery({ queryKey: familyKeys.notices, queryFn: family.getNotices });
 /** Asks nothing while Notices is locked. */
 export const useUnread = () => {

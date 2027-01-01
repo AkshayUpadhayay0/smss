@@ -5,8 +5,8 @@ import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { inr } from '../derive';
 import { Muted } from '../daily/parts';
-import { adminColors } from '../theme';
-import { Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { Panel } from '../../../components/look/ui';
 import { Line } from './parts';
 
 function totals(r: FeeReceipt): [string, string][] {
@@ -35,7 +35,7 @@ const receiptText = (r: FeeReceipt) =>
 export function Receipt({ receipt: r, onDone }: { receipt: FeeReceipt; onDone: () => void }) {
   return (
     <Panel style={{ gap: 8 }}>
-      <Text variant="heading" weight="bold" color={adminColors.ink}>
+      <Text variant="heading" weight="bold" color={palette.ink}>
         Receipt {r.receiptNumber}
         {r.status === 'Voided' ? ' (voided)' : ''}
       </Text>

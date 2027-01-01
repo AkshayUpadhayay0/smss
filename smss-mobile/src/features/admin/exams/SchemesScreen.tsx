@@ -11,7 +11,7 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, ListItem, Toggle, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { SchemeDetails, SchemeEditor } from './SchemeEditor';
 import { splitYear } from './rules';
 
@@ -141,7 +141,7 @@ export function AdminSchemes() {
   const shownYear = year || years[0] || '';
   const line = (s: SchemeItem) => `${s.evaluationMode === 'MARKS' ? 'Marks' : 'Grades only'} · ${s.termCount} term(s) · ${s.examCount} exam(s) · ${s.subjectCount} subject(s)`;
   return (
-    <AdminScreen header={<PageHeader back title="Report schemes" />} onRefresh={openId === null && !adding ? () => void list.refetch() : undefined} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Report schemes" />} onRefresh={openId === null && !adding ? () => void list.refetch() : undefined} refreshing={list.isRefetching}>
       {openId !== null ? (
         <>
           <SchemeEditor schemeId={openId} />
@@ -173,6 +173,6 @@ export function AdminSchemes() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

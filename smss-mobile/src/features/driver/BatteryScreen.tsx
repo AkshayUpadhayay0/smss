@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { Screen } from '../../components/Screen';
+import { palette } from '../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../components/look/ui';
 import { Text } from '../../components/Text';
-import { colors, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { BATTERY_HINTS } from './copy';
 import { openBatterySettings } from './permissionsNative';
 
@@ -15,30 +15,32 @@ import { openBatterySettings } from './permissionsNative';
 export function BatteryScreen() {
   const router = useRouter();
   return (
-    <Screen title="Keep sharing during your trip" subtitle="Battery settings" onBack={() => router.back()} contentStyle={{ gap: spacing.lg }}>
-      <Card style={{ gap: spacing.sm }}>
-        <Text variant="body" color={colors.ink}>
+    <AppScreen header={<PageHeader title="Battery help" subtitle="Keep location sharing running" back />}>
+      <Panel style={{ gap: spacing.sm }}>
+        <Text variant="body" color={palette.ink}>
           Some phones stop apps that run in the background to save battery. If that happens during a trip your school sees your vehicle go offline.
         </Text>
         <Text variant="small">{'Set SMSS to "Unrestricted" (or "No restrictions") in your phone\'s battery settings.'}</Text>
-      </Card>
+      </Panel>
 
       <Button title="Open battery settings" icon="battery-charging" onPress={() => void openBatterySettings()} />
 
-      <Text variant="heading">By phone brand</Text>
+      <Text variant="heading" color={palette.ink}>
+        By phone brand
+      </Text>
       <View style={{ gap: spacing.sm }}>
         {BATTERY_HINTS.map((h) => (
-          <Card key={h.maker} style={styles.hint}>
-            <Text variant="label" color={colors.ink} weight="semibold">
+          <Panel key={h.maker} style={styles.hint}>
+            <Text variant="label" color={palette.ink} weight="semibold">
               {h.maker}
             </Text>
             <Text variant="small">{h.hint}</Text>
-          </Card>
+          </Panel>
         ))}
       </View>
       <Text variant="small">{'Menu names change between Android versions. If you cannot find these, search "battery" in Settings.'}</Text>
       <Button title="Done" variant="secondary" onPress={() => router.back()} />
-    </Screen>
+    </AppScreen>
   );
 }
 

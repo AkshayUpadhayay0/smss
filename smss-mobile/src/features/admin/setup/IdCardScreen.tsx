@@ -9,7 +9,7 @@ import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { useSeed } from '../exams/parts';
 import { PhotoEditor } from '../people/Photo';
 import { Heading, Toggle } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useUnsaved } from './parts';
 import { HEX } from './rules';
 
@@ -107,7 +107,7 @@ export function AdminIdCard() {
   const { onBack } = useUnsaved(dirty);
   const data = seed.data;
   return (
-    <AdminScreen header={<PageHeader back onBack={onBack} title="ID card" />}>
+    <AppScreen header={<PageHeader back onBack={onBack} title="ID card" />}>
       <QueryState loading={seed.isPending} error={seed.error} onRetry={() => void seed.refetch()}>
         {data ? (
           <Editor
@@ -124,6 +124,6 @@ export function AdminIdCard() {
           />
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

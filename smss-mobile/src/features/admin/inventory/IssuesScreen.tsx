@@ -11,7 +11,7 @@ import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Pager, UnsureNote, unsure, VoidAction } from '../money/parts';
 import { ListItem, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ItemPicker } from './parts';
 import { qty, quantity, returnLines } from './rules';
 
@@ -192,7 +192,7 @@ export function AdminIssues() {
     setPage(1);
   };
   return (
-    <AdminScreen header={<PageHeader back title="Issue and return" subtitle="Items handed out" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Issue and return" subtitle="Items handed out" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {creating && today ? (
         <IssueForm today={today} done={close} />
       ) : openId !== null ? (
@@ -211,6 +211,6 @@ export function AdminIssues() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

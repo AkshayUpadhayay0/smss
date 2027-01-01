@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { openFile } from '../../../lib/attachments';
 import { ErrorLine, LinkButton } from '../daily/parts';
-import { Panel } from '../ui';
+import { Panel } from '../../../components/look/ui';
 
 /**
  * A query that seeds a form. It sits outside ['admin'] and never refetches by itself: a silent refetch under unsaved input would move the version a save is

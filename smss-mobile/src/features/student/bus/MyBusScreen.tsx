@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type RefAttributes } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { WebView as NativeWebView, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
@@ -9,14 +9,16 @@ import { Chip, type ChipTone } from '../../../components/Chip';
 import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState } from '../../../components/ErrorState';
 import { Icon } from '../../../components/Icon';
-import { Screen } from '../../../components/Screen';
+import { AppScreen } from '../../../components/look/ui';
+import { StudentHeader } from '../ui';
 import { Skeleton } from '../../../components/Skeleton';
 import { Text } from '../../../components/Text';
 import { MAP_CONFIG } from '../../../config/map';
 import { colors, radii, spacing } from '../../../theme/tokens';
 import { useMyBus, useStudentYear } from '../queries';
 import { buildUpdateScript, deriveBusState, mapPoints, type BusCard, type ScheduledCard } from './busView';
-import { buildMapPage } from './mapPage';
+import { buildMapPage } from './mapPage';
+
 import { isBlocked } from '../year';
 import { YearBanner } from '../YearBanner';
 
@@ -82,7 +84,6 @@ const PAGE = buildMapPage({
  * and they carry the Referer set through the WebView's baseUrl (see src/config/map.ts).
  */
 export function MyBusScreen() {
-  const router = useRouter();
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -116,14 +117,14 @@ export function MyBusScreen() {
   // a bus belongs to the current year's assignment: outside it, only the message
   if (isBlocked('bus', year)) {
     return (
-      <Screen title="Where is my bus" onBack={() => router.back()}>
+      <AppScreen header={<StudentHeader title="My bus" />}>
         <YearBanner />
-      </Screen>
+      </AppScreen>
     );
   }
 
   return (
-    <Screen title="Where is my bus" subtitle={state && state.kind !== 'NOT_ASSIGNED' ? state.areaName : undefined} onBack={() => router.back()} onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
+    <AppScreen header={<StudentHeader title="My bus" subtitle={state && state.kind !== 'NOT_ASSIGNED' ? state.areaName : 'Live location'} />} onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
       {query.isPending ? (
         <View style={{ gap: spacing.md }} accessibilityLabel="Loading" accessibilityLiveRegion="polite">
           <Skeleton height={260} />
@@ -212,7 +213,7 @@ export function MyBusScreen() {
           </Pressable>
         </>
       ) : null}
-    </Screen>
+    </AppScreen>
   );
 }
 

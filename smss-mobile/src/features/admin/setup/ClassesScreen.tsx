@@ -8,8 +8,8 @@ import { Segmented } from '../../../components/Segmented';
 import { Select } from '../../../components/Select';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { ListItem, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { useYearPick, YearSelect } from './parts';
 import { validOrder } from './rules';
 
@@ -94,7 +94,7 @@ export function AdminClasses() {
     confirm(`${active ? 'Deactivate' : 'Activate'} ${what}?`, `"${label}" will be marked ${active ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, active ? 'Deactivate' : 'Activate', run);
   const list = tab === 'classes' ? classes : sections;
   return (
-    <AdminScreen header={<PageHeader back title="Classes and sections" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Classes and sections" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {editClass ? (
         <ClassForm item={editClass === 'new' ? null : editClass} all={sortedClasses} yearId={yearId} done={() => setEditClass(null)} />
       ) : editSection ? (
@@ -119,7 +119,7 @@ export function AdminClasses() {
                         right={active ? null : 'Inactive'}
                         onPress={() => setEditClass(c)}
                       />
-                      <LinkButton title={active ? 'Deactivate' : 'Activate'} color={active ? adminColors.red : undefined} onPress={() => toggle(c.className, 'class', active, () => toggleC.mutate(c.classId))} />
+                      <LinkButton title={active ? 'Deactivate' : 'Activate'} color={active ? palette.red : undefined} onPress={() => toggle(c.className, 'class', active, () => toggleC.mutate(c.classId))} />
                     </View>
                   );
                 })
@@ -134,13 +134,13 @@ export function AdminClasses() {
                         right={active ? null : 'Inactive'}
                         onPress={() => setEditSection(s)}
                       />
-                      <LinkButton title={active ? 'Deactivate' : 'Activate'} color={active ? adminColors.red : undefined} onPress={() => toggle(label, 'section', active, () => toggleS.mutate(s.sectionId))} />
+                      <LinkButton title={active ? 'Deactivate' : 'Activate'} color={active ? palette.red : undefined} onPress={() => toggle(label, 'section', active, () => toggleS.mutate(s.sectionId))} />
                     </View>
                   );
                 })}
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

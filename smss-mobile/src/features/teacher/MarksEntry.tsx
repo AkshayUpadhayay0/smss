@@ -1,14 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../../api/errors';
 import { createAssessment, type RosterStudent } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { formatFull } from '../../lib/dates';
 import { formatMarks } from '../../lib/format';
@@ -16,6 +13,8 @@ import { colors, fonts, MIN_TOUCH, radii } from '../../theme/tokens';
 import type { TestSetup } from './MarksSetup';
 import { teacherKeys, useAssessmentRoster } from './queries';
 import { checkMark } from './rules';
+import { Page } from './Page';
+import { Panel } from '../../components/look/ui';
 
 interface Row {
   text: string;
@@ -24,7 +23,7 @@ interface Row {
 
 function Summary({ setup, onEdit, disabled }: { setup: TestSetup; onEdit: () => void; disabled: boolean }) {
   return (
-    <Card style={{ gap: 6 }}>
+    <Panel style={{ gap: 6 }}>
       <View style={styles.between}>
         <Text variant="heading" style={{ flex: 1 }}>
           {setup.title}
@@ -37,7 +36,7 @@ function Summary({ setup, onEdit, disabled }: { setup: TestSetup; onEdit: () => 
       <Text variant="small">
         {setup.typeName} · {formatFull(setup.testDate)} · Max {formatMarks(setup.maxMarks)}
       </Text>
-    </Card>
+    </Panel>
   );
 }
 
@@ -71,6 +70,7 @@ function Roster({ setup, roster, onEdit, onRecordAnother, onRefresh, refreshing 
     onSuccess: () => {
       setRecorded(true);
       void client.invalidateQueries({ queryKey: teacherKeys.dashboard });
+      void client.invalidateQueries({ queryKey: teacherKeys.assessments });
     },
   });
 
@@ -80,30 +80,30 @@ function Roster({ setup, roster, onEdit, onRecordAnother, onRefresh, refreshing 
 
   if (recorded) {
     return (
-      <Screen title="Enter marks">
-        <Card style={{ gap: 12, alignItems: 'center' }}>
+      <Page title="New assessment" onBack={onRecordAnother}>
+        <Panel style={{ gap: 12, alignItems: 'center' }}>
           <Icon name="check-circle" size={40} color={colors.success} />
           <Text variant="heading">Test recorded</Text>
           <Text variant="body" style={{ textAlign: 'center' }}>
             {setup.title} · {setup.sectionLabel} · {setup.subjectName}
           </Text>
           <Button title="Record another test" icon="plus" onPress={onRecordAnother} style={{ alignSelf: 'stretch' }} />
-        </Card>
-      </Screen>
+        </Panel>
+      </Page>
     );
   }
 
   const footer = (
-    <SafeAreaView edges={['left', 'right']} style={styles.footer}>
+    <View style={styles.footer}>
       <Text variant="label" color={allCovered ? colors.success : colors.warningText} accessibilityLiveRegion="polite">
         {covered} of {roster.length} covered
       </Text>
       <Button title="Submit marks" icon="send" onPress={() => submit.mutate()} disabled={!allCovered} loading={submit.isPending} />
-    </SafeAreaView>
+    </View>
   );
 
   return (
-    <Screen title="Enter marks" onBack={onEdit} footer={footer} onRefresh={onRefresh} refreshing={refreshing}>
+    <Page title="New assessment" onBack={onEdit} footer={footer} onRefresh={onRefresh} refreshing={refreshing}>
       <Summary setup={setup} onEdit={onEdit} disabled={submit.isPending} />
       {submit.isError ? (
         <View style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
@@ -118,7 +118,7 @@ function Roster({ setup, roster, onEdit, onRecordAnother, onRefresh, refreshing 
         const incomplete = check.state === 'empty';
         const invalid = check.state === 'invalid';
         return (
-          <Card key={student.studentId} style={[styles.row, incomplete && styles.incomplete, invalid && styles.invalid]}>
+          <Panel key={student.studentId} style={[styles.row, incomplete && styles.incomplete, invalid && styles.invalid]}>
             <View style={{ flex: 1 }}>
               <Text variant="heading" style={{ fontSize: 15 }} numberOfLines={1}>
                 {student.fullName}
@@ -158,11 +158,11 @@ function Roster({ setup, roster, onEdit, onRecordAnother, onRefresh, refreshing 
                 Absent
               </Text>
             </Pressable>
-          </Card>
+          </Panel>
         );
       })}
 
-    </Screen>
+    </Page>
   );
 }
 
@@ -174,7 +174,7 @@ export function MarksEntry({ setup, onEdit, onRecordAnother }: { setup: TestSetu
     return <Roster key={roster.dataUpdatedAt} setup={setup} roster={roster.data} onEdit={onEdit} onRecordAnother={onRecordAnother} onRefresh={reload} refreshing={roster.isRefetching} />;
   }
   return (
-    <Screen title="Enter marks" onBack={onEdit} onRefresh={reload} refreshing={roster.isRefetching}>
+    <Page title="New assessment" onBack={onEdit} onRefresh={reload} refreshing={roster.isRefetching}>
       <QueryState
         loading={roster.isPending}
         error={roster.error}
@@ -183,7 +183,7 @@ export function MarksEntry({ setup, onEdit, onRecordAnother }: { setup: TestSetu
       >
         {null}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }
 
@@ -195,5 +195,5 @@ const styles = StyleSheet.create({
   input: { width: 80, minHeight: MIN_TOUCH, borderRadius: radii.input, borderWidth: 1.5, borderColor: colors.inputBorder, backgroundColor: colors.surface, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   absent: { alignItems: 'center', justifyContent: 'center', minHeight: MIN_TOUCH, minWidth: 60, paddingHorizontal: 6, borderRadius: radii.chip, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
   error: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: radii.input, backgroundColor: colors.dangerTint },
-  footer: { gap: 8, padding: 16, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { gap: 10 },
 });

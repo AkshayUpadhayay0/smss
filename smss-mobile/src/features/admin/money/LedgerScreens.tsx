@@ -11,15 +11,15 @@ import { addDays, formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { Line, Pager, VoidAction } from './parts';
 import { amountOf, isMoney, newRequestId } from './rules';
 
 function Ledger({ line }: { line: LedgerLine }) {
   return (
     <Panel style={{ gap: 4 }}>
-      <Line label={`${line.categoryName} · ${formatFull(line.date.slice(0, 10))}`} value={`${line.direction === 'IN' ? '+' : '-'} ${inr(line.amount)}`} color={line.direction === 'IN' ? adminColors.green : adminColors.red} />
+      <Line label={`${line.categoryName} · ${formatFull(line.date.slice(0, 10))}`} value={`${line.direction === 'IN' ? '+' : '-'} ${inr(line.amount)}`} color={line.direction === 'IN' ? palette.green : palette.red} />
       <Muted>{[line.voucherNumber, line.paymentMode, line.party, line.status === 'Voided' ? 'Voided' : null].filter(Boolean).join(' · ')}</Muted>
     </Panel>
   );
@@ -37,7 +37,7 @@ export function AdminTransactions() {
   );
   const d = list.data;
   return (
-    <AdminScreen header={<PageHeader back title="Transactions" subtitle={d ? `In ${inr(d.moneyIn)} · Out ${inr(d.moneyOut)}` : null} />} onRefresh={() => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Transactions" subtitle={d ? `In ${inr(d.moneyIn)} · Out ${inr(d.moneyOut)}` : null} />} onRefresh={() => void list.refetch()}>
       {today ? (
         <>
           <DateField
@@ -90,7 +90,7 @@ export function AdminTransactions() {
         ))}
         {d ? <Pager page={page} size={25} total={d.totalCount} onPage={setPage} /> : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -145,7 +145,7 @@ export function AdminCashBook() {
   const d = book.data;
 
   return (
-    <AdminScreen header={<PageHeader back title="Cash Book" subtitle={date ? formatFull(date) : null} />} onRefresh={() => date && void book.refetch()}>
+    <AppScreen header={<PageHeader back title="Cash Book" subtitle={date ? formatFull(date) : null} />} onRefresh={() => date && void book.refetch()}>
       {date && today ? (
         <>
           <DateField label="Date" value={date} initial={today} max={today} onChange={setPicked} />
@@ -194,6 +194,6 @@ export function AdminCashBook() {
           </QueryState>
         </>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }

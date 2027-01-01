@@ -6,8 +6,8 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { ListItem, Toggle, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 
 export interface LookupConfig { path: string; title: string; singular: string; idKey: string; nameKey: string; codeKey?: string; codeRequired?: boolean; codeMax?: number; optional?: boolean }
 
@@ -55,7 +55,7 @@ export function AdminLookup({ config }: { config: LookupConfig }) {
     .filter((i) => !q || [i[config.nameKey], config.codeKey ? i[config.codeKey] : '', i.description].some((v) => String(v ?? '').toLowerCase().includes(q)))
     .sort((a, b) => String(a[config.nameKey]).localeCompare(String(b[config.nameKey]), undefined, { numeric: true }));
   return (
-    <AdminScreen header={<PageHeader back title={config.title} />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title={config.title} />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {editing ? (
         <Form config={config} item={editing === 'new' ? null : editing} done={() => setEditing(null)} />
       ) : (
@@ -80,7 +80,7 @@ export function AdminLookup({ config }: { config: LookupConfig }) {
                   {active && i.isProtected ? null : (
                     <LinkButton
                       title={active ? 'Deactivate' : 'Activate'}
-                      color={active ? adminColors.red : undefined}
+                      color={active ? palette.red : undefined}
                       disabled={toggle.isPending}
                       onPress={() => confirm(`${active ? 'Deactivate' : 'Activate'} ${config.singular}?`, `"${name}" will be marked ${active ? 'Inactive. Nothing is deleted.' : 'Active again.'}`, active ? 'Deactivate' : 'Activate', () => toggle.mutate(id))}
                     />
@@ -91,6 +91,6 @@ export function AdminLookup({ config }: { config: LookupConfig }) {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

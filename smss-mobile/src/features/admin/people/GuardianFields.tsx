@@ -7,7 +7,7 @@ import { Input } from '../../../components/Input';
 import { Select } from '../../../components/Select';
 import { Text } from '../../../components/Text';
 import { ErrorLine, LinkButton, Muted } from '../daily/parts';
-import { Panel } from '../ui';
+import { Panel } from '../../../components/look/ui';
 import { Heading, Toggle, useLookup } from './parts';
 import { primaryOf, type GuardianForm } from './rules';
 

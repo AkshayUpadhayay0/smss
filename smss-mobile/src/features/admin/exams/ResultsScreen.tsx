@@ -11,7 +11,7 @@ import { formatFull } from '../../../lib/dates';
 import { openFile } from '../../../lib/attachments';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, ListItem, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 import { FileLink } from './parts';
 import { useSchemeSection } from './pick';
 import { RESULT_LABEL } from './rules';
@@ -159,7 +159,7 @@ function Results({ schemeId, sectionId, terms }: { schemeId: number; sectionId: 
 export function AdminResults() {
   const { context, row, terms, picker } = useSchemeSection();
   return (
-    <AdminScreen header={<PageHeader back title="Results and publish" />}>
+    <AppScreen header={<PageHeader back title="Results and publish" />}>
       <QueryState loading={context.isPending} error={context.error} onRetry={() => void context.refetch()} empty={row ? null : { title: 'No section to show yet.' }}>
         {row ? (
           <>
@@ -168,6 +168,6 @@ export function AdminResults() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

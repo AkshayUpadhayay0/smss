@@ -6,7 +6,7 @@ import { DateField } from '../../../components/DateField';
 import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { useSeed } from './parts';
 
 interface Draft { date: string | null; classDates: Record<number, string> }
@@ -64,12 +64,12 @@ export function AdminExamSchedule() {
   const today = useSchoolAdminDashboard().data?.today;
   const list = useSeed(['schedule'], api.getSchedule);
   return (
-    <AdminScreen header={<PageHeader back title="Exam schedule" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Exam schedule" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.length ? null : { title: 'No exams are set up yet.', message: 'Create a report scheme first.' }}>
         {today
           ? list.data?.map((s) => <SchemeDates key={s.schemeId} scheme={s} today={today} saved={(x) => list.set((list.data ?? []).map((o) => (o.schemeId === x.schemeId ? x : o)))} />)
           : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

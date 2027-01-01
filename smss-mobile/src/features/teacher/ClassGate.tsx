@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import type { TeacherDashboard, TeacherSection } from '../../api/teacher';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { classLabel } from '../../lib/format';
 import { useTeacherDashboard } from './queries';
+import { Page } from './Page';
 
 export interface ClassContext {
   section: TeacherSection;
@@ -28,7 +28,7 @@ export function ClassGate({ sectionId, title, children }: { sectionId: number; t
 
   const unavailable = d?.partsUnavailable.includes('classTeacherOf');
   return (
-    <Screen title={title} onBack={onBack} edges={['top', 'left', 'right', 'bottom']} onRefresh={() => void dashboard.refetch()} refreshing={dashboard.isRefetching}>
+    <Page title={title} onBack={onBack} onRefresh={() => void dashboard.refetch()} refreshing={dashboard.isRefetching}>
       <QueryState
         loading={dashboard.isPending}
         error={dashboard.error}
@@ -41,6 +41,6 @@ export function ClassGate({ sectionId, title, children }: { sectionId: number; t
       >
         {null}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }

@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Card } from '../../components/Card';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
+import { AppScreen } from '../../components/look/ui';
 import { Text } from '../../components/Text';
 import { apiDayOfWeek, formatTime, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
 import { useServerToday, useStudentYear, useTimetable } from './queries';
 import { isBlocked } from './year';
 import { YearBanner } from './YearBanner';
+import { useChildId } from './source';
+import { Line, StudentHeader, useTitle } from './ui';
 
 const DAYS = [1, 2, 3, 4, 5, 6]; // Monday .. Saturday, as the API numbers them
 
 export function StudentTimetable() {
   const timetable = useTimetable();
+  const title = useTitle();
+  const child = !!useChildId();
   const year = useStudentYear().data;
   const { today, query: dashboard } = useServerToday();
   const [picked, setPicked] = useState<number | null>(null);
@@ -31,8 +34,8 @@ export function StudentTimetable() {
   };
 
   return (
-    <Screen title="Timetable" onRefresh={refresh} refreshing={timetable.isRefetching}>
-      <YearBanner />
+    <AppScreen header={<StudentHeader title={child ? title('timetable') : 'Timetable'} subtitle={year?.academicYearName ? `Academic year ${year.academicYearName}` : null} />} onRefresh={refresh} refreshing={timetable.isRefetching}>
+      <YearBanner warningOnly />
       {isBlocked('timetable', year) ? null : (
       <>
       <View style={styles.days} accessibilityRole="tablist">
@@ -62,41 +65,18 @@ export function StudentTimetable() {
         onRetry={refresh}
         empty={!hasAny ? { title: `No classes on ${WEEKDAYS_LONG[selected - 1]}`, message: 'Nothing is scheduled for this day.', icon: 'calendar' } : null}
       >
-        <Card style={{ gap: 4 }}>
-          {dayRows.map(({ period, entry }) => (
-            <View key={period.periodId} style={styles.row} accessible accessibilityLabel={entry ? `Period ${period.periodNumber}, ${entry.subjectName}, ${entry.employeeName}, ${formatTime(period.startTime)} to ${formatTime(period.endTime)}` : `Period ${period.periodNumber}, no class`}>
-              <View style={[styles.num, !entry && { backgroundColor: colors.divider }]}>
-                <Text variant="label" weight="bold" color={entry ? colors.primaryText : colors.muted}>
-                  {period.periodNumber}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                {entry ? (
-                  <>
-                    <Text variant="heading" style={{ fontSize: 15 }}>
-                      {entry.subjectName}
-                    </Text>
-                    <Text variant="small">
-                      {entry.employeeName}
-                      {entry.roomNo ? ` · Room ${entry.roomNo}` : ''}
-                    </Text>
-                  </>
-                ) : (
-                  <Text variant="small">No class</Text>
-                )}
-              </View>
-              <Text variant="small" style={{ textAlign: 'right' }}>
-                {formatTime(period.startTime)}
-                {'\n'}
-                {formatTime(period.endTime)}
-              </Text>
-            </View>
-          ))}
-        </Card>
+        {dayRows.map(({ period, entry }) => (
+          <Line
+            key={period.periodId}
+            lead={period.periodNumber}
+            title={entry ? entry.subjectName : 'No class'}
+            subtitle={[entry?.employeeName, entry?.roomNo ? `Room ${entry.roomNo}` : null, `${formatTime(period.startTime)} – ${formatTime(period.endTime)}`].filter(Boolean).join(' · ')}
+          />
+        ))}
       </QueryState>
       </>
       )}
-    </Screen>
+    </AppScreen>
   );
 }
 
@@ -105,6 +85,4 @@ const styles = StyleSheet.create({
   day: { flex: 1, minHeight: MIN_TOUCH, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   daySelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   dayToday: { borderColor: colors.primary, borderWidth: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH + 12, paddingVertical: 6 },
-  num: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
 });

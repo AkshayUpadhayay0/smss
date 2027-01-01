@@ -2,13 +2,13 @@ import { useRouter } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '../../components/Icon';
-import { Text } from '../../components/Text';
+import { Icon, type IconName } from '../Icon';
+import { Text } from '../Text';
 import { MIN_TOUCH } from '../../theme/tokens';
-import { adminColors, adminShadow, headerGradient } from './theme';
+import { palette, cardShadow, headerGradient } from './theme';
 
-/** A page of the School Admin app: the gradient header (edge to edge, behind the status bar) and the scrolling body under it. */
-export function AdminScreen({ header, children, onRefresh, refreshing = false, footer }: { header: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; footer?: ReactNode }) {
+/** A page in the new look: the gradient header (edge to edge, behind the status bar) and the scrolling body under it. */
+export function AppScreen({ header, children, onRefresh, refreshing = false, footer }: { header: ReactNode; children: ReactNode; onRefresh?: () => void; refreshing?: boolean; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -17,7 +17,7 @@ export function AdminScreen({ header, children, onRefresh, refreshing = false, f
       <ScrollView
         contentContainerStyle={[styles.body, { paddingBottom: (footer ? 0 : insets.bottom) + 16 }]}
         keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={adminColors.primary} colors={[adminColors.primary]} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} colors={[palette.primary]} /> : undefined}
       >
         {children}
       </ScrollView>
@@ -32,16 +32,16 @@ export function PageHeader({ title, subtitle, back, onBack }: { title: string; s
   return (
     <View style={styles.pageHeader}>
       {back ? (
-        <Pressable onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/(admin)' as never)))} accessibilityRole="button" accessibilityLabel="Go back" style={styles.back}>
-          <Icon name="arrow-left" size={22} color={adminColors.onHeader} />
+        <Pressable onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} accessibilityRole="button" accessibilityLabel="Go back" style={styles.back}>
+          <Icon name="arrow-left" size={22} color={palette.onHeader} />
         </Pressable>
       ) : null}
       <View style={styles.flex}>
-        <Text variant="title" color={adminColors.onHeader} accessibilityRole="header">
+        <Text variant="title" color={palette.onHeader} accessibilityRole="header">
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="small" color={adminColors.onHeader}>
+          <Text variant="small" color={palette.onHeader}>
             {subtitle}
           </Text>
         ) : null}
@@ -58,18 +58,18 @@ export function Panel({ style, ...rest }: ViewProps & { style?: StyleProp<ViewSt
 export function MenuRow({ title, subtitle, icon, color, onPress }: { title: string; subtitle: string; icon: IconName; color: string; onPress?: () => void }) {
   const row = (
     <Panel style={styles.menuRow}>
-      <View style={[styles.menuIcon, { backgroundColor: onPress ? color : adminColors.grey }]}>
-        <Icon name={icon} size={20} color={adminColors.onHeader} />
+      <View style={[styles.menuIcon, { backgroundColor: onPress ? color : palette.grey }]}>
+        <Icon name={icon} size={20} color={palette.onHeader} />
       </View>
       <View style={styles.flex}>
-        <Text variant="body" weight="semibold" color={adminColors.ink}>
+        <Text variant="body" weight="semibold" color={palette.ink}>
           {title}
         </Text>
-        <Text variant="small" color={adminColors.muted}>
+        <Text variant="small" color={palette.muted}>
           {subtitle}
         </Text>
       </View>
-      {onPress ? <Icon name="chevron-right" size={20} color={adminColors.muted} /> : null}
+      {onPress ? <Icon name="chevron-right" size={20} color={palette.muted} /> : null}
     </Panel>
   );
   if (!onPress) return row;
@@ -101,10 +101,10 @@ export function confirm(title: string, message: string, action: string, onYes: (
 }
 
 const styles = StyleSheet.create({
-  footer: { backgroundColor: adminColors.surface, paddingHorizontal: 16, paddingTop: 10, gap: 8, ...adminShadow },
-  screen: { flex: 1, backgroundColor: adminColors.background },
+  footer: { backgroundColor: palette.surface, paddingHorizontal: 16, paddingTop: 10, gap: 8, ...cardShadow },
+  screen: { flex: 1, backgroundColor: palette.background },
   header: {
-    backgroundColor: adminColors.headerStart,
+    backgroundColor: palette.headerStart,
     backgroundImage: headerGradient,
     paddingHorizontal: 20,
     paddingBottom: 18,
@@ -113,9 +113,9 @@ const styles = StyleSheet.create({
   },
   body: { padding: 16, gap: 12, flexGrow: 1 },
   pageHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: MIN_TOUCH },
-  back: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 14, backgroundColor: adminColors.onHeaderTint, alignItems: 'center', justifyContent: 'center' },
+  back: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 14, backgroundColor: palette.onHeaderTint, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, gap: 2 },
-  panel: { backgroundColor: adminColors.surface, borderRadius: 20, padding: 14, ...adminShadow },
+  panel: { backgroundColor: palette.surface, borderRadius: 20, padding: 14, ...cardShadow },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
   menuIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },

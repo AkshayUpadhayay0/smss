@@ -5,7 +5,7 @@ import * as api from '../../../api/adminSetup';
 import { Select } from '../../../components/Select';
 import { Muted } from '../daily/parts';
 import { useLookup } from '../people/parts';
-import { confirm, useCloseOnBack } from '../ui';
+import { confirm, useCloseOnBack } from '../../../components/look/ui';
 
 /** The academic year a screen works in: the current one until another is picked. */
 export function useYearPick() {

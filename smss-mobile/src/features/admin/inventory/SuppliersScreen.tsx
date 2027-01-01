@@ -7,7 +7,7 @@ import { Input } from '../../../components/Input';
 import { QueryState } from '../../../components/QueryState';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { ListItem, useLookup } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { supplierProblem } from './rules';
 
 function SupplierForm({ supplier, done }: { supplier: Supplier | null; done: () => void }) {
@@ -51,7 +51,7 @@ export function AdminSuppliers() {
   const q = search.trim().toLowerCase();
   const rows = (list.data?.items ?? []).filter((s) => !q || [s.supplierName, s.contactPerson, s.mobile, s.email, s.gstin].some((v) => v?.toLowerCase().includes(q)));
   return (
-    <AdminScreen header={<PageHeader back title="Suppliers" subtitle="Who the school buys from" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Suppliers" subtitle="Who the school buys from" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {form ? (
         <SupplierForm supplier={form.supplier} done={() => setForm(null)} />
       ) : (
@@ -78,6 +78,6 @@ export function AdminSuppliers() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

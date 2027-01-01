@@ -1,30 +1,6 @@
 import type { ChipState, FamilyChild } from '../../api/family';
-import { openIn, type FeatureCode } from '../lock/rules';
 
 // Pure wording and rules for the parent screens (unit-tested). Nothing here touches the network or a native module.
-
-export const CHILD_TABS = [
-  { value: 'profile', label: 'Profile' },
-  { value: 'attendance', label: 'Attendance' },
-  { value: 'homework', label: 'Homework' },
-  { value: 'timetable', label: 'Timetable' },
-  { value: 'exams', label: 'Exams' },
-  { value: 'reports', label: 'Report cards' },
-  { value: 'fees', label: 'Fees' },
-  { value: 'leave', label: 'Leave' },
-] as const;
-export type ChildTab = (typeof CHILD_TABS)[number]['value'];
-
-// The child tabs that belong to a feature. Profile always shows, and so does Fees: with Fees locked it holds the existing receipts only.
-const CHILD_TAB_FEATURE: Partial<Record<ChildTab, FeatureCode>> = { attendance: 'ATTENDANCE', homework: 'HOMEWORK', timetable: 'TIMETABLE', exams: 'EXAMINATIONS', reports: 'EXAMINATIONS', leave: 'LEAVE' };
-
-export function childTabs(openFeatures: readonly string[] | undefined): { value: ChildTab; label: string }[] {
-  const open = openIn(openFeatures);
-  return CHILD_TABS.filter((t) => {
-    const code = CHILD_TAB_FEATURE[t.value];
-    return !code || open(code);
-  }).map((t) => ({ value: t.value, label: t.value === 'fees' && !open('FEES') ? 'Receipts' : t.label }));
-}
 
 export function chipLabel(state: ChipState): string {
   switch (state) {
@@ -47,11 +23,6 @@ export function classLabel(c: Pick<FamilyChild, 'className' | 'sectionName'>): s
   return c.className ? (c.sectionName ? `${c.className} – ${c.sectionName}` : c.className) : 'Not in a class';
 }
 
-/** Homework and the timetable only make sense in the current year: outside it the tab shows this message and asks for nothing. */
-export function tabNotice(tab: ChildTab, c: Pick<FamilyChild, 'yearNotice'>): string | null {
-  return (tab === 'homework' || tab === 'timetable') && c.yearNotice ? c.yearNotice : null;
-}
-
 /** The chip on a card: the read-only state, else today's attendance. */
 export function cardChip(c: FamilyChild): { label: string; tone: 'neutral' | 'success' | 'danger' | 'warning' } {
   if (c.chipState) return { label: chipLabel(c.chipState), tone: 'warning' };
@@ -69,13 +40,6 @@ export function lastThirtyDays(now: Date): { from: string; to: string } {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
   return { from: iso(from), to: iso(now) };
-}
-
-/** The month a calendar page shows: its first and last day. */
-export function monthWindow(year: number, month: number): { from: string; to: string } {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const last = new Date(year, month, 0).getDate();
-  return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(last)}` };
 }
 
 /** The change-password form's own checks (the server's rule is 8+ characters; it stays the authority). */

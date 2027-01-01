@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../../api/errors';
 import { deleteHomework, updateHomework, type MyHomework } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { DateField } from '../../components/DateField';
 import { Icon } from '../../components/Icon';
@@ -18,6 +17,7 @@ import { colors, radii, spacing } from '../../theme/tokens';
 import { AttachmentButton, DueChip } from '../student/parts';
 import { teacherKeys, useMyHomework } from './queries';
 import { HOMEWORK_DESCRIPTION_MAX, HOMEWORK_TITLE_MAX } from './rules';
+import { Panel } from '../../components/look/ui';
 
 function EditSheet({ hw, today, onClose }: { hw: MyHomework; today: string; onClose: () => void }) {
   const client = useQueryClient();
@@ -117,7 +117,7 @@ export function MyHomeworkList({ today }: { today: string }) {
         empty={list.length === 0 ? { title: 'No homework yet', message: 'Homework you publish will show up here.', icon: 'book-open' } : null}
       >
         {list.map((h) => (
-          <Card key={h.homeworkId} style={{ gap: 8 }}>
+          <Panel key={h.homeworkId} style={{ gap: 8 }}>
             <View style={styles.chips}>
               <Chip label={h.subjectName} tone="primary" />
               <Chip label={classLabel(h.className, h.sectionName) ?? ''} tone="neutral" icon="users" />
@@ -131,7 +131,7 @@ export function MyHomeworkList({ today }: { today: string }) {
               <Button title="Edit" icon="edit-2" variant="secondary" onPress={() => setEditing(h)} style={{ flex: 1 }} />
               <Button title="Delete" icon="trash-2" variant="danger" onPress={() => confirmDelete(h)} disabled={remove.isPending} style={{ flex: 1 }} />
             </View>
-          </Card>
+          </Panel>
         ))}
       </QueryState>
       {editing ? <EditSheet hw={editing} today={today} onClose={() => setEditing(null)} /> : null}

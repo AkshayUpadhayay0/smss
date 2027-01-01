@@ -8,8 +8,8 @@ import { LinkButton, Muted } from '../daily/parts';
 import { inr } from '../derive';
 import { Line } from '../money/parts';
 import { Heading, ListItem, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader, Panel } from '../../../components/look/ui';
 import { movementLabel, qty, signed } from './rules';
 
 const ITEMS: { title: string; subtitle: string; icon: IconName; route: string; manage?: boolean }[] = [
@@ -48,9 +48,9 @@ function Summary({ d }: { d: InvDashboard }) {
       <Panel style={{ gap: 6 }}>
         <Line label="Active items" value={show(d.totalActiveItems)} />
         <Line label="Stock value" value={d.totalStockValue === null ? 'Unavailable' : inr(d.totalStockValue)} strong />
-        <Line label="Low stock" value={show(d.lowStockCount)} color={d.lowStockCount ? adminColors.orange : undefined} />
+        <Line label="Low stock" value={show(d.lowStockCount)} color={d.lowStockCount ? palette.orange : undefined} />
         <Line label={`Expiring in ${d.expiringSoonDays} days`} value={show(d.expiringSoonCount)} />
-        <Line label="Expired (with stock)" value={show(d.expiredCount)} color={d.expiredCount ? adminColors.red : undefined} />
+        <Line label="Expired (with stock)" value={show(d.expiredCount)} color={d.expiredCount ? palette.red : undefined} />
         <Line label="Issued, not yet returned" value={show(d.issuedNotReturnedCount)} />
         <Line label="Stock-ins, last 30 days" value={show(d.stockInsLast30Days)} />
         <Line label="Issues, last 30 days" value={show(d.issuesLast30Days)} />
@@ -72,9 +72,9 @@ export function AdminInventoryMenu() {
   const [guide, setGuide] = useState(false);
   const items = ITEMS.filter((i) => !i.manage || dash.data?.canManage !== false);
   return (
-    <AdminScreen header={<PageHeader back title="Inventory" subtitle="The school store" />} onRefresh={() => void dash.refetch()} refreshing={dash.isRefetching}>
+    <AppScreen header={<PageHeader back title="Inventory" subtitle="The school store" />} onRefresh={() => void dash.refetch()} refreshing={dash.isRefetching}>
       {items.map((i) => (
-        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.blue} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
+        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.blue} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
       ))}
       <Heading>Summary</Heading>
       <QueryState loading={dash.isPending} error={dash.error} onRetry={() => void dash.refetch()}>
@@ -88,6 +88,6 @@ export function AdminInventoryMenu() {
           ))}
         </Panel>
       ) : null}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -8,7 +8,7 @@ import { QueryState } from '../../../components/QueryState';
 import { Select } from '../../../components/Select';
 import { useIsOpen } from '../../lock/queries';
 import { Muted } from '../daily/parts';
-import { AdminScreen, PageHeader } from '../ui';
+import { AppScreen, PageHeader } from '../../../components/look/ui';
 import { ListItem, useLookup, useSchoolId } from './parts';
 
 const FEE_STATUSES = ['All', 'Overdue', 'Partially Paid', 'Pending', 'Paid', 'Not Set'];
@@ -36,7 +36,7 @@ export function AdminStudents() {
   const rows = (list.data ?? []).filter((s) => !term || `${s.fullName} ${s.studentId} ${s.admissionNumber} ${s.rollNumber ?? ''}`.toLowerCase().includes(term));
 
   return (
-    <AdminScreen header={<PageHeader back title="Students" subtitle={list.data ? `${rows.length} students` : null} />} onRefresh={() => sectionId && void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Students" subtitle={list.data ? `${rows.length} students` : null} />} onRefresh={() => sectionId && void list.refetch()}>
       <Select
         label="Academic year"
         value={year}
@@ -82,6 +82,6 @@ export function AdminStudents() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

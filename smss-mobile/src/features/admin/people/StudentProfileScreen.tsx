@@ -8,8 +8,8 @@ import { QueryState } from '../../../components/QueryState';
 import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { StudentDocumentsSection } from './Documents';
 import { Facts, Heading, ListItem, OpenFile, ResetPassword, useLookup, useSchoolId } from './parts';
 import { PhotoEditor } from './Photo';
@@ -26,7 +26,7 @@ export function AdminStudentProfile({ studentId }: { studentId: string }) {
   const login = resend.data ?? create.data;
 
   return (
-    <AdminScreen header={<PageHeader back title={s?.fullName ?? 'Student'} subtitle={s ? [s.className, s.sectionName].filter(Boolean).join(' · ') : null} />} onRefresh={() => void profile.refetch()}>
+    <AppScreen header={<PageHeader back title={s?.fullName ?? 'Student'} subtitle={s ? [s.className, s.sectionName].filter(Boolean).join(' · ') : null} />} onRefresh={() => void profile.refetch()}>
       <QueryState loading={profile.isPending} error={s ? null : profile.error} onRetry={() => void profile.refetch()}>
         {s ? (
           <>
@@ -69,7 +69,7 @@ export function AdminStudentProfile({ studentId }: { studentId: string }) {
               <ResetPassword loginId={s.loginId} name={s.fullName} done={() => setResetting(false)} />
             ) : (
               <Panel style={{ gap: 10 }}>
-                <Text variant="body" color={adminColors.ink} selectable>
+                <Text variant="body" color={palette.ink} selectable>
                   {s.loginId ?? 'No login yet'}
                 </Text>
                 {login ? <Muted>{login.linkSent ? 'A link to set the password was sent to the parent.' : (login.message ?? 'The link could not be sent.')}</Muted> : null}
@@ -106,6 +106,6 @@ export function AdminStudentProfile({ studentId }: { studentId: string }) {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }

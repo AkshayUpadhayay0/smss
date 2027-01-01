@@ -11,7 +11,7 @@ export function monthCells(year: number, month: number): (Ymd | null)[][] {
 }
 
 /** Events of a day (a multi-day event is on every day of it), by start time. */
-export const eventsOn = (day: Ymd, events: readonly SchoolEvent[]): SchoolEvent[] =>
+export const eventsOn = <E extends Pick<SchoolEvent, 'startDate' | 'endDate' | 'eventTitle'> & { startTime?: string | null }>(day: Ymd, events: readonly E[]): E[] =>
   events.filter((e) => e.startDate <= day && e.endDate >= day).sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.eventTitle.localeCompare(b.eventTitle));
 
 export function eventWhen(e: Pick<SchoolEvent, 'startDate' | 'endDate' | 'isAllDay' | 'startTime' | 'endTime'>): string {

@@ -3,11 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { monthlyReportPdfPath } from '../../api/teacher';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { Icon, type IconName } from '../../components/Icon';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
 import { openAttendanceReportPdf } from '../../lib/attachments';
 import { formatMonthYear, monthKey, parts } from '../../lib/dates';
@@ -15,6 +13,8 @@ import { colors, MIN_TOUCH } from '../../theme/tokens';
 import { ClassGate, type ClassContext } from './ClassGate';
 import { reportMonthRange } from './derive';
 import { useMonthlyReport, useReportOptions } from './queries';
+import { Page } from './Page';
+import { Panel } from '../../components/look/ui';
 
 function Step({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
   return (
@@ -56,12 +56,12 @@ function Report({ section, label, dashboard, onBack }: ClassContext) {
   };
 
   return (
-    <Screen title="Attendance report" subtitle={label} onBack={onBack} edges={['top', 'left', 'right', 'bottom']} onRefresh={() => void report.refetch()} refreshing={report.isRefetching}>
-      <Card style={styles.months}>
+    <Page title="Attendance report" subtitle={label} onBack={onBack} onRefresh={() => void report.refetch()} refreshing={report.isRefetching}>
+      <Panel style={styles.months}>
         <Step icon="chevron-left" label="Previous month" disabled={range.min !== null && shown <= range.min} onPress={() => go(shown - 1)} />
         <Text variant="heading">{formatMonthYear(year, month)}</Text>
         <Step icon="chevron-right" label="Next month" disabled={shown >= range.max} onPress={() => go(shown + 1)} />
-      </Card>
+      </Panel>
       <QueryState
         loading={report.isPending}
         error={report.error}
@@ -69,12 +69,12 @@ function Report({ section, label, dashboard, onBack }: ClassContext) {
         empty={report.data && report.data.students.length === 0 ? { title: 'No students in this month', icon: 'users' } : null}
       >
         {summary ? (
-          <Card style={{ gap: 4 }}>
+          <Panel style={{ gap: 4 }}>
             <Text variant="heading">{summary.averagePercentage === null ? 'Nothing marked yet' : `Average attendance ${summary.averagePercentage}%`}</Text>
             <Text variant="small">
               Working days {summary.workingDays} · Not marked {summary.daysNotMarked} · Below {summary.thresholdPercentage}%: {summary.studentsBelowThreshold}
             </Text>
-          </Card>
+          </Panel>
         ) : null}
         <Button title="Download PDF" icon="download" variant="secondary" onPress={() => void download()} loading={busy} />
         {pdfError ? (
@@ -83,7 +83,7 @@ function Report({ section, label, dashboard, onBack }: ClassContext) {
           </Text>
         ) : null}
         {report.data?.students.map((s) => (
-          <Card key={s.studentId} style={styles.row}>
+          <Panel key={s.studentId} style={styles.row}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="heading" style={{ fontSize: 15 }}>
                 {s.fullName}
@@ -95,10 +95,10 @@ function Report({ section, label, dashboard, onBack }: ClassContext) {
               {s.belowThreshold && summary ? <Chip label={`Below ${summary.thresholdPercentage}%`} tone="danger" icon="alert-circle" /> : null}
             </View>
             <Text variant="heading">{s.percentage === null ? '—' : `${s.percentage}%`}</Text>
-          </Card>
+          </Panel>
         ))}
       </QueryState>
-    </Screen>
+    </Page>
   );
 }
 

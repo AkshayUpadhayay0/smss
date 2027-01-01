@@ -13,8 +13,8 @@ import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { isMoney } from '../money/rules';
 import { Heading, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { confirm, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { confirm, Panel } from '../../../components/look/ui';
 import { clampDay, transportRequest } from './rules';
 
 function Dues({ title, rows }: { title: string; rows: TransportPreview['create'] }) {
@@ -102,7 +102,7 @@ function Form({ studentId, data, today }: { studentId: string; data: StudentTran
       <ErrorLine error={review.error} />
       {note ? <Muted>{note}</Muted> : null}
       {open('TRANSPORT') ? <Button title="Review change" variant="secondary" disabled={areaId === null || overrideProblem} loading={review.isPending} onPress={check} /> : null}
-      {a ? <LinkButton title="Stop transport" color={adminColors.red} disabled={review.isPending} onPress={() => review.mutate(null, { onSuccess: setPending })} /> : null}
+      {a ? <LinkButton title="Stop transport" color={palette.red} disabled={review.isPending} onPress={() => review.mutate(null, { onSuccess: setPending })} /> : null}
     </Panel>
   );
 }
@@ -122,7 +122,7 @@ export function StudentTransportSection({ studentId }: { studentId: string }) {
         {d ? (
           <>
             <Panel style={{ gap: 4 }}>
-              <Text variant="body" color={adminColors.ink}>
+              <Text variant="body" color={palette.ink}>
                 {a ? a.areaName : 'Not using school transport'}
               </Text>
               <Muted>

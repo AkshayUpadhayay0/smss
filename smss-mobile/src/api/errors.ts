@@ -24,7 +24,7 @@ export class ApiError extends Error {
     public readonly status: number | null = null,
     /** The server's machine-readable code, when it sends one (only FEATURE_LOCKED today). */
     public readonly code: string | null = null,
-    /** The body of a 409: some "are you sure?" answers say which records are affected. */
+    /** The body of a 409 ("are you sure?" answers say which records are affected) or of a 400 (which fields are wrong). */
     public readonly data: unknown = null,
   ) {
     super(message);
@@ -58,7 +58,7 @@ export function toApiError(status: number, body: unknown): ApiError {
   switch (status) {
     case 400:
     case 422:
-      return new ApiError('validation', safe ?? GENERIC_MESSAGE, status);
+      return new ApiError('validation', safe ?? GENERIC_MESSAGE, status, null, env.data ?? null);
     case 401:
       return new ApiError('unauthorized', serverMessage ?? 'Your session has expired. Please sign in again.', status);
     case 403:

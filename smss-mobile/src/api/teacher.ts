@@ -1,3 +1,4 @@
+import type { ApplyLeave, Leave } from './adminDaily';
 import { api } from './index';
 
 // Typed endpoint module for the TEACHER app. The school and the teacher always come from the token: nothing here sends a school id or an employee id
@@ -248,3 +249,62 @@ export interface ReportOptions {
   years: { academicYearId: number; startDate: string; endDate: string }[];
 }
 export const getReportOptions = (academicYearId: number | null) => api.request<ReportOptions>('/api/Attendance/report/options', { query: { academicYearId } });
+
+// ---- the teacher's own leave (the employee id comes from the token: nothing here names a person)
+export const getMyStaffLeave = () => api.request<Leave[]>('/api/EmployeeLeave/my');
+export const applyStaffLeave = (body: ApplyLeave) => api.request<unknown>('/api/EmployeeLeave', { method: 'POST', body });
+export const cancelStaffLeave = (id: number) => api.request<unknown>(`/api/EmployeeLeave/${id}/cancel`, { method: 'POST' });
+
+// ---- the teacher's own employee record (read only)
+export interface MyEmployee {
+  employeeId: string;
+  fullName: string;
+  designationName: string;
+  departmentName: string;
+  mobileNumber: string;
+  email: string | null;
+}
+export const getMyEmployee = () => api.request<MyEmployee>('/api/Employee/me');
+
+// ---- one student of the teacher's own class. The server leaves out what a teacher does not need (Aadhaar, login id); it sends no address.
+export interface ClassStudentProfile {
+  studentId: string;
+  fullName: string;
+  admissionNumber: string;
+  rollNumber: string | null;
+  genderName: string | null;
+  bloodGroupName: string | null;
+  dateOfBirth: string;
+  guardians: { guardianId: number; fullName: string; relationship: string; mobileNumber: string; isPrimary: boolean }[];
+}
+export const getClassStudent = (studentId: string) => api.request<ClassStudentProfile>(`/api/Student/my-class/${encodeURIComponent(studentId)}`);
+
+export interface StudentAttendance {
+  summary: { markedDays: number; presentPercentage: number | null };
+}
+export const getStudentAttendance = (studentId: string, from: string, to: string) =>
+  api.request<StudentAttendance>(`/api/Attendance/student/${encodeURIComponent(studentId)}`, { query: { from, to } });
+
+// ---- this month's fee status of the teacher's own section (amount status only: no receipts). The list carries no student id.
+export interface SectionFee {
+  monthLabel: string;
+  monthInAcademicYear: boolean;
+  summary: { paid: number; partial: number; unpaid: number; overdue: number; notDueYet: number; noFeeThisMonth: number };
+  students: { rollNumber: string | null; fullName: string; monthStatus: string }[];
+}
+export const getSectionFee = (sectionId: number) => api.request<SectionFee>('/api/Fee/section-status', { query: { sectionId } });
+
+// ---- class tests this teacher recorded
+export interface MyAssessment {
+  assessmentId: number;
+  className: string;
+  sectionName: string;
+  subjectName: string;
+  assessmentTypeName: string;
+  title: string;
+  testDate: string;
+  maxMarks: number;
+  studentCount: number;
+  absentCount: number;
+}
+export const getMyAssessments = () => api.request<MyAssessment[] | null>('/api/Assessment/my').then((list) => list ?? []);

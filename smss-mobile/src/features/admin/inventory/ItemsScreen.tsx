@@ -15,7 +15,7 @@ import { inr } from '../derive';
 import { Line, Pager } from '../money/parts';
 import { ListItem, OpenFile, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
 import { PhotoEditor } from '../people/Photo';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { categoryProblem, itemProblem, money, movementLabel, qty, signed, stockLabel } from './rules';
 
 const TYPES = [
@@ -195,7 +195,7 @@ export function AdminInventoryItems() {
   };
 
   return (
-    <AdminScreen header={<PageHeader back title="Items" subtitle="What the store keeps" />} onRefresh={() => void Promise.all([list.refetch(), categories.refetch()])} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Items" subtitle="What the store keeps" />} onRefresh={() => void Promise.all([list.refetch(), categories.refetch()])} refreshing={list.isRefetching}>
       {form ? (
         <ItemForm item={form.item} categories={categories.data?.items ?? []} done={() => setForm(null)} />
       ) : openId !== null && current ? (
@@ -252,6 +252,6 @@ export function AdminInventoryItems() {
           )}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

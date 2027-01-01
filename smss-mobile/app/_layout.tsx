@@ -69,7 +69,7 @@ function RootStack() {
       <Stack.Protected guard={inApp && role === 'DRIVER'}>
         <Stack.Screen name="(driver)" />
       </Stack.Protected>
-      <Stack.Protected guard={inApp && role === 'SCHOOL_ADMIN'}>
+      <Stack.Protected guard={inApp && (role === 'SCHOOL_ADMIN' || role === 'ADMISSION_STAFF')}>
         <Stack.Screen name="(admin)" />
       </Stack.Protected>
       <Stack.Protected guard={inApp && role === 'GUARDIAN'}>

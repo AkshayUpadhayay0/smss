@@ -8,8 +8,8 @@ import { Select } from '../../../components/Select';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { Heading, ListItem, Toggle, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { useYearPick, YearSelect } from './parts';
 
 type Mode = 'assign' | 'remove' | 'history';
@@ -98,7 +98,7 @@ export function AdminClassTeachers() {
   const sections = list.data?.sections ?? [];
   const locked = pick.year?.isClosed;
   return (
-    <AdminScreen header={<PageHeader back title="Class teachers" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Class teachers" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {open && yearId !== undefined ? (
         <Action yearId={yearId} section={open.section} mode={open.mode} all={sections} done={() => setOpen(null)} />
       ) : (
@@ -115,7 +115,7 @@ export function AdminClassTeachers() {
                   <Muted>{s.hasClassTeacher ? `${s.employeeName}${s.effectiveFrom ? `, since ${formatFull(s.effectiveFrom)}` : ''}` : 'Not assigned'}</Muted>
                   <View style={{ flexDirection: 'row', gap: 16 }}>
                     {locked ? null : <LinkButton title={s.hasClassTeacher ? 'Change' : 'Assign'} onPress={() => setOpen({ mode: 'assign', section: s })} />}
-                    {!locked && s.hasClassTeacher ? <LinkButton title="Remove" color={adminColors.red} onPress={() => setOpen({ mode: 'remove', section: s })} /> : null}
+                    {!locked && s.hasClassTeacher ? <LinkButton title="Remove" color={palette.red} onPress={() => setOpen({ mode: 'remove', section: s })} /> : null}
                     <LinkButton title="History" onPress={() => setOpen({ mode: 'history', section: s })} />
                   </View>
                 </Panel>
@@ -124,6 +124,6 @@ export function AdminClassTeachers() {
           )}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

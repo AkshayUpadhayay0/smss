@@ -11,7 +11,7 @@ import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Pager, UnsureNote, unsure, VoidAction } from '../money/parts';
 import { ListItem, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { ItemPicker } from './parts';
 import { money, movementLabel, qty, quantity, REASONS, signed, signedAdjustment } from './rules';
 
@@ -68,7 +68,7 @@ export function AdminStockIns() {
   useCloseOnBack(adding, useCallback(() => setAdding(false), []));
   const list = useLookup(['inv-stockins', String(voided), page], () => api.getStockIns({ includeVoided: voided, page, pageSize: 20 }));
   return (
-    <AdminScreen header={<PageHeader back title="Add stock" subtitle="Stock received" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Add stock" subtitle="Stock received" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {adding && today ? (
         <StockInForm today={today} done={() => setAdding(false)} />
       ) : (
@@ -102,7 +102,7 @@ export function AdminStockIns() {
           <Muted>A wrong entry is never edited or deleted: void it and add the correct one.</Muted>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -154,7 +154,7 @@ export function AdminAdjustments() {
   useCloseOnBack(adding, useCallback(() => setAdding(false), []));
   const list = useLookup(['inv-adjustments', reason, page], () => api.getAdjustments({ reasonCode: reason || undefined, page, pageSize: 20 }));
   return (
-    <AdminScreen header={<PageHeader back title="Adjustments" subtitle="Damage, loss and count corrections" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <AppScreen header={<PageHeader back title="Adjustments" subtitle="Damage, loss and count corrections" />} onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {adding ? (
         <AdjustmentForm done={() => setAdding(false)} />
       ) : (
@@ -182,6 +182,6 @@ export function AdminAdjustments() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

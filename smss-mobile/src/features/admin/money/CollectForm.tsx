@@ -10,8 +10,8 @@ import { formatFull } from '../../../lib/dates';
 import { ErrorLine, LinkButton, Muted, useAdminAction } from '../daily/parts';
 import { inr } from '../derive';
 import { Toggle, useLookup } from '../people/parts';
-import { adminColors } from '../theme';
-import { confirm, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { confirm, Panel } from '../../../components/look/ui';
 import { Line, unsure, UnsureNote } from './parts';
 import { allocateOldestFirst, amountOf, concessionApplies, paymentPreview, payRows, receivedCheck, rowError, rupees, selectedLines, toPaise, type PayRow } from './rules';
 
@@ -138,7 +138,7 @@ export function CollectForm({ studentId, studentName, dues, onDone, onCancel }: 
         {preview.discount ? <Line label="Concession" value={`- ${inr(preview.discount / 100)}`} /> : null}
         {lateAdd ? <Line label="Late fee (with its tax)" value={inr(lateAdd / 100)} /> : null}
         {preview.tax ? <Line label="Tax" value={inr(preview.tax / 100)} /> : null}
-        <Line label="To collect" value={`₹${rupees(total)}`} strong color={adminColors.green} />
+        <Line label="To collect" value={`₹${rupees(total)}`} strong color={palette.green} />
         {check.change ? <Line label="Give back" value={`₹${rupees(check.change)}`} strong /> : null}
       </Panel>
 

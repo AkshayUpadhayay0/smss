@@ -183,3 +183,58 @@ export interface MyBus {
 }
 
 export const getMyBus = () => api.request<MyBus>('/api/Transport/my-bus');
+
+// ---- profile, fees, ID card (all "me": nothing here selects a student)
+export interface MyGuardian { fullName: string; relationship: string; mobileNumber: string | null; email: string | null }
+export interface MyProfile {
+  studentId: string;
+  fullName: string;
+  admissionNumber: string;
+  statusName: string;
+  academicYearName: string | null;
+  className: string | null;
+  sectionName: string | null;
+  rollNumber: string | null;
+  genderName: string | null;
+  dateOfBirth: string;
+  bloodGroupName: string | null;
+  address: string | null;
+  guardians: MyGuardian[];
+}
+export const getMyProfile = () => api.request<MyProfile>('/api/Student/me');
+
+export interface MyFeeDue { feeTypeName: string; dueDate: string; amountDue: number; amountPaid: number; balance: number; status: string; academicYearName?: string | null }
+export interface MyFees {
+  academicYearName: string | null;
+  hasFees: boolean;
+  overallStatus: string;
+  totalDue: number;
+  totalPaid: number;
+  balance: number;
+  dues: MyFeeDue[];
+  payments: { paymentId?: number; paymentDate: string; amount: number; receiptNumber: string; paymentMode: string; lateFee?: { decision: string; amount: number; ruleText?: string | null } | null }[];
+  earlierYears?: { academicYearId: number; academicYearName: string; outstanding: number }[];
+}
+export const getMyFees = () => api.request<MyFees>('/api/Student/me/fees');
+
+/** Both faces of the student's own card, PNG as base64. The PDF is downloaded from ID_CARD_PDF. */
+export const getIdCardPreview = () => api.request<{ frontPng: string; backPng: string }>('/api/Student/me/id-card/preview');
+export const ID_CARD_PDF = '/api/Student/me/id-card';
+
+// ---- own leave
+export interface LeaveType { leaveTypeId: number; typeName: string }
+export const getLeaveTypes = () => api.request<LeaveType[]>('/api/LeaveType', { query: { appliesTo: 'student' } });
+export const getMyLeave = () => api.request<StudentLeave[]>('/api/StudentLeave/my');
+export interface ApplyMyLeave { leaveTypeId: number; fromDate: string; toDate: string; reason: string }
+export const applyMyLeave = (body: ApplyMyLeave) => api.request<StudentLeave>('/api/StudentLeave/my', { method: 'POST', body });
+export const cancelMyLeave = (id: number) => api.request<StudentLeave>(`/api/StudentLeave/my/${id}/cancel`, { method: 'POST' });
+
+// ---- school calendar
+export interface SchoolEvent { eventId: number; eventTitle: string; startDate: string; endDate: string; isAllDay: boolean; startTime: string | null; endTime: string | null; categoryName: string; colorHex: string; description: string | null }
+export const getEvents = (from: string, to: string) => api.request<SchoolEvent[]>('/api/SchoolEvent', { query: { from, to } });
+export const getUpcomingEvents = (take: number) => api.request<SchoolEvent[]>('/api/SchoolEvent/upcoming', { query: { take } });
+
+// ---- published report cards
+export interface MyReportCard { publicationId: number; schemeName: string; termName: string | null; publishedAt: string; result: string; percent: number | null; grade: string | null; rank: number | null }
+export const getMyReportCards = () => api.request<MyReportCard[]>('/api/Student/me/report-cards');
+export const reportCardPdf = (publicationId: number) => `/api/Student/me/report-cards/${publicationId}/pdf`;

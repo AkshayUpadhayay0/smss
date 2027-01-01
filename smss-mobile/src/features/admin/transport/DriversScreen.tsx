@@ -15,8 +15,8 @@ import { Pager } from '../money/parts';
 import { amountOf } from '../money/rules';
 import { PhotoEditor } from '../people/Photo';
 import { Credentials, Heading, Toggle, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel, useCloseOnBack } from '../../../components/look/ui';
 import { areaTimesProblem, expiryText, LICENCE, MOBILE, plate } from './rules';
 
 const hhmm = (t: string | null) => t?.slice(0, 5) ?? null;
@@ -152,7 +152,7 @@ function DriverPage({ id, edit, done }: { id: string; edit: (d: Driver) => void;
       {d ? (
         <>
           <Panel style={{ gap: 4 }}>
-            <Text variant="heading" weight="bold" color={adminColors.ink}>
+            <Text variant="heading" weight="bold" color={palette.ink}>
               {d.fullName}
             </Text>
             <Muted>
@@ -195,7 +195,7 @@ export function AdminDrivers() {
   const list = useLookup(['drivers', search.trim(), page], () => api.listDrivers({ search: search.trim(), page, pageSize: 20 }));
   const line = (d: DriverItem) => [d.mobileNumber, d.vehicleLabel ?? 'No vehicle', d.statusName, d.isWorking ? null : 'Not working'].filter(Boolean).join(' · ');
   return (
-    <AdminScreen header={<PageHeader back title="Drivers" subtitle={list.data ? `${list.data.total} driver(s)` : null} />} onRefresh={view ? undefined : () => void list.refetch()}>
+    <AppScreen header={<PageHeader back title="Drivers" subtitle={list.data ? `${list.data.total} driver(s)` : null} />} onRefresh={view ? undefined : () => void list.refetch()}>
       {view?.kind === 'form' && today ? (
         <DriverForm driver={view.driver} today={today} done={close} />
       ) : view?.kind === 'page' ? (
@@ -214,11 +214,11 @@ export function AdminDrivers() {
           <QueryState loading={list.isPending} error={list.error} onRetry={() => void list.refetch()} empty={list.data?.items.length === 0 ? { title: 'No drivers', icon: 'user' } : null}>
             {(list.data?.items ?? []).map((d) => (
               <Panel key={d.driverId} style={{ gap: 4 }}>
-                <Text variant="body" weight="bold" color={adminColors.ink}>
+                <Text variant="body" weight="bold" color={palette.ink}>
                   {d.fullName}
                 </Text>
                 <Muted>{line(d)}</Muted>
-                <Text variant="small" color={d.dlStatus === 'EXPIRED' ? adminColors.red : adminColors.muted}>
+                <Text variant="small" color={d.dlStatus === 'EXPIRED' ? palette.red : palette.muted}>
                   Licence: {expiryText(d.dlStatus, d.dlDaysLeft)}
                 </Text>
                 <View style={{ flexDirection: 'row' }}>
@@ -230,6 +230,6 @@ export function AdminDrivers() {
           </QueryState>
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

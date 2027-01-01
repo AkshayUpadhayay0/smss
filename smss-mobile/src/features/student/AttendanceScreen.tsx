@@ -1,15 +1,15 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
 import { QueryState } from '../../components/QueryState';
-import { Screen } from '../../components/Screen';
+import { AppScreen, Panel } from '../../components/look/ui';
 import { Text } from '../../components/Text';
 import { daysInMonth, formatDayLong, formatMonthYear, monthKey, monthRange, parts, shiftMonth, WEEKDAYS_SHORT, weekdayMonFirst, ymd } from '../../lib/dates';
 import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
 import { useDashboard, useOwnAttendance } from './queries';
 import { YearBanner } from './YearBanner';
+import { StudentHeader, useTitle } from './ui';
+import { useChildId } from './source';
 
 const PRESENT = 'PRESENT';
 const ABSENT = 'ABSENT';
@@ -55,10 +55,11 @@ function Legend() {
 }
 
 export function AttendanceScreen() {
-  const router = useRouter();
+  const child = !!useChildId();
+  const title = useTitle();
   const dashboard = useDashboard();
   const today = dashboard.data?.today;
-  const yearStart = dashboard.data?.attendance?.from;
+  const yearStart = dashboard.data?.attendance?.from || undefined;
 
   // The month is an offset from the SERVER's current month (never the phone's clock); it can only go back, not forward.
   const [offset, setOffset] = useState(0);
@@ -94,7 +95,7 @@ export function AttendanceScreen() {
   };
 
   return (
-    <Screen title="Attendance" onBack={() => router.back()} edges={['top', 'left', 'right', 'bottom']} onRefresh={retry} refreshing={attendance.isRefetching}>
+    <AppScreen header={<StudentHeader title={title('attendance')} subtitle="Attendance" />} onRefresh={retry} refreshing={attendance.isRefetching}>
       <YearBanner />
       <QueryState loading={loading} error={error} onRetry={retry}>
         {shown && today ? (
@@ -126,7 +127,7 @@ export function AttendanceScreen() {
             </View>
 
             <Text variant="small" style={{ marginBottom: -4 }}>
-              {formatMonthYear(shown.year, shown.month)} only. The Home screen shows the whole academic year.
+              {formatMonthYear(shown.year, shown.month)} only. The Home screen shows {child ? 'the last 30 days' : 'the whole academic year'}.
             </Text>
             <View style={styles.tiles}>
               <Tile label="Present" value={String(present)} tone="success" />
@@ -134,7 +135,7 @@ export function AttendanceScreen() {
               <Tile label="Month rate" value={rate === null || rate === undefined ? '—' : `${rate}%`} tone="primary" />
             </View>
 
-            <Card style={{ gap: 8 }}>
+            <Panel style={{ gap: 8 }}>
               <View style={styles.week}>
                 {WEEKDAYS_SHORT.map((w) => (
                   <Text key={w} variant="small" weight="semibold" style={styles.weekday}>
@@ -176,15 +177,15 @@ export function AttendanceScreen() {
                 </View>
               ))}
               <Legend />
-            </Card>
+            </Panel>
 
             <Text variant="small" style={{ textAlign: 'center' }}>
-              Attendance is marked by your class teacher.
+              Attendance is marked by {child ? 'the' : 'your'} class teacher.
             </Text>
           </>
         ) : null}
       </QueryState>
-    </Screen>
+    </AppScreen>
   );
 }
 

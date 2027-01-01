@@ -10,8 +10,8 @@ import { Text } from '../../../components/Text';
 import { formatFull } from '../../../lib/dates';
 import { ErrorLine, Muted, useAdminAction } from '../daily/parts';
 import { Heading, ListItem, OpenFile, Toggle } from '../people/parts';
-import { adminColors } from '../theme';
-import { AdminScreen, confirm, PageHeader, Panel } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, confirm, PageHeader, Panel } from '../../../components/look/ui';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -59,11 +59,11 @@ export function AdminImport() {
   const feesReady = !fromStart || (confirmed && !!reason.trim());
 
   return (
-    <AdminScreen header={<PageHeader back title="Import Students" subtitle="Existing students from Excel" />}>
+    <AppScreen header={<PageHeader back title="Import Students" subtitle="Existing students from Excel" />}>
       {result ? (
         <>
           <Panel style={{ gap: 6 }}>
-            <Text variant="body" weight="bold" color={adminColors.green}>
+            <Text variant="body" weight="bold" color={palette.green}>
               {result.imported} student(s) added to {result.academicYearName}.
             </Text>
             <Muted>
@@ -141,6 +141,6 @@ export function AdminImport() {
           ) : null}
         </>
       )}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -7,9 +7,10 @@ import { useStudentYear } from './queries';
 import { yearLine } from './year';
 
 /** On every student screen: the year shown, or in words that the student is not enrolled in the current year yet. */
-export function YearBanner() {
+export function YearBanner({ warningOnly }: { warningOnly?: boolean }) {
   const line = yearLine(useStudentYear().data);
-  if (!line) return null;
+  // warningOnly: the page header already names the year
+  if (!line || (warningOnly && !line.warning)) return null;
   if (!line.warning) return <Text variant="small">{line.text}</Text>;
   return (
     <Card style={styles.banner} accessibilityRole="alert">

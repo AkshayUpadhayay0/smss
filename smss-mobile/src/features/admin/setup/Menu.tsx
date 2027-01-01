@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import type { IconName } from '../../../components/Icon';
-import { adminColors } from '../theme';
-import { AdminScreen, MenuRow, PageHeader } from '../ui';
+import { palette } from '../../../components/look/theme';
+import { AppScreen, MenuRow, PageHeader } from '../../../components/look/ui';
 
 const ITEMS: { title: string; subtitle: string; icon: IconName; route: string }[] = [
   { title: 'Import masters', subtitle: 'Ready-made classes, subjects and more', icon: 'download', route: 'setup-import' },
@@ -22,10 +22,10 @@ const ITEMS: { title: string; subtitle: string; icon: IconName; route: string }[
 export function AdminSetupMenu() {
   const router = useRouter();
   return (
-    <AdminScreen header={<PageHeader back title="School Setup" subtitle="Years, classes and masters" />}>
+    <AppScreen header={<PageHeader back title="School Setup" subtitle="Years, classes and masters" />}>
       {ITEMS.map((i) => (
-        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={adminColors.violet} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
+        <MenuRow key={i.route} title={i.title} subtitle={i.subtitle} icon={i.icon} color={palette.violet} onPress={() => router.push(`/(admin)/${i.route}` as Href)} />
       ))}
-    </AdminScreen>
+    </AppScreen>
   );
 }

@@ -1,10 +1,10 @@
-import { FamilyCalendar } from '../../../src/features/family/CalendarScreen';
 import { OnlyOpen } from '../../../src/features/lock/components';
+import { StudentCalendar } from '../../../src/features/student/CalendarScreen';
 
-export default function CalendarTab() {
+export default function Route() {
   return (
     <OnlyOpen feature="CALENDAR" home="/(family)/(tabs)">
-      <FamilyCalendar />
+      <StudentCalendar />
     </OnlyOpen>
   );
 }

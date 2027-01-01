@@ -8,7 +8,7 @@ import { formatMonthYear, parts } from '../../../lib/dates';
 import { Muted } from '../daily/parts';
 import { inr } from '../derive';
 import { Heading, ListItem, useLookup, useSchoolAdminDashboard } from '../people/parts';
-import { AdminScreen, PageHeader, Panel } from '../ui';
+import { AppScreen, PageHeader, Panel } from '../../../components/look/ui';
 import { Line } from './parts';
 import { financialYearOf } from './rules';
 
@@ -29,7 +29,7 @@ export function AdminFinanceReports() {
   const s = summary.data;
 
   return (
-    <AdminScreen header={<PageHeader back title="Finance Reports" subtitle={s?.label ?? null} />} onRefresh={() => ready && void summary.refetch()}>
+    <AppScreen header={<PageHeader back title="Finance Reports" subtitle={s?.label ?? null} />} onRefresh={() => ready && void summary.refetch()}>
       <Segmented
         options={[
           { value: 'financial', label: 'Financial year' },
@@ -85,7 +85,7 @@ export function AdminFinanceReports() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
 
@@ -100,7 +100,7 @@ export function AdminVehicleEarnings() {
   const r = report.data;
 
   return (
-    <AdminScreen header={<PageHeader back title="Vehicle Earnings" subtitle={r?.label ?? null} />} onRefresh={() => period && void report.refetch()}>
+    <AppScreen header={<PageHeader back title="Vehicle Earnings" subtitle={r?.label ?? null} />} onRefresh={() => period && void report.refetch()}>
       <Segmented
         options={[
           { value: 'month', label: 'This month' },
@@ -149,6 +149,6 @@ export function AdminVehicleEarnings() {
           </>
         ) : null}
       </QueryState>
-    </AdminScreen>
+    </AppScreen>
   );
 }
