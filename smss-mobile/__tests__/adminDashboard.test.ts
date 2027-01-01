@@ -1,5 +1,5 @@
 import type { SchoolAdminDashboard } from '../src/api/admin';
-import { admissionsCard, attendanceCard, employeeLines, feeCards, groupIndian, inr, isEmptySchool, moneyCards, monthLabel, showVehicles } from '../src/features/admin/derive';
+import { admissionsCard, adminView, feeCards, groupIndian, headTiles, inr, isEmptySchool, moneyCards, monthLabel } from '../src/features/admin/derive';
 
 const dashboard = (over: Partial<SchoolAdminDashboard> = {}): SchoolAdminDashboard => ({
   today: '2026-11-30',
@@ -86,21 +86,32 @@ describe('money cards', () => {
   });
 });
 
-describe('people cards', () => {
-  it('attendance reads "X present out of Y" or "Not marked yet"', () => {
-    expect(attendanceCard(dashboard())).toMatchObject({ value: '2 present', note: 'out of 3 students marked today' });
-    expect(attendanceCard(dashboard({ attendanceMarkedToday: 0, attendancePresentToday: 0 }))).toMatchObject({ value: 'Not marked yet', muted: true });
+describe('the figures under the header', () => {
+  const open = () => true;
+  const tile = (id: string, over: Partial<SchoolAdminDashboard> = {}) => headTiles(dashboard({ hasFeeSetup: true, feeOutstandingYear: 9000, pendingAdmissions: 2, ...over }), open).find((t) => t.id === id)!;
+
+  it('are the API figures', () => {
+    expect(tile('collected')).toMatchObject({ label: 'Fee collected · Nov', value: '₹2,500' });
+    expect(tile('outstanding').value).toBe('₹9,000');
+    expect(tile('pending-admissions').value).toBe('2');
+    expect(tile('attendance').value).toBe('66%');
   });
+  it('never round attendance up to 100%', () => {
+    expect(tile('attendance', { attendanceMarkedToday: 400, attendancePresentToday: 399 }).value).toBe('99%');
+    expect(tile('attendance', { attendanceMarkedToday: 0, attendancePresentToday: 0 }).value).toBe('Not marked');
+  });
+  it('say why instead of showing a zero', () => {
+    expect(tile('outstanding', { feeOutstandingYear: null }).value).toBe('Unavailable');
+    expect(tile('pending-admissions', { pendingAdmissions: null }).value).toBe('Unavailable');
+    expect(tile('collected', { hasFeeSetup: false }).value).toBe('No fees set up');
+    expect(adminView(dashboard({ hasFeeSetup: false }), open).month.find((c) => c.id === 'paid')!.value).toBe('No fees set up');
+  });
+});
+
+describe('admissions and an empty school', () => {
   it('new admissions need a current academic year', () => {
     expect(admissionsCard(dashboard()).value).toBe('3');
     expect(admissionsCard(dashboard({ session: null, newAdmissionsThisSession: null })).value).toBe('Not set up yet');
-  });
-  it('lists the employee groups in a fixed order', () => {
-    expect(employeeLines(dashboard()).map((l) => `${l.label}:${l.count}`)).toEqual(['Teachers:2', 'Accountants:1', 'Admission staff:1', 'Drivers:1', 'Other staff:1']);
-  });
-  it('shows the vehicles card only when the school has vehicles', () => {
-    expect(showVehicles(dashboard())).toBe(true);
-    expect(showVehicles(dashboard({ activeVehicles: 0 }))).toBe(false);
   });
   it('a school with no students and no staff is empty', () => {
     expect(isEmptySchool(dashboard())).toBe(false);

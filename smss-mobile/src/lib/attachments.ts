@@ -66,3 +66,16 @@ export function clearAttachmentCache(): void {
     // best effort: the OS also clears the cache directory
   }
 }
+
+/** Any authenticated file: downloaded to the private cache, then handed to the share sheet (never a plain URL). */
+export async function openFile(path: string, fileName: string, method?: 'POST', body?: unknown): Promise<void> {
+  const { bytes, contentType } = await (method ? api.download(path, { method, body }) : api.download(path));
+  const dir = new Directory(Paths.cache, FOLDER);
+  if (!dir.exists) dir.create();
+  const file = new File(dir, safeName(0, fileName));
+  if (file.exists) file.delete();
+  file.create();
+  file.write(new Uint8Array(bytes));
+  if (!(await Sharing.isAvailableAsync())) throw new ApiError('unknown', "This device can't open files from the app.");
+  await Sharing.shareAsync(file.uri, { mimeType: contentType, dialogTitle: fileName });
+}

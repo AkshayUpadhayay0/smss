@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, fonts, MIN_TOUCH, radii } from '../theme/tokens';
+import { colors, MIN_TOUCH, radii } from '../theme/tokens';
 import { Icon } from './Icon';
-import { Text } from './Text';
+import { FontsContext, Text } from './Text';
 
 export interface InputProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -18,6 +18,7 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
 export function Input({ label, error, password, showCount, hint, ...rest }: InputProps) {
   const [hidden, setHidden] = useState(true);
   const [focused, setFocused] = useState(false);
+  const fontSet = useContext(FontsContext);
   return (
     <View style={styles.wrap}>
       <Text variant="label">{label}</Text>
@@ -35,7 +36,7 @@ export function Input({ label, error, password, showCount, hint, ...rest }: Inpu
             setFocused(false);
             rest.onBlur?.(e);
           }}
-          style={[styles.input, rest.multiline && styles.multiline]}
+          style={[styles.input, { fontFamily: fontSet.regular }, rest.multiline && styles.multiline]}
         />
         {password ? (
           <Pressable
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 50, borderRadius: radii.input, borderWidth: 1.5, borderColor: colors.inputBorder, backgroundColor: colors.surface },
   focused: { borderColor: colors.primary },
   errored: { borderColor: colors.danger },
-  input: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
+  input: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: colors.ink },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   toggle: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
 });

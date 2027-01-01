@@ -76,52 +76,56 @@ export function moneyCards(d: SchoolAdminDashboard): AdminCard[] {
   return d.financeLocked ? cards.filter((c) => !['expenses-month', 'expenses-session', 'net-month'].includes(c.id)) : cards;
 }
 
-export function attendanceCard(d: SchoolAdminDashboard): AdminCard {
-  if (d.attendanceMarkedToday <= 0) return { id: 'attendance', label: 'Attendance today', value: 'Not marked yet', note: 'No attendance has been marked today', tone: 'warning', muted: true };
-  return { id: 'attendance', label: 'Attendance today', value: `${d.attendancePresentToday} present`, note: `out of ${d.attendanceMarkedToday} students marked today`, tone: 'success' };
-}
-
 export function admissionsCard(d: SchoolAdminDashboard): AdminCard {
   return d.newAdmissionsThisSession === null
     ? { id: 'new-admissions', label: 'New admissions this session', value: 'Not set up yet', note: 'Add a current academic year', tone: 'warning', muted: true }
     : { id: 'new-admissions', label: 'New admissions this session', value: String(d.newAdmissionsThisSession), note: `Academic Year ${d.session?.name ?? ''}`.trim(), tone: 'primary' };
 }
 
-export function employeeLines(d: SchoolAdminDashboard): { label: string; count: number }[] {
-  const e = d.employees;
-  return [
-    { label: 'Teachers', count: e.teachers },
-    { label: 'Accountants', count: e.accountants },
-    { label: 'Admission staff', count: e.admissionStaff },
-    { label: 'Drivers', count: e.drivers },
-    { label: 'Other staff', count: e.other },
-  ];
-}
-
-/** The vehicles card only exists for a school that has transport data. */
-export const showVehicles = (d: SchoolAdminDashboard): boolean => d.activeVehicles > 0;
-
 export const isEmptySchool = (d: SchoolAdminDashboard): boolean => d.totalStudents === 0 && d.employees.total === 0;
 
-/** What the home shows under the school's feature lock: the same choices as the web dashboard (Total students stays: the student list stays readable). */
+export type TileColor = 'violet' | 'blue' | 'green' | 'grey' | 'orange';
+export interface Tile {
+  id: string;
+  label: string;
+  /** A number, or a few words saying why there is no number (never a made-up 0). */
+  value: string;
+  color: TileColor;
+  /** The tab the tile opens, when that screen exists. */
+  tab?: 'students' | 'fees' | 'staff';
+}
+
+const NO_FEES = 'No fees set up';
+
+/** The six figures under the header, in the design's order, without the locked ones. */
+export function headTiles(d: SchoolAdminDashboard, open: IsOpen): Tile[] {
+  const tiles: Tile[] = [{ id: 'total-students', label: 'Total students', value: String(d.totalStudents), color: 'violet', tab: open('STUDENTS') ? 'students' : undefined }];
+  if (open('EMPLOYEES')) tiles.push({ id: 'employees', label: 'Active employees', value: String(d.employees.total), color: 'blue', tab: 'staff' });
+  if (open('ATTENDANCE')) {
+    // rounded down, so one absent child in a large school never reads as 100%
+    const value = d.attendanceMarkedToday > 0 ? `${Math.floor((d.attendancePresentToday * 100) / d.attendanceMarkedToday)}%` : 'Not marked';
+    tiles.push({ id: 'attendance', label: "Today's attendance", value, color: 'green' });
+  }
+  if (open('STUDENTS')) tiles.push({ id: 'pending-admissions', label: 'Pending admissions', value: d.pendingAdmissions == null ? 'Unavailable' : String(d.pendingAdmissions), color: 'grey', tab: 'students' });
+  if (open('FEES')) {
+    const none = d.hasFeeSetup === false;
+    const month = monthLabel(d.monthStart).slice(0, 3);
+    tiles.push({ id: 'collected', label: `Fee collected · ${month}`, value: none ? NO_FEES : inr(d.feeCollectedThisMonth), color: 'green', tab: 'fees' });
+    tiles.push({ id: 'outstanding', label: 'Fee outstanding', value: none ? NO_FEES : d.feeOutstandingYear == null ? 'Unavailable' : inr(d.feeOutstandingYear), color: 'orange', tab: 'fees' });
+  }
+  return tiles;
+}
+
+/** What the home shows below the tiles under the school's feature lock: this month, then the academic year. */
 export function adminView(d: SchoolAdminDashboard, open: IsOpen) {
-  const fees = feeCards(d).filter((c) => c.id === 'total-students' || open('FEES'));
+  const fees = open('FEES');
   const finance = open('FINANCE') && !d.financeLocked;
-  const money = moneyCards(d).filter((c) => (c.id.startsWith('income-') ? open('FEES') : finance));
-  const people = {
-    attendance: open('ATTENDANCE'),
-    admissions: open('STUDENTS'),
-    employees: open('EMPLOYEES'),
-    vehicles: open('TRANSPORT') && showVehicles(d),
-  };
-  const anyPeople = Object.values(people).some(Boolean);
+  const feeFigure = (c: AdminCard): AdminCard => (d.hasFeeSetup === false ? { ...c, value: NO_FEES, note: 'Set up fees on the web', tone: 'warning', muted: true } : c);
+  const dues = fees ? feeCards(d).filter((c) => ['paid', 'not-paid', 'outstanding'].includes(c.id)).map(feeFigure) : [];
+  const money = moneyCards(d).filter((c) => (c.id.startsWith('income-') ? fees : finance));
   return {
-    fees,
-    feesTitle: open('FEES') ? 'Students & Fees' : 'Students',
-    money,
-    people,
-    anyPeople,
-    emptyNote: isEmptySchool(d) && open('STUDENTS') && open('EMPLOYEES') && open('FEES'),
-    bare: !open('FEES') && money.length === 0 && !anyPeople,
+    month: [...dues, ...money.filter((c) => c.id.endsWith('-month'))],
+    year: [...money.filter((c) => c.id.endsWith('-session')), ...(open('STUDENTS') ? [admissionsCard(d)] : [])],
+    emptyNote: isEmptySchool(d) && open('STUDENTS') && open('EMPLOYEES') && fees,
   };
 }

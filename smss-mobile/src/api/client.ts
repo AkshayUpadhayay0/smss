@@ -229,7 +229,7 @@ export function createApiClient(deps: ClientDeps) {
   }
 
   /** An authenticated file download (e.g. a homework attachment). A failure answers with the JSON envelope, which becomes an ApiError like any other. */
-  async function download(path: string, opts: Pick<RequestOptions, 'signal'> = {}): Promise<{ bytes: ArrayBuffer; contentType: string }> {
+  async function download(path: string, opts: Pick<RequestOptions, 'signal' | 'method' | 'body'> = {}): Promise<{ bytes: ArrayBuffer; contentType: string }> {
     const res = await authedSend(path, opts);
     if (!res.ok) {
       const error = toApiError(res.status, await readBody(res));

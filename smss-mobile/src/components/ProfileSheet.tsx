@@ -76,7 +76,7 @@ export function ProfileSheet({ visible, onClose, classText, signOutWarning, befo
               <Text variant="title" accessibilityRole="header">
                 {user?.displayName}
               </Text>
-              <Text variant="small">{role === 'STUDENT' ? 'Student' : role === 'TEACHER' ? 'Teacher' : role === 'DRIVER' ? 'Driver' : ''}</Text>
+              <Text variant="small">{role === 'STUDENT' ? 'Student' : role === 'TEACHER' ? 'Teacher' : role === 'DRIVER' ? 'Driver' : role === 'SCHOOL_ADMIN' ? 'School Admin' : ''}</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
               <Icon name="x" size={22} color={colors.inkSoft} />

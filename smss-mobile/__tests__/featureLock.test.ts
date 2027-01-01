@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { SchoolAdminDashboard } from '../src/api/admin';
 import { ApiError, toApiError } from '../src/api/errors';
-import { adminView } from '../src/features/admin/derive';
+import { adminView, headTiles } from '../src/features/admin/derive';
 import { createDutyStore } from '../src/features/driver/dutyStore';
 import { dutyActions, type DutyView } from '../src/features/driver/dutyView';
 import { pauseSharing, resumePausedSharing, type LockPauseDeps } from '../src/features/driver/lockPause';
@@ -113,32 +113,33 @@ describe('School Admin home under the lock', () => {
   };
   const ids = (cards: { id: string }[]) => cards.map((c) => c.id);
   const everything = ['STUDENTS', 'EMPLOYEES', 'TRANSPORT', 'FINANCE', 'FEES', 'ATTENDANCE'];
-  const without = (code: string) => adminView(d, openIn(everything.filter((c) => c !== code)));
+  const without = (code: string) => {
+    const open = openIn(everything.filter((c) => c !== code));
+    return { tiles: ids(headTiles(d, open)), month: ids(adminView(d, open).month), year: ids(adminView(d, open).year) };
+  };
 
-  it('with every module locked keeps only the student total, and says so', () => {
+  it('with every module locked keeps only the student total', () => {
+    expect(ids(headTiles({ ...d, financeLocked: true }, allShut))).toEqual(['total-students']);
     const v = adminView({ ...d, financeLocked: true }, allShut);
-    expect(ids(v.fees)).toEqual(['total-students']);
-    expect(v.feesTitle).toBe('Students');
-    expect(v.money).toEqual([]);
-    expect(v.people).toEqual({ attendance: false, admissions: false, employees: false, vehicles: false });
-    expect(v.bare).toBe(true);
+    expect([...v.month, ...v.year]).toEqual([]);
   });
 
-  it('each lock takes only its own cards', () => {
-    expect(ids(without('FEES').fees)).toEqual(['total-students']);
-    expect(ids(without('FEES').money)).toEqual(['expenses-month', 'expenses-session', 'net-month']);
-    expect(ids(without('FINANCE').money)).toEqual(['income-month', 'income-session']);
-    expect(without('ATTENDANCE').people.attendance).toBe(false);
-    expect(without('STUDENTS').people.admissions).toBe(false);
-    expect(without('EMPLOYEES').people.employees).toBe(false);
-    expect(without('TRANSPORT').people.vehicles).toBe(false);
+  it('each lock takes only its own figures', () => {
+    expect(without('FEES').tiles).toEqual(['total-students', 'employees', 'attendance', 'pending-admissions']);
+    expect(without('FEES').month).toEqual(['expenses-month', 'net-month']);
+    expect(without('FINANCE').month).toEqual(['paid', 'not-paid', 'outstanding', 'income-month']);
+    expect(without('FINANCE').year).toEqual(['income-session', 'new-admissions']);
+    expect(without('ATTENDANCE').tiles).not.toContain('attendance');
+    expect(without('STUDENTS').tiles).not.toContain('pending-admissions');
+    expect(without('STUDENTS').year).not.toContain('new-admissions');
+    expect(without('EMPLOYEES').tiles).not.toContain('employees');
   });
 
   it('shows everything when nothing is locked', () => {
+    expect(headTiles(d, openIn(everything))).toHaveLength(6);
     const v = adminView(d, openIn(everything));
-    expect(v.fees).toHaveLength(5);
-    expect(v.money).toHaveLength(5);
-    expect(v.bare).toBe(false);
+    expect(v.month).toHaveLength(6);
+    expect(v.year).toHaveLength(3);
   });
 });
 

@@ -24,6 +24,8 @@ export class ApiError extends Error {
     public readonly status: number | null = null,
     /** The server's machine-readable code, when it sends one (only FEATURE_LOCKED today). */
     public readonly code: string | null = null,
+    /** The body of a 409: some "are you sure?" answers say which records are affected. */
+    public readonly data: unknown = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -64,7 +66,7 @@ export function toApiError(status: number, body: unknown): ApiError {
     case 404:
       return new ApiError('not_found', serverMessage ?? 'We could not find that.', status);
     case 409:
-      return new ApiError('conflict', serverMessage ?? GENERIC_MESSAGE, status);
+      return new ApiError('conflict', serverMessage ?? GENERIC_MESSAGE, status, null, env.data ?? null);
     case 429:
       return new ApiError('rate_limited', 'Too many attempts. Please wait a moment and try again.', status);
     default:

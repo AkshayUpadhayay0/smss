@@ -84,10 +84,44 @@ The tunnel is for development only, and only with throwaway accounts. Quick tunn
   also a Teacher lands in the Teacher app (acceptable: the server still enforces what they can do). TODO: role switcher (not built).
 - **Known fragility:** if a role is ever renamed in `lut_roles`, the app breaks. The proper long-term fix is a `roleCodes` field in the auth
   response (`AuthUserResponse` in smss-api). Deliberately NOT changed now.
-- Previous decision: SCHOOL_ADMIN stays on the web. New decision (School Admin dashboard task): a School Admin gets a mobile HOME ONLY, `app/(admin)` + `src/features/admin/`
-  (`SCHOOL_ADMIN` in `resolveRole`, ranked after Student / Teacher / Driver, so an admin who is also a teacher still lands in the Teacher app). It reads the one endpoint
-  `GET /api/Dashboard/school-admin` (numbers only; "Not set up yet" for expenses, vehicles card hidden when there are none). No fee report screen exists in the app, so the
-  "Not paid" card is a plain card. Everything else for the School Admin stays on the web.
+- Previous decision: a School Admin gets a mobile HOME ONLY and everything else stays on the web. New decision (31 Dec 2026, the user's Claude design): the
+  School Admin gets working modules in the app, in phases, each reviewed before the next. Reason: the new design. Impact: much more app code beside the web.
+  Design: https://claude.ai/artifact/LXoYHTAvaXdXEMsZC6x8SJ, page "School Admin" (78 screens, `P*.dc.html`); its forms are simplified, so use the real API fields.
+  `SCHOOL_ADMIN` in `resolveRole` ranks after Student / Teacher / Driver, so an admin who is also a teacher still lands in the Teacher app.
+  **Phase 1 (built):** `app/(admin)/(tabs)` (Home, Students, Fees, Staff) + `school-profile`; `src/features/admin/`. Home reads `GET /api/Dashboard/school-admin`
+  and `/whatsapp-usage`; School Profile reads and saves `api/SchoolRegistration/me`, whose PUT REPLACES the record (`profile.ts#toRequest` sends every field back).
+  The three tab menus only LIST their screens (none built); a shortcut on Home appears only for a built screen. Own look for `(admin)` only
+  (`features/admin/theme.ts`, Plus Jakarta Sans through `FontsContext` in `components/Text`; the gradient is React Native's `backgroundImage`, no native module).
+  **Phase 2 (built):** `src/features/admin/daily/` + `app/(admin)/{attendance,attendance-report,leaves,notices,my-notices,calendar,homework,live}`; calls in `src/api/adminDaily.ts`
+  (marking, report and homework files reuse `api/teacher.ts`). Every write goes through `useAdminAction`, which re-reads all `['admin']` queries. Attendance marks today only, as the web does.
+  Some pickers belong to another feature, as on the web: homework's teacher list needs TIMETABLE, student leave's needs ATTENDANCE, staff leave's needs EMPLOYEES (the server's message is shown).
+  **Phase 3 (built):** `src/features/admin/people/` (students list and profile, documents, pending documents, student / guardian / staff logins, admissions with confirm, add existing student,
+  employees list / page / add / edit); calls in `src/api/adminPeople.ts`, pure rules in `people/rules.ts`. The student list is year + class + section (`/api/Student/directory` is Admission Staff only).
+  **Exception to "never send a school id":** the student profile, photo, login, admission and add-student endpoints carry it in the address; it is always the session's own `schoolId` and the server answers 403 to any other.
+  A screen that shows the result of a write (one-time password, warnings) must own the mutation and stay mounted: the refetch after a write changes what the screen renders.
+  **Phase 4 (built):** `src/features/admin/money/` (collect fee, student fees with receipts / void / refund / fee heads, fee dashboard and reports, expenses, income,
+  payroll, salary on the employee page, transactions, cash book, finance reports, vehicle earnings); calls in `src/api/adminMoney.ts`, pure rules in `money/rules.ts`.
+  Money writes are confirmed first. **A fee payment and a salary payment have no idempotency key:** after a network or 5xx answer the Save button stays off and the
+  user is told to check the list (`money/parts.tsx#unsure`). Entries, refunds and transfers send a `requestId` kept for the life of the form.
+  Receipts and salary slips are shared as TEXT (no PDF or print: that needs a native module). Fee SETUP and the CSV exports are still web-only.
+  **Phase 5 is built in groups. 5a (built):** `src/features/admin/lifecycle/` (section change, student leaving, transfer certificates, promotion with pending and correction, Excel import of students);
+  calls in `src/api/adminLifecycle.ts`, rules in `lifecycle/rules.ts`. A certificate duplicate is a POST that returns the PDF (`openFile(path, name, 'POST')`). The import error report is web-only (the rows and their messages show in the app).
+  **5b (built):** `src/features/admin/transport/` (areas with the previewed fee change and bill-existing, vehicles, drivers with photo and one-time login password, student buses,
+  and a student's transport on their page, always previewed before it is saved); calls in `src/api/adminTransport.ts`, rules in `transport/rules.ts`. The live map is the phase 2 screen.
+  **5c (built):** `src/features/admin/academics/` (timetable versions with the weekly slots one day at a time, check / activate / copy / apply to other sections, periods, and internal tests
+  recorded and edited by the admin); calls in `src/api/adminAcademics.ts`, rules in `academics/rules.ts`. Managing several NAMED bell schedules (`/api/PeriodSchedules`) belongs to 5f with academic setup.
+  **5d (built):** `src/features/admin/inventory/` (summary and guide, items with photo and stock history, categories, add stock and void, adjustments, issue / return / void, suppliers); calls in `src/api/adminInventory.ts`,
+  rules in `inventory/rules.ts`. Quantities change only through those writes; stock-in, adjustment, issue and return have no idempotency key, so `unsure` keeps Save off after a lost answer. Writes show only when the server says `canManage`.
+  Web-only here: the date filters on the three lists.
+  **5e (built):** `src/features/admin/exams/` (grade scales, activity areas, exam dates, schemes with the preset wizard and editor, marks entry with Excel template and upload, class report with lock / unlock,
+  activity grades, remarks and attendance and promotion, results with preview / publish / PDFs, report card settings); calls in `src/api/adminExams.ts`, rules in `exams/rules.ts`. A 409 on lock or publish carries the server's
+  details (`ApiError.data`) and is confirmed with the user before it is sent again. The subject matrix shows one class and one exam at a time.
+  **5f (built):** `src/features/admin/setup/` (ready-made master import, academic years with copy setup, assign missing fees and close / reopen, this year's classes, classes and sections, class subjects, class teachers,
+  named bell schedules and which class follows which, subjects, departments, designations, document types, ID card, notification settings) and `feesetup/` (fee types, fee structures with earlier-month billing, concessions,
+  tax types, late fee); calls in `src/api/adminSetup.ts` and `adminFeeSetup.ts`, rules in each folder's `rules.ts`. School Setup is never locked, Fee Setup is behind `FEE_SETUP`. A 409 that would remove unpaid dues is confirmed
+  with the user before it is sent again. As on the web's production build, the extra parent push settings are hidden (`PARENT_PUSH_SETTINGS` in `setup/rules.ts`).
+  **Phase 5 is complete.** Still web-only: parent details (edit / duplicate merge / bulk accounts), section ID-card printing, admission CSV export and slip, other CSV exports, printed receipts and salary slips, the inventory list date filters. The user's decision (31 Dec 2026):
+  every smss-web feature goes into the app, with NO API change. Register School / Set Password in the design do not match the real email-code flow: not built.
 - GUARDIAN (parent): `app/(family)` + `src/features/family/`, ranked LAST in `resolveRole` (the server never gives a Guardian the Student role). A parent signs in with the generated guardian id on the same login endpoint and always lands on the family screen. The app calls ONLY `GET /api/Family/*` (`src/api/family.ts`; asserted by a unit test): no writes, no homework attachments. Root-layout guards keep Guardian out of the staff/student groups and the other roles out of `(family)` (fail closed). Set-password and forgot-password stay on the web: the sign-in screen links to `<origin of EXPO_PUBLIC_PRIVACY_POLICY_URL>/parent/forgot` (`src/lib/webLinks.ts`; hidden when that URL is not set). Report-card PDFs use the authenticated download + share sheet (`openReportCardPdf`).
 - SUPER_ADMIN, PRINCIPAL, ACCOUNTANT (and Admission Staff) stay on the web.
 
