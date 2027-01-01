@@ -1,12 +1,17 @@
+import Constants from 'expo-constants';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Alert, Image, StyleSheet, Switch, View } from 'react-native';
 import type { SchoolProfile } from '../../api/admin';
 import { messageOf } from '../../api/errors';
+import { useSession } from '../../auth/session';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { ProfileSheet } from '../../components/ProfileSheet';
+import { PrivacyPolicyLink } from '../../components/PrivacyPolicyLink';
 import { QueryState } from '../../components/QueryState';
 import { Text } from '../../components/Text';
+import { env } from '../../config/env';
+import { initials } from '../../lib/format';
 import { toForm, toRequest, validateProfile, type ProfileErrors, type ProfileForm } from './profile';
 import { useMySchool, useUpdateMySchool } from './queries';
 import { palette } from '../../components/look/theme';
@@ -17,7 +22,6 @@ function Form({ school }: { school: SchoolProfile }) {
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [saved, setSaved] = useState(false);
   const update = useUpdateMySchool();
-  const contact = school.contacts.find((c) => c.isPrimary)?.contactName;
 
   function set<K extends keyof ProfileForm>(key: K, value: ProfileForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -38,10 +42,6 @@ function Form({ school }: { school: SchoolProfile }) {
 
   return (
     <>
-      <Panel style={styles.facts}>
-        <Text variant="small">School code: {school.schoolCode}</Text>
-        {contact ? <Text variant="small">Contact person: {contact}</Text> : null}
-      </Panel>
       <Input label="UDISE code" maxLength={20} keyboardType="number-pad" {...field('udiseCode')} />
       <Input label="School full name" maxLength={250} {...field('schoolName')} />
       <Input label="Short name" maxLength={100} {...field('schoolShortName')} />
@@ -79,24 +79,105 @@ function Form({ school }: { school: SchoolProfile }) {
   );
 }
 
+function Row({ label, value }: { label: string; value: string | null | undefined }) {
+  const shown = value?.trim() || 'Not added';
+  return (
+    <View style={styles.row} accessible accessibilityLabel={`${label}: ${shown}`}>
+      <Text variant="small" color={palette.muted}>
+        {label}
+      </Text>
+      <Text variant="body" weight="semibold" color={palette.ink} style={styles.value}>
+        {shown}
+      </Text>
+    </View>
+  );
+}
+
+function Details({ school }: { school: SchoolProfile }) {
+  const { user } = useSession();
+  const logo = user?.logoUrl ? `${env.apiBaseUrl}${user.logoUrl}` : null;
+  const contact = school.contacts.find((c) => c.isPrimary)?.contactName;
+  const address = [school.addressLine1, school.addressLine2, school.pincode].filter(Boolean).join(', ');
+  return (
+    <Panel style={styles.card}>
+      <View style={styles.who}>
+        <View style={styles.logo}>
+          <Text variant="title" color={palette.primary}>
+            {initials(school.schoolName)}
+          </Text>
+          {logo ? <Image source={{ uri: logo }} style={styles.logoImage} resizeMode="contain" /> : null}
+        </View>
+        <Text variant="title" color={palette.ink} style={styles.centre}>
+          {school.schoolName}
+        </Text>
+        <Text variant="small" color={palette.muted}>
+          School code: {school.schoolCode}
+        </Text>
+      </View>
+      <Row label="Short name" value={school.schoolShortName} />
+      <Row label="UDISE code" value={school.udiseCode} />
+      <Row label="Contact person" value={contact} />
+      <Row label="Email" value={school.email} />
+      <Row label="Mobile" value={school.mobileNumber} />
+      <Row label="WhatsApp" value={school.whatsAppNumber} />
+      <Row label="Address" value={address} />
+    </Panel>
+  );
+}
+
 export function SchoolProfileScreen() {
   const school = useMySchool();
-  const [account, setAccount] = useState(false);
+  const router = useRouter();
+  const { signOut } = useSession();
+  const version = Constants.expoConfig?.version ?? '';
+  const signOutAsked = () =>
+    Alert.alert('Sign out?', 'You will need to sign in again to use the app.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+    ]);
+
   return (
-    <AppScreen header={<PageHeader title="School Profile" subtitle="Edit school details" back />}>
+    <AppScreen header={<PageHeader title="School Profile" subtitle="Your school and account" back />} onRefresh={() => void school.refetch()} refreshing={school.isRefetching}>
+      <QueryState loading={school.isPending} error={school.data ? null : school.error} onRetry={() => void school.refetch()}>
+        {school.data ? (
+          <>
+            <Details school={school.data} />
+            <Button title="Edit school details" icon="edit" onPress={() => router.push('/(admin)/school-edit' as Href)} />
+          </>
+        ) : null}
+      </QueryState>
+      {/* outside the query state: signing out never depends on the school loading */}
+      <Button title="Log out" icon="log-out" variant="secondary" onPress={signOutAsked} />
+      <PrivacyPolicyLink />
+      {version ? (
+        <Text variant="small" style={styles.centre}>
+          SMSS app version {version}
+        </Text>
+      ) : null}
+    </AppScreen>
+  );
+}
+
+export function SchoolEditScreen() {
+  const school = useMySchool();
+  return (
+    <AppScreen header={<PageHeader title="Edit School Details" back />}>
       {/* once the form is up, a failed background read must not replace what has been typed */}
       <QueryState loading={school.isPending} error={school.data ? null : school.error} onRetry={() => void school.refetch()}>
         {school.data ? <Form school={school.data} /> : null}
       </QueryState>
-      {/* outside the query state: signing out never depends on the school loading */}
-      <Button title="Account and log out" icon="log-out" variant="secondary" onPress={() => setAccount(true)} />
-      <ProfileSheet visible={account} onClose={() => setAccount(false)} />
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  facts: { gap: 4 },
+  card: { gap: 12 },
+  who: { alignItems: 'center', gap: 4, marginBottom: 4 },
+  logo: { width: 72, height: 72, borderRadius: 24, overflow: 'hidden', backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  logoImage: { ...StyleSheet.absoluteFill, backgroundColor: palette.tint },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
+  value: { flex: 1, textAlign: 'right' },
+  centre: { textAlign: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   flex: { flex: 1 },
 });

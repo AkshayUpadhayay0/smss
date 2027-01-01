@@ -4,7 +4,7 @@ import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvid
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { Text } from '../src/components/Text';
 import { Screen } from '../src/components/Screen';
@@ -12,7 +12,6 @@ import { SessionProvider, useSession } from '../src/auth/session';
 import { env } from '../src/config/env';
 import { ApiError } from '../src/api/errors';
 import { PushBanner } from '../src/components/PushBanner';
-import { IntroSplash } from '../src/components/IntroSplash';
 import { onLockRefusal, refreshLocksThenFocus } from '../src/features/lock/refresh';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -82,7 +81,7 @@ function RootStack() {
   );
 }
 
-/** Keeps the intro picture up until fonts are loaded and the stored session has been checked, and for a moment at least. */
+/** Keeps the native logo splash up until fonts are loaded and the stored session has been checked. */
 function Gate() {
   const { status } = useSession();
   const [fontsLoaded, fontError] = useFonts({
@@ -98,15 +97,11 @@ function Gate() {
   });
   const ready = (fontsLoaded || !!fontError) && status !== 'loading';
 
-  const [introShown, setIntroShown] = useState(false);
-  const onIntroShown = useCallback(() => setIntroShown(true), []);
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
-  return (
-    <>
-      {ready && <RootStack />}
-      {!(ready && introShown) && <IntroSplash onShown={onIntroShown} />}
-    </>
-  );
+  return ready ? <RootStack /> : null;
 }
 
 export default function RootLayout() {

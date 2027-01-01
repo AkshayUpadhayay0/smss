@@ -60,7 +60,7 @@ const config: ExpoConfig = {
         locationAlwaysAndWhenInUsePermission: "SMSS shares this vehicle's location with your school only while you are on duty, including when the app is in the background.",
       },
     ],
-    // Android 12+ shows only a small centred logo here. The full-screen picture is shown by the app itself (src/components/IntroSplash.tsx).
+    // The only startup screen: a small centred logo (Android 12+ cannot show a full-screen image here).
     // A change here needs a new native build, not just a Metro reload.
     ['expo-splash-screen', { image: './assets/adaptive-icon.png', imageWidth: 220, backgroundColor: '#3A4FC4' }],
     "expo-status-bar",
